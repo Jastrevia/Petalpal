@@ -9,6 +9,7 @@ a user wrote. Days are **UTC** calendar days (see [time.md](../../time.md), "Ops
 | 1. Export aggregates | Owner, with the database URL | `node scripts/export-ops-metrics.mjs` | `output/ops-metrics/*.csv` |
 | 1b. Check the export | Anyone | `python3 scripts/ops-metrics/data_checks.py` | PASS / FAIL / INFO per check |
 | 1c. Same checks in Excel | Anyone with Excel | Power Query: `scripts/ops-metrics/powerquery/*.pq` | `DataChecks` sheet |
+| 1d. Alert on FAIL | Anyone with Microsoft 365 | `data_checks.py --xlsx` + Power Automate cloud flow | Email listing the FAIL checks |
 | 2. Shape for Power BI (pandas) | Anyone | `python3 scripts/ops-metrics/prepare_powerbi.py` | `output/powerbi/*.csv` |
 | 3. Build the report | Anyone with Power BI | Power BI Desktop (Windows) or Power BI service | `.pbix` / published report |
 
@@ -91,6 +92,34 @@ the name above (create `FolderPath` first, then set its value under Manage param
 Two limits of Excel for Mac shaped the code: a path read from a worksheet cell needs a data gateway, so
 the folder is a parameter; and a step that holds a list of records, or a record of tables, fails, so each
 check is its own step and `ReadOpsCsv` returns a table.
+
+## 1d. Email an alert when a check FAILs (Power Automate)
+
+`--xlsx` writes the step 1b results as an Excel table named `DataChecks` (columns check, table,
+rowsFlagged, status, example, dataset), because the Excel Online connector reads tables, not sheets:
+
+```bash
+output/.venv-ops/bin/python scripts/ops-metrics/data_checks.py --in output/ops-metrics --xlsx output/ops-metrics/DataChecks.xlsx
+```
+
+Put the file in a OneDrive for Business folder. A scheduled cloud flow reads it and emails the owner
+only when something FAILs, so nobody refreshes the dashboard on top of bad rows:
+
+| Step | Action | Setting |
+|---|---|---|
+| Trigger | Schedule: Recurrence | Every Monday 09:00, Pacific Time (British Columbia) |
+| Read | Excel Online (Business): List rows present in a table | OneDrive for Business → the folder → `DataChecks.xlsx`, table `DataChecks` |
+| Keep FAILs | Data Operation: Filter array | From `body('List_rows_present_in_a_table')?['value']`, query `@equals(item()?['status'], 'FAIL')` |
+| Format | Data Operation: Create HTML table | From `body('Filter_array')`; custom columns Check, Table, Rows flagged, Example from `item()?['check']` and so on |
+| Decide | Condition | `length(body('Filter_array'))` is greater than 0 |
+| Alert (True) | Office 365 Outlook: Send an email (V2) | To the owner; subject `PetalPal ops checks: <count> FAIL - hold the Power BI refresh`; body = the HTML table. False branch: nothing |
+
+![Power Automate flow run on synthetic demo data](images/power-automate-flow-run.png)
+
+*Test run on 2026-12-10 against the synthetic `--demo` workbook, not real figures:* Filter array kept
+5 of 13 rows, the same 5 FAIL checks `run_checks()` reports, and the Send an email step succeeded. The flow lives
+in a Microsoft 365 tenant and is not exported to this repository; the table above is enough to rebuild it.
+Upload only the results table, never the raw export CSVs.
 
 ## 2. Shape with pandas
 

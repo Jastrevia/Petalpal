@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from data_checks import demo_raw, load, run_checks  # noqa: E402
+from data_checks import demo_raw, load, run_checks, write_xlsx  # noqa: E402
 
 
 def report(defects):
@@ -51,6 +51,19 @@ class DataChecksTest(unittest.TestCase):
             frame = run_checks(*load(folder))
         unrecorded = frame[frame["check"] == "Failures with no stored code"].iloc[0]
         self.assertEqual(unrecorded["rowsFlagged"], 9)
+
+    def test_xlsx_is_one_excel_table_named_datachecks(self):
+        from openpyxl import load_workbook
+        with tempfile.TemporaryDirectory() as folder:
+            frame = run_checks(*load(demo_raw(Path(folder) / "raw")))
+            path = write_xlsx(frame, Path(folder) / "DataChecks.xlsx", "SYNTHETIC demo")
+            sheet = load_workbook(path)["DataChecks"]
+            self.assertEqual(list(sheet.tables), ["DataChecks"])
+            self.assertEqual(sheet.tables["DataChecks"].ref, f"A1:F{len(frame) + 1}")
+            rows = list(sheet.iter_rows(values_only=True))
+        self.assertEqual(rows[0], ("check", "table", "rowsFlagged", "status", "example", "dataset"))
+        self.assertEqual(sum(row[3] == "FAIL" for row in rows[1:]), 5)
+        self.assertTrue(all(isinstance(row[2], int) and row[5] == "SYNTHETIC demo" for row in rows[1:]))
 
 
 if __name__ == "__main__":

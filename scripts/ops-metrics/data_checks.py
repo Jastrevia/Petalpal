@@ -6,10 +6,13 @@ version is the tested reference, so both must report the same rows flagged on th
 Input:  daily_activity.csv, ai_jobs_daily.csv and ai_job_failures_daily.csv from
         scripts/export-ops-metrics.mjs (UTC calendar days, aggregates only).
 Output: one row per check: check, table, rowsFlagged, status (PASS / FAIL / INFO), example.
+        --xlsx also writes them as an Excel table named DataChecks, which the Power Automate flow
+        reads from OneDrive to send the alert (docs/analytics/POWER_BI.md, step 1d).
 
 Usage:
   python3 scripts/ops-metrics/data_checks.py --in output/ops-metrics
   python3 scripts/ops-metrics/data_checks.py --demo --out output/ops-demo-raw   # synthetic CSVs with planted defects
+  python3 scripts/ops-metrics/data_checks.py --in output/ops-metrics --xlsx output/ops-metrics/DataChecks.xlsx
 """
 import argparse
 from pathlib import Path
@@ -99,6 +102,34 @@ def run_checks(tables, bad):
     return pd.DataFrame(rows)
 
 
+def write_xlsx(report, path, dataset):
+    """The report as an Excel table named DataChecks (Power Automate's Excel connector reads tables only).
+
+    dataset labels the source ("export" or "SYNTHETIC demo") so an alert never passes demo rows off as real.
+    """
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+
+    frame = report.assign(dataset=dataset)
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "DataChecks"
+    sheet.append(list(frame.columns))
+    for row in frame.itertuples(index=False):
+        sheet.append([int(value) if column == "rowsFlagged" else str(value) for column, value in zip(frame.columns, row)])
+    table = Table(displayName="DataChecks", ref=f"A1:{get_column_letter(frame.shape[1])}{len(frame) + 1}")
+    table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
+    sheet.add_table(table)
+    for index, column in enumerate(frame.columns, start=1):
+        width = max(len(str(column)), *(len(str(value)) for value in frame[column]))
+        sheet.column_dimensions[get_column_letter(index)].width = min(width + 2, 90)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    workbook.save(path)
+    return path
+
+
 def demo_raw(out, defects=True):
     """Synthetic raw CSVs shaped like the export. With defects=True, one planted fault per FAIL check."""
     days = pd.date_range("2026-11-01", periods=14, freq="D").strftime("%Y-%m-%d").tolist()
@@ -129,11 +160,14 @@ def main():
     parser.add_argument("--in", dest="source", default="output/ops-metrics")
     parser.add_argument("--demo", action="store_true", help="write synthetic CSVs with planted defects to --out and check them")
     parser.add_argument("--out", default="output/ops-demo-raw")
+    parser.add_argument("--xlsx", help="also write the report as an Excel table named DataChecks to this path")
     args = parser.parse_args()
     folder = demo_raw(args.out) if args.demo else args.source
     report = run_checks(*load(folder))
     with pd.option_context("display.max_colwidth", 70, "display.width", 200):
         print(report.to_string(index=False))
+    if args.xlsx:
+        print(f"Wrote {write_xlsx(report, args.xlsx, 'SYNTHETIC demo' if args.demo else 'export')}")
     if args.demo:
         print(f"Checked SYNTHETIC data in {folder}")
     raise SystemExit(1 if (report["status"] == "FAIL").any() else 0)
