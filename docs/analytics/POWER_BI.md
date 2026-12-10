@@ -7,6 +7,8 @@ a user wrote. Days are **UTC** calendar days (see [time.md](../../time.md), "Ops
 | Step | Who | Command / place | Output |
 |---|---|---|---|
 | 1. Export aggregates | Owner, with the database URL | `node scripts/export-ops-metrics.mjs` | `output/ops-metrics/*.csv` |
+| 1b. Check the export | Anyone | `python3 scripts/ops-metrics/data_checks.py` | PASS / FAIL / INFO per check |
+| 1c. Same checks in Excel | Anyone with Excel | Power Query: `scripts/ops-metrics/powerquery/*.pq` | `DataChecks` sheet |
 | 2. Shape for Power BI (pandas) | Anyone | `python3 scripts/ops-metrics/prepare_powerbi.py` | `output/powerbi/*.csv` |
 | 3. Build the report | Anyone with Power BI | Power BI Desktop (Windows) or Power BI service | `.pbix` / published report |
 
@@ -40,6 +42,55 @@ read -rs DATABASE_URL && export DATABASE_URL
 node scripts/export-ops-metrics.mjs
 unset DATABASE_URL
 ```
+
+## 1b. Check the export before shaping
+
+```bash
+output/.venv-ops/bin/python scripts/ops-metrics/data_checks.py --in output/ops-metrics
+```
+
+Prints one row per check on `daily_activity.csv`, `ai_jobs_daily.csv` and `ai_job_failures_daily.csv`
+and exits 1 when any check FAILs; investigate those rows before refreshing the dashboard.
+
+| Check | Status when rows are flagged |
+|---|---|
+| A date or count that will not convert (e.g. `jobs=two`) | FAIL |
+| A negative count | FAIL |
+| Two rows for one key (date; date + jobType + status; date + jobType + code) | FAIL |
+| More active users than Events on a day (each active user wrote at least one Event) | FAIL |
+| FAILED jobs in `ai_jobs_daily.csv` not equal to the sum of their codes in `ai_job_failures_daily.csv` for a day and jobType | FAIL |
+| A UTC day between the first and last with no activity row (step 2 fills it with 0) | INFO |
+| Failures stored before codes existed (`UNRECORDED`) | INFO |
+
+Both job files group `AIJob` rows by the UTC day of `createdAt`, so the reconciliation is exact when
+both come from one export run. `--demo --out output/ops-demo-raw` writes 14 days of **synthetic** CSVs
+with one planted fault per FAIL check plus a missing day, then checks them.
+Tests: `output/.venv-ops/bin/python -m unittest scripts/ops-metrics/test_data_checks.py`.
+
+## 1c. The same checks in Power Query (Excel)
+
+`scripts/ops-metrics/powerquery/` holds the step 1b checks written in Power Query M, for anyone who
+works in Excel or Power BI rather than Python. Same checks, same wording, same PASS / FAIL / INFO.
+
+| Query | Kind | What it does |
+|---|---|---|
+| `FolderPath` | Parameter (text) | Folder holding the export CSVs |
+| `ReadOpsCsv` | Function | Reads one CSV as trimmed text, then returns the typed rows, or with `rejected = true` the rows whose date or count will not convert |
+| `Failures` | Table | `ai_job_failures_daily.csv` typed, codes upper-cased, blank code → `UNRECORDED` |
+| `DataChecks` | Table | One row per check; load it to a sheet |
+
+In Excel: Data → Get Data (Power Query) → Blank query, paste each `.pq` file into its own query with
+the name above (create `FolderPath` first, then set its value under Manage parameters), and load
+`DataChecks` to a sheet. Excel asks once per CSV for file access.
+
+![Power Query DataChecks on synthetic demo data](images/power-query-data-checks-demo.png)
+
+*Synthetic demo data from `data_checks.py --demo`, not real figures.* On those CSVs the sheet matches
+`run_checks()` cell for cell (13 rows, checked on 2026-12-10 in Excel for Mac).
+
+Two limits of Excel for Mac shaped the code: a path read from a worksheet cell needs a data gateway, so
+the folder is a parameter; and a step that holds a list of records, or a record of tables, fails, so each
+check is its own step and `ReadOpsCsv` returns a table.
 
 ## 2. Shape with pandas
 
