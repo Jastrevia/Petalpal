@@ -343,6 +343,7 @@ These controls keep core product flows reliable even when external AI services o
 - Developed **PostgreSQL + pgvector** semantic-retrieval foundations for RAG
 - Developed a **PyTorch multi-label emotion classification** pipeline
 - Explored **ONNX** for efficient inference
+- Built an ops-metrics pipeline: **pandas** data checks, the same checks in **Power Query (M)**, and a **Power BI** dashboard with DAX measures, all testable on synthetic data ([how it works](docs/analytics/POWER_BI.md))
 - Containerized backend services with **Docker**
 - Deployed backend infrastructure with **Render**
 
