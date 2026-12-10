@@ -7,6 +7,7 @@ a user wrote. Days are **UTC** calendar days (see [time.md](../../time.md), "Ops
 | Step | Who | Command / place | Output |
 |---|---|---|---|
 | 1. Export aggregates | Owner, with the database URL | `node scripts/export-ops-metrics.mjs` | `output/ops-metrics/*.csv` |
+| 1b. Check the export | Anyone | `python3 scripts/ops-metrics/data_checks.py` | PASS / FAIL / INFO per check |
 | 2. Shape for Power BI (pandas) | Anyone | `python3 scripts/ops-metrics/prepare_powerbi.py` | `output/powerbi/*.csv` |
 | 3. Build the report | Anyone with Power BI | Power BI Desktop (Windows) or Power BI service | `.pbix` / published report |
 
@@ -40,6 +41,30 @@ read -rs DATABASE_URL && export DATABASE_URL
 node scripts/export-ops-metrics.mjs
 unset DATABASE_URL
 ```
+
+## 1b. Check the export before shaping
+
+```bash
+output/.venv-ops/bin/python scripts/ops-metrics/data_checks.py --in output/ops-metrics
+```
+
+Prints one row per check on `daily_activity.csv`, `ai_jobs_daily.csv` and `ai_job_failures_daily.csv`
+and exits 1 when any check FAILs; investigate those rows before refreshing the dashboard.
+
+| Check | Status when rows are flagged |
+|---|---|
+| A date or count that will not convert (e.g. `jobs=two`) | FAIL |
+| A negative count | FAIL |
+| Two rows for one key (date; date + jobType + status; date + jobType + code) | FAIL |
+| More active users than Events on a day (each active user wrote at least one Event) | FAIL |
+| FAILED jobs in `ai_jobs_daily.csv` not equal to the sum of their codes in `ai_job_failures_daily.csv` for a day and jobType | FAIL |
+| A UTC day between the first and last with no activity row (step 2 fills it with 0) | INFO |
+| Failures stored before codes existed (`UNRECORDED`) | INFO |
+
+Both job files group `AIJob` rows by the UTC day of `createdAt`, so the reconciliation is exact when
+both come from one export run. `--demo --out output/ops-demo-raw` writes 14 days of **synthetic** CSVs
+with one planted fault per FAIL check plus a missing day, then checks them.
+Tests: `output/.venv-ops/bin/python -m unittest scripts/ops-metrics/test_data_checks.py`.
 
 ## 2. Shape with pandas
 
