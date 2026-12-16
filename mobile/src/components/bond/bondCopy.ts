@@ -51,7 +51,7 @@ export const BOND_COPY = {
     nextGifts: (level: number) => `Lv ${level} brings`,
     upcoming: 'Gifts ahead', giftExtras: (n: number, avatar: boolean) => `${n} treats${avatar ? ' · a new avatar' : ''}`,
     giftPiece: (name: string, pet: string) => `${name} for ${pet}`, giftFoods: (n: number) => `${n} treats for the dogs`,
-    giftAvatar: 'A new avatar of your choice', pets: { puppy: 'the golden puppy', maltese: 'Xiaobai' },
+    giftAvatar: 'A new avatar of your choice', pets: { puppy: 'the golden puppy', maltese: 'the Maltese' },
     everyLevel: 'Every level brings 5 treats for the dogs and a new avatar of your choice. Lv 4 to Lv 15 each bring the dogs a new piece to wear too.',
     unlocks: {
       MOMENTS_FOR_YOU: 'Posts written for you', MORE_RARE_KEEPSAKES: 'Rare keepsakes appear more often',
@@ -100,7 +100,7 @@ export const BOND_COPY = {
     nextGifts: (level: number) => `Lv ${level} 的礼物`,
     upcoming: '接下来的礼物', giftExtras: (n: number, avatar: boolean) => `${n} 份点心${avatar ? ' · 自选头像' : ''}`,
     giftPiece: (name: string, pet: string) => `给${pet}的「${name}」`, giftFoods: (n: number) => `${n} 份狗狗点心`,
-    giftAvatar: '自选一个新头像', pets: { puppy: '小金毛', maltese: '小白' },
+    giftAvatar: '自选一个新头像', pets: { puppy: '小金毛', maltese: '马尔济斯' },
     everyLevel: '每升一级：5 份狗狗点心 + 自选一个新头像。Lv 4 到 Lv 15，每级还会给狗狗一件新衣服。',
     unlocks: {
       MOMENTS_FOR_YOU: '「写给你」的帖子', MORE_RARE_KEEPSAKES: '稀有信物更常出现',
