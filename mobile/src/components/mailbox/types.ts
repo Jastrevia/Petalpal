@@ -50,6 +50,7 @@ export interface Letter {
   paperTone?: PaperTone;
   estimatedHeight?: number; // for flexible paper sizing
   mail?: boolean; // a personal letter from the server (mailLetters.ts), which may hold a gift
+  art?: number; // a painting for this letter (mailLetters.ts), shown above the headline
 }
 
 export interface MailboxState {

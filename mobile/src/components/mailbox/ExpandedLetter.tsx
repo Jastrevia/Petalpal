@@ -1,5 +1,6 @@
 import { useAppLocale } from '../../services/locale';
 import { memo } from 'react';
+import { useFonts } from 'expo-font';
 import {
   Image,
   Platform,
@@ -11,6 +12,14 @@ import {
 } from 'react-native';
 import type { BotanicalIconType, Letter, PaperTone } from './types';
 import { MailGiftCard } from './MailGiftCard';
+
+// The team's letters (mailLetters.ts) are set in fonts of their own: 霞鹜文楷 (LXGW WenKai, OFL),
+// cut down to the characters the letters use (scripts/subset-letter-font.sh), and EB Garamond.
+const LETTER_FONTS = {
+  'LetterKai': require('../../../assets/fonts/LetterKai-ZH.ttf'),
+  'EBGaramond-Regular': require('../../../assets/fonts/EBGaramond-Regular.ttf'),
+  'EBGaramond-MediumItalic': require('../../../assets/fonts/EBGaramond-MediumItalic.ttf'),
+};
 import {
   LETTER_DECKLE_CLIP,
   LETTER_PAPER_BACKGROUND,
@@ -159,6 +168,15 @@ export const ExpandedLetter = memo(function ExpandedLetter({
   onDelete,
 }: ExpandedLetterProps) {
   const zh = useAppLocale() === 'zh-Hans';
+  const [fontsReady] = useFonts(LETTER_FONTS);
+  // Until the fonts load (or if they fail) the letter keeps the system serif.
+  const own = letter.mail && fontsReady;
+  const mailType = letter.mail ? {
+    headline: [styles.mailHeadline, own && { fontFamily: zh ? 'LetterKai' : 'EBGaramond-MediumItalic', fontStyle: 'normal' as const, fontWeight: 'normal' as const }],
+    body: [zh ? styles.mailBodyZh : styles.mailBodyEn, own && { fontFamily: zh ? 'LetterKai' : 'EBGaramond-Regular' }],
+    signoff: own && { fontFamily: zh ? 'LetterKai' : 'EBGaramond-MediumItalic', fontStyle: 'normal' as const, fontSize: 14 },
+    signature: own && { fontFamily: zh ? 'LetterKai' : 'EBGaramond-MediumItalic', fontStyle: 'normal' as const, fontWeight: 'normal' as const, fontSize: 19 },
+  } : null;
   const tone = STATIONERY_TONES[letter.paperTone || 'cream'];
   const iconSource = BOTANICAL_ICONS[letter.botanicalIcon];
 
@@ -297,6 +315,9 @@ export const ExpandedLetter = memo(function ExpandedLetter({
             </View>
           </View>
 
+          {/* A painting made for this letter (the team's letters), above the headline. */}
+          {letter.art ? <Image source={letter.art} style={styles.letterArt} resizeMode="contain" accessible={false} /> : null}
+
           {/* ── 4. SPRIG ORNAMENT DIVIDER ── */}
           <View style={styles.ornamentDivider}>
             <View style={[styles.ornamentRule, { backgroundColor: tone.deckleInner }]} />
@@ -307,7 +328,7 @@ export const ExpandedLetter = memo(function ExpandedLetter({
           {/* ── 5. CALLIGRAPHIC HEADLINE ── */}
           {letter.headline && (
             <Text
-              style={[styles.headlineCalligraphy, { color: tone.inkPrimary }]}
+              style={[styles.headlineCalligraphy, mailType?.headline, { color: tone.inkPrimary }]}
             >
               {letter.headline}
             </Text>
@@ -317,7 +338,7 @@ export const ExpandedLetter = memo(function ExpandedLetter({
           {/* Unconstrained full-width text column prevents narrow-wrap squishing */}
           <View style={styles.bodyContentLayout}>
             <Text
-              style={[styles.letterBodyText, { color: tone.inkPrimary }]}
+              style={[styles.letterBodyText, mailType?.body, { color: tone.inkPrimary }]}
             >
               {letter.body}
             </Text>
@@ -328,12 +349,12 @@ export const ExpandedLetter = memo(function ExpandedLetter({
           <View style={styles.closingRow}>
             <View style={styles.closingSection}>
               <Text
-                style={[styles.signoffPhrase, { color: tone.inkSecondary }]}
+                style={[styles.signoffPhrase, mailType?.signoff, { color: tone.inkSecondary }]}
               >
                 {letter.signoff || (zh ? '满怀温暖，' : 'With warm affection,')}
               </Text>
               <Text
-                style={[styles.cursiveSignature, { color: tone.inkPrimary }]}
+                style={[styles.cursiveSignature, mailType?.signature, { color: tone.inkPrimary }]}
               >
                 {letter.signature === 'PetalPal' ? 'The PetalPal Garden' : letter.signature}
               </Text>
@@ -389,7 +410,9 @@ export const ExpandedLetter = memo(function ExpandedLetter({
         </ScrollView>
       </View>
 
-      {/* ── Tucked botanical card on bottom-right matching reference image ── */}
+      {/* ── Tucked botanical card on bottom-right matching reference image ──
+          Not on the team's letters: they carry a painting of their own, and the card would sit on their larger text. */}
+      {!letter.mail && (
       <View style={styles.tuckedCardContainer} pointerEvents="none">
         <View style={styles.tuckedCardBody}>
           <Image
@@ -399,6 +422,7 @@ export const ExpandedLetter = memo(function ExpandedLetter({
           />
         </View>
       </View>
+      )}
 
       {/* ── Lantern warm upward glow reflection on parchment ── */}
       <View style={styles.parchmentBottomGlow} pointerEvents="none" />
@@ -709,6 +733,11 @@ const styles = StyleSheet.create({
   bodyContentLayout: {
     width: '100%',
   },
+  // The team's letters: a painting on top and roomier type.
+  letterArt: { width: '100%', aspectRatio: 1.22, maxHeight: 240, alignSelf: 'center', marginTop: 2 },
+  mailHeadline: { fontSize: 23, lineHeight: 31, marginTop: 2, marginBottom: 4, letterSpacing: 0.6 },
+  mailBodyZh: { fontSize: 16, lineHeight: 29, letterSpacing: 0.6 },
+  mailBodyEn: { fontSize: 16.5, lineHeight: 25, letterSpacing: 0.15 },
   letterBodyText: {
     fontSize: 13.5,
     lineHeight: 21,

@@ -65,8 +65,8 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
 
 const SLOT = 40;
 const styles = StyleSheet.create({
-  // Clear of the tucked card in the letter's lower-right corner (ExpandedLetter: 62 x 72 at bottom 22).
-  wrap: { marginTop: 4, marginBottom: 70, gap: 6 },
+  // The team's letters have no tucked corner card (ExpandedLetter), so the row sits close to the foot.
+  wrap: { marginTop: 4, marginBottom: 18, gap: 6 },
   rule: { height: StyleSheet.hairlineWidth, opacity: 0.6, marginBottom: 2 },
   title: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

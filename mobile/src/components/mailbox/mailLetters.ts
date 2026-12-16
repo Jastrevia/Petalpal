@@ -15,20 +15,37 @@ type Words = Pick<Letter, 'sender' | 'subject' | 'snippet' | 'headline' | 'body'
 type Look = Pick<Letter, 'category' | 'botanicalIcon' | 'paperTone' | 'illustrationType' | 'estimatedHeight'>;
 
 const LOOK: Record<string, Look> = {
-  'mail-welcome-1': { category: 'invitation', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'gazebo', estimatedHeight: 560 },
-  'mail-welcome-2': { category: 'garden', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 420 },
-  'mail-welcome-3': { category: 'garden', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-welcome-4': { category: 'garden', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 420 },
-  'mail-welcome-5': { category: 'invitation', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'flower', estimatedHeight: 480 },
+  'mail-welcome-1': { category: 'invitation', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 640 },
+  'mail-welcome-2': { category: 'garden', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 560 },
+  'mail-welcome-3': { category: 'garden', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-welcome-4': { category: 'garden', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 560 },
+  'mail-welcome-5': { category: 'invitation', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 600 },
   // Holiday letters (one per holiday each year; the year is not part of these keys).
-  'mail-holiday-new-year': { category: 'seasonal', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-holiday-valentines': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-holiday-spring-festival': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 500 },
-  'mail-holiday-lantern': { category: 'seasonal', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-holiday-dragon-boat': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-holiday-qixi': { category: 'seasonal', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 440 },
-  'mail-holiday-mid-autumn': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 500 },
-  'mail-holiday-christmas': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 500 },
+  'mail-holiday-new-year': { category: 'seasonal', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-valentines': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-spring-festival': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
+  'mail-holiday-lantern': { category: 'seasonal', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-dragon-boat': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-qixi': { category: 'seasonal', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-mid-autumn': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 640 },
+  'mail-holiday-christmas': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 640 },
+};
+
+// A painting for each letter (2026-12-16, in the stamps' watercolor style), shown above its headline.
+const ART: Record<string, number> = {
+  'mail-welcome-1': require('@/assets/mailbox/letters/welcome-1.webp'),
+  'mail-welcome-2': require('@/assets/mailbox/letters/welcome-2.webp'),
+  'mail-welcome-3': require('@/assets/mailbox/letters/welcome-3.webp'),
+  'mail-welcome-4': require('@/assets/mailbox/letters/welcome-4.webp'),
+  'mail-welcome-5': require('@/assets/mailbox/letters/welcome-5.webp'),
+  'mail-holiday-new-year': require('@/assets/mailbox/letters/new-year.webp'),
+  'mail-holiday-valentines': require('@/assets/mailbox/letters/valentines.webp'),
+  'mail-holiday-spring-festival': require('@/assets/mailbox/letters/spring-festival.webp'),
+  'mail-holiday-lantern': require('@/assets/mailbox/letters/lantern.webp'),
+  'mail-holiday-dragon-boat': require('@/assets/mailbox/letters/dragon-boat.webp'),
+  'mail-holiday-qixi': require('@/assets/mailbox/letters/qixi.webp'),
+  'mail-holiday-mid-autumn': require('@/assets/mailbox/letters/mid-autumn.webp'),
+  'mail-holiday-christmas': require('@/assets/mailbox/letters/christmas.webp'),
 };
 
 // The dogs' holiday pieces cannot be worn yet: each needs its own painting of the dog dressed.
@@ -210,5 +227,5 @@ export function mailLetter(delivery: MailDelivery, locale: string, read: boolean
   if (!words || !look) return null;
   const [, month, day] = delivery.localDate.split('-').map(Number);
   const date = zh ? `${month}月${day}日` : new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return { id: delivery.id, ...words, ...look, date, read };
+  return { id: delivery.id, ...words, ...look, art: ART[key], date, read };
 }
