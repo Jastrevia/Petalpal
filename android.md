@@ -1,0 +1,108 @@
+# Android — release progress
+
+iOS is the main platform. Android reuses the same Expo / React Native code and must never change
+iOS behaviour, picture quality or stability. Every Android change is Android-only configuration
+or Android-only native code, and is checked against the iOS build inputs.
+
+Read first: `WARNING.md`, `AGENTS.md`, `CLAUDE.md`, `MOBILE.md`,
+`docs/APP_STORE_RELEASE_READINESS.md`, `docs/release/STORE_SUBMISSION_CHECKLIST.md`
+(Google Play gates), `INTEGRATION_OPTIMIZATION.md` (Garden performance rules: never lower
+quality). Building or submitting needs the owner's separate approval; nothing here was pushed,
+built in the cloud or submitted.
+
+## Status — 2026-12-16 (branch `feat/android-release-v2` from `main` 8d392128, local only)
+
+Goal: Android shows exactly what the released iOS 1.0 (build 4, released 2026-12-11) shows.
+The 2026-11-08 branch `feat/android-release` is superseded: its changes are re-applied here on
+current `main`.
+
+| Area | Status |
+|---|---|
+| Same code as iOS (Expo SDK 57, React Native 0.86, new architecture, Hermes) | YES — no Android fork |
+| Android JavaScript bundle (`expo export --platform android`, synthetic config) | PASS — Hermes bytecode, 11 MB |
+| Native project generation (`expo prebuild --platform android`, synthetic config) | PASS |
+| Target / compile SDK | 36 (React Native 0.86 default) — meets Google Play's API 36 rule for 2026 |
+| Min SDK | 24 (Android 7.0) |
+| NDK | r27 (27.1.12297006) — 16 KB memory pages by default; still verify the built AAB |
+| Edge-to-edge | on (required at target 36) |
+| Release permissions | INTERNET, RECORD_AUDIO (voice entry), MODIFY_AUDIO_SETTINGS (expo-audio), VIBRATE, READ_EXTERNAL_STORAGE only up to Android 12 (photo picker). CAMERA, SYSTEM_ALERT_WINDOW and WRITE_EXTERNAL_STORAGE removed |
+| Android auto backup | OFF — sign-in state and private Garden cache never go to Google Drive backups |
+| Garden GPU texture budget | Android patch added, same idea as the measured iOS fix (below). NOT measured on a device yet |
+| Gradle / native compile | NOT RUN — no Android SDK on this Mac (see "Owner steps") |
+| Signed AAB, install, device acceptance | NOT VERIFIED |
+| Adaptive icon | PetalPal painting (foreground + background). Template monochrome layer removed, so Android 13+ themed icons show the full-colour icon instead of the Expo mark |
+| Splash | PetalPal: round app icon with a gold ring on `#5AA4AB`, the pigeon loading screen's turquoise. The JS splash overlay (`animated-icon.tsx`) matches it, so the blue Expo mark no longer flashes on launch (iOS too, from its next build) |
+| Redeem a code | Web only. Hidden on Android as on iOS (Play Payments policy, like App Review 3.1.1) |
+| Same-as-iOS checks | `mobile/test/androidParity.test.mjs` |
+
+## What changed in this branch
+1. `mobile/app.json` → `expo.android` only:
+   - `allowBackup: false` — Android's automatic cloud backup would copy Firebase sign-in
+     persistence and the device's private flower cache; restoring them on another phone is a
+     privacy and session risk. iOS is untouched.
+   - `blockedPermissions`: `SYSTEM_ALERT_WINDOW` (template permission, not used; Play treats it
+     as sensitive) and `WRITE_EXTERNAL_STORAGE` (not needed; photo picking reads only).
+2. `mobile/patches/@shopify+react-native-skia+2.6.2.patch` — adds an Android hunk to the
+   existing patch: after the OpenGL `GrDirectContext` is made
+   (`android/cpp/rnskia-android/OpenGLContext.h`), its resource cache limit is a quarter of the
+   phone's memory, 256 MB to 1.5 GB. On iOS the default budget made every frame evict and
+   re-decode Garden textures (93% of main-thread time on an iPhone 15 Pro); a ceiling that fills
+   on demand removed it with no quality change. The iOS hunk is byte-for-byte unchanged
+   (checked: reverse + re-apply gives the same patched `MetalContext.mm` as `main`).
+   The snippet compiles with clang (C++17); the full NDK build is not run yet.
+   `mobile/test/usabilityTesting.test.mjs` now checks both hunks.
+3. This file and `hongmeng.md`.
+
+## Owner steps (in order)
+1. **Install the Android toolchain** (needs your consent to Google's SDK licence): Android
+   Studio or command-line tools, SDK Platform 36, Build-Tools 36.0.0, NDK 27.1.12297006,
+   an emulator image (API 36) — and a real mid-range phone for heat/frame-rate checks.
+   JDK 21 (Temurin) is already installed; AGP 8.12 accepts it.
+2. **Decide the package name** (`PETALPAL_ANDROID_PACKAGE`, e.g. reverse domain you own) and
+   register it in the Play Console under the verified developer identity. Do not reuse
+   `com.jastrevia.petalpal.synthetic` (test only).
+3. **Signing**: either let EAS manage the upload key (`eas credentials`) or create a local
+   upload keystore yourself and keep it out of the repo (`*.jks` is ignored). Enroll in Play
+   App Signing. Agents must not create or handle these keys.
+4. **Firebase**: no Android app registration is needed for the JS SDK sign-in used today, but
+   confirm the custom-token sign-in and the API host work from an Android build.
+5. **Local debug run** (after approval): from `mobile/`, `npx expo run:android` on the
+   emulator and the phone. Then the acceptance list below.
+6. **Release build** (separate approval): `eas build --platform android --profile production --local`
+   with the store environment variables required by `release-config.cjs`
+   (`PETALPAL_ANDROID_PACKAGE`, `PETALPAL_ANDROID_VERSION_CODE`, the URLs and public Firebase
+   fields). Inspect the AAB: target SDK 36, 16 KB alignment
+   (`zipalign -c -P 16 -v 4`), merged permissions as listed above, no dev routes.
+7. **Play Console**: Data safety (matches iOS privacy answers), content rating, target
+   audience, app access instructions (name + PP number test account), account-deletion URL
+   that works after uninstall, UGC and AI-content reporting declarations — see
+   `docs/release/STORE_SUBMISSION_CHECKLIST.md` "Google Play — additional gates".
+
+## Device acceptance (to do on Android, never by lowering quality)
+- [ ] Garden at full quality: frame rate at rest and while panning, phone temperature after
+      10 minutes, memory; compare with and without the Skia budget patch (keep it only if it
+      measurably helps and no low-memory device is killed).
+- [ ] Keyboard: Events text, sign-up/sign-in fields, journal writing pages, mailbox — with
+      edge-to-edge on Android 15/16 the window may no longer resize for the keyboard; several
+      screens use `KeyboardAvoidingView` with no Android behaviour (`behavior` is only set for
+      iOS). If a field is covered, fix Android-only (`behavior` for `android`), never touch iOS.
+- [ ] Hardware back / back gesture: every panel closes (all `Modal`s have `onRequestClose`;
+      the treehouse handles `hardwareBackPress`); predictive back is off.
+- [ ] Fonts: many styles name `Georgia`, which Android does not ship. Check whether Android maps
+      it to its serif (Noto Serif) or falls back to sans; if sans, add an Android-only alias.
+- [ ] Voice entry (RECORD_AUDIO prompt and denial), photo attach (Android 13+ photo picker,
+      Android 12 and below storage prompt), sharing, secure storage.
+- [ ] Sign-up, name/PP sign-in, sign-out, account deletion, Socket.IO visits, offline retry.
+- [ ] TalkBack labels and order, large text, small screens (360 dp wide), dark mode.
+- [ ] Cold start time and the Garden loading screen on a mid-range phone.
+
+## Log
+- 2026-12-16 — Branch `feat/android-release-v2` from `main` 8d392128: re-applied the 11-08 changes, Redeem a code
+  web only, template monochrome icon removed, PetalPal splash (native + JS overlay), parity test.
+  TypeScript 0 errors; androidParity + usabilityTesting tests pass; `expo export --platform android`
+  PASS (Hermes, 11 MB, fresh cache). Still no Android SDK here: no Gradle build, device test,
+  signing or upload.
+- 2026-11-08 — Branch `feat/android-release` from `origin/main` 1ba06d07. Prebuild and Android
+  export PASS with synthetic config. Android-only manifest tightening and Skia texture budget
+  patch. Mobile tests compared with `main`: no new failures (pre-existing environment failures
+  are the same set). No Gradle build, no device test, no signing, no upload.
