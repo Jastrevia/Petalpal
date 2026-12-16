@@ -29,7 +29,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
       body: 'We are the small team behind PetalPal, and we wanted the first letter in your mailbox to be from us.\n\n'
         + 'We made PetalPal because days pass quickly and feelings pass even faster. Here, each day you write about becomes a flower. '
         + 'A heavy day grows one too, just as cared for as a bright one. Over weeks they become a garden that is only yours.\n\n'
-        + 'You already chose your portrait and found three more in your collection. The golden puppy and Xiaobai live here too: '
+        + 'You already chose your portrait and found three more in your collection. The golden puppy and the Maltese live here too: '
         + 'we tucked some treats into this envelope so you can say hello.',
       footerQuote: 'REFLECT ON TODAY. GROW TOWARD TOMORROW.' },
     'mail-welcome-2': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'One day, one flower',
@@ -63,7 +63,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
       body: '我们是做 PetalPal 的小团队，想让你信箱里的第一封信，来自我们。\n\n'
         + '我们做 PetalPal，是因为日子过得很快，心情过得更快。在这里，你写下的每一天都会长成一朵花。'
         + '难过的日子也会开花，和开心的日子一样被好好照顾。一周一周过去，它们会长成只属于你的花园。\n\n'
-        + '你已经选好了自己的头像，收藏里还多了三个。小金毛和小白也住在这里，我们在信封里放了些狗狗点心，去和它们打个招呼吧。',
+        + '你已经选好了自己的头像，收藏里还多了三个。小金毛和马尔济斯也住在这里，我们在信封里放了些狗狗点心，去和它们打个招呼吧。',
       footerQuote: '看见今天，向明天生长。' },
     'mail-welcome-2': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一天，一朵花',
       snippet: '几句话，怎么变成一朵花……', headline: '一天，一朵花。',

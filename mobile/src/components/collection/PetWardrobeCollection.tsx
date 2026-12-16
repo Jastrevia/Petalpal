@@ -20,7 +20,7 @@ export const PET_IMAGES: Record<'puppy' | 'maltese', number> = {
 const PETS = ['puppy', 'maltese'] as const;
 export const WARDROBE_COPY = {
   en: { title: 'Pet dress-up', close: 'Close', loading: 'Opening the wardrobe…', failed: "The wardrobe didn't open. Try again.", retry: 'Try again',
-    off: 'Pets are not open for this account yet.', pets: { puppy: 'Golden Puppy', maltese: 'Xiaobai' } as Record<PetId, string>,
+    off: 'Pets are not open for this account yet.', pets: { puppy: 'Golden Puppy', maltese: 'Maltese' } as Record<PetId, string>,
     shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants' } as Record<Shelf, string>,
     worn: 'Wearing', owned: 'Yours', locked: 'Locked',
     hint: 'Tap a pet in the Garden, then Dress up, to change what it wears.', count: (owned: number, total: number) => `${owned} / ${total}`,
@@ -28,7 +28,7 @@ export const WARDROBE_COPY = {
     renameAgain: (name: string, date: string) => `${name} can be renamed again on ${date}.`, save: 'Save', saving: 'Saving…', cancel: 'Cancel',
     nameInvalid: 'Use 1–12 characters.', nameRejected: 'Please choose a name that follows the Community Guidelines.', renameFailed: "That didn't save. Try again." },
   'zh-Hans': { title: '宠物换装', close: '关闭', loading: '正在打开衣柜…', failed: '衣柜没打开，再试一次。', retry: '再试一次',
-    off: '这个账号还没有开放宠物。', pets: { puppy: '小金毛', maltese: '小白' } as Record<PetId, string>,
+    off: '这个账号还没有开放宠物。', pets: { puppy: '小金毛', maltese: '马尔济斯' } as Record<PetId, string>,
     shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰' } as Record<Shelf, string>,
     worn: '穿着', owned: '已拥有', locked: '未解锁',
     hint: '在花园里点一下宠物，选「换装」就能换衣服。', count: (owned: number, total: number) => `${owned} / ${total}`,
