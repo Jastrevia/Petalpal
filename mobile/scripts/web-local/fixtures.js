@@ -441,17 +441,23 @@
       // Personal letters like lib/mail-letters.js, all five delivered at once so each can be looked at;
       // a gift opens once and a letter with an unopened gift cannot be put away.
       const series = [['mail-welcome-1', { foods: 10 }, 6], ['mail-welcome-2', { foods: 5 }, 5], ['mail-welcome-3', { avatarTier: 1 }, 4],
-        ['mail-welcome-4', { foods: 5 }, 2], ['mail-welcome-5', { avatarTier: 2 }, 0]];
+        ['mail-welcome-4', { foods: 5 }, 2], ['mail-welcome-5', { avatarTier: 2 }, 0],
+        // Holiday letters (lib/holidays.js): last Mid-Autumn's, already opened, and a Christmas one to open.
+        ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }, 82, 'mid-autumn', 2026],
+        ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026]];
+      if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
+        pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }; saveMailbox(); }
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
         const granted = mailbox[`gift:${id}`] ?? null;
-        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted }; };
+        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(item[3] ? { holiday: item[3], year: item[4] } : {}) }; };
       if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
       const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
       if (claim && method === 'POST') {
         const letter = delivered(claim[1]);
         if (!letter) return json({ error: 'Unsupported request' }, 400);
         if (letter.claimed) return json({ created: false, letter });
-        mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null };
+        mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
+          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
       }
       const mail = p.match(/^\/mailbox\/letters\/([^/]+)(\/read)?$/);

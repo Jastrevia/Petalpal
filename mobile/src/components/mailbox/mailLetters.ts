@@ -3,10 +3,13 @@ import type { Letter } from './types';
 // The words of the personal letters the server delivers (lib/mail-letters.js decides who gets which
 // letter, when, and what gift it holds). Written as the PetalPal team, never pushy: no streaks, no
 // "don't miss out". Chinese copy calls the fairy 小花仙 PPL.
-export type MailGift = { foods?: number; avatarTier?: 1 | 2 };
+export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern' | 'dragon-boat' | 'qixi' | 'mid-autumn' | 'christmas';
+export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
+export type MailGift = { foods?: number; avatarTier?: 1 | 2; stamp?: HolidayId; pieces?: HolidayPiece[] };
 export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
-  granted: { foods: string[]; avatar: string | null } | null;
+  granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[] } | null;
+  holiday?: HolidayId; year?: number;
 }
 type Words = Pick<Letter, 'sender' | 'subject' | 'snippet' | 'headline' | 'body' | 'signoff' | 'signature' | 'footerQuote' | 'postmarkText'>;
 type Look = Pick<Letter, 'category' | 'botanicalIcon' | 'paperTone' | 'illustrationType' | 'estimatedHeight'>;
@@ -17,7 +20,20 @@ const LOOK: Record<string, Look> = {
   'mail-welcome-3': { category: 'garden', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 440 },
   'mail-welcome-4': { category: 'garden', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 420 },
   'mail-welcome-5': { category: 'invitation', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'flower', estimatedHeight: 480 },
+  // Holiday letters (one per holiday each year; the year is not part of these keys).
+  'mail-holiday-new-year': { category: 'seasonal', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 440 },
+  'mail-holiday-valentines': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 440 },
+  'mail-holiday-spring-festival': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 500 },
+  'mail-holiday-lantern': { category: 'seasonal', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 440 },
+  'mail-holiday-dragon-boat': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 440 },
+  'mail-holiday-qixi': { category: 'seasonal', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 440 },
+  'mail-holiday-mid-autumn': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 500 },
+  'mail-holiday-christmas': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 500 },
 };
+
+// The dogs' holiday pieces cannot be worn yet: each needs its own painting of the dog dressed.
+const PIECES_EN = 'For the dogs there is a new holiday piece each. They cannot wear them just yet: we are still painting how they look dressed. Until then the pieces wait in your Holiday album, in Collection.';
+const PIECES_ZH = '还有给两只狗狗的节日新衣，一只一件。它们暂时还穿不上：穿上的样子我们还在画。在那之前，衣服先收在「收藏」里的节日纪念册。';
 
 const TEAM_EN = { signoff: 'With love from the garden,', signature: 'The PetalPal team', postmarkText: 'PETALPAL · FROM US' };
 const TEAM_ZH = { signoff: '来自花园的问候，', signature: 'PetalPal 团队', postmarkText: 'PETALPAL · 寄给你' };
@@ -56,6 +72,47 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
         + 'Bloom avatars usually open at Lv 6 of your bond with PPL. We wanted you to have one now: it is inside this letter.\n\n'
         + 'If anything ever feels wrong in the app, tell us through Help in the Mailbox. We read every message.',
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
+    'mail-holiday-new-year': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Happy New Year',
+      snippet: 'A first letter for a new year…', headline: 'Happy New Year.',
+      body: 'A new year does not ask you to become someone new. Whatever last year held, it is soil now, and the garden keeps all of it.\n\n'
+        + 'We are glad you are here for the first days of this one. Inside is a New Year stamp for your Holiday album, and a few treats for the dogs.',
+      footerQuote: 'LET YESTERDAY BECOME SOIL FOR TOMORROW' },
+    'mail-holiday-valentines': { ...TEAM_EN, sender: 'The PetalPal team', subject: "For Valentine's Day",
+      snippet: 'A day for the people we love, you included…', headline: "Happy Valentine's Day.",
+      body: "Today is for the people you love, and that includes you. Whether today feels warm or a little lonely, both are welcome in the garden.\n\n"
+        + "Inside is a Valentine's stamp for your Holiday album, and a few treats for the dogs.",
+      footerQuote: 'SMALL CARE. A BRIGHTER WORLD.' },
+    'mail-holiday-spring-festival': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Happy Lunar New Year',
+      snippet: 'Red lanterns, plum blossom, and something for the dogs…', headline: 'Happy Lunar New Year.',
+      body: 'Wherever you are spending the new year, at a full table or far from home, we hope it finds you well.\n\n'
+        + 'Inside is a Spring Festival stamp for your Holiday album and a few treats. ' + PIECES_EN,
+      footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
+    'mail-holiday-lantern': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'The Lantern Festival',
+      snippet: 'The first full moon of the year…', headline: 'Happy Lantern Festival.',
+      body: 'The first full moon of the year, and the last night of the new year celebrations. We hope there is something warm and sweet near you tonight.\n\n'
+        + 'Inside is a Lantern Festival stamp for your Holiday album, and a few treats for the dogs.',
+      footerQuote: 'EVERY DAY BECOMES PART OF YOUR GARDEN' },
+    'mail-holiday-dragon-boat': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'The Dragon Boat Festival',
+      snippet: 'Zongzi, willows and early summer…', headline: 'Happy Dragon Boat Festival.',
+      body: 'Early summer, long days, zongzi tied with red string. We hope today gives you a moment to slow down.\n\n'
+        + 'Inside is a Dragon Boat stamp for your Holiday album, and a few treats for the dogs.',
+      footerQuote: 'REFLECT ON TODAY. GROW TOWARD TOMORROW.' },
+    'mail-holiday-qixi': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'For Qixi',
+      snippet: 'A bridge of magpies across the stars…', headline: 'Happy Qixi.',
+      body: 'Tonight, the story goes, the magpies build a bridge across the river of stars so two people can meet. '
+        + 'If someone you miss is far away, we hope this night brings them a little closer.\n\n'
+        + 'Inside is a Qixi stamp for your Holiday album, and a few treats for the dogs.',
+      footerQuote: 'SMALL CARE. A BRIGHTER WORLD.' },
+    'mail-holiday-mid-autumn': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Happy Mid-Autumn Festival',
+      snippet: 'The roundest moon of the year…', headline: 'Happy Mid-Autumn Festival.',
+      body: 'The same moon is over everyone tonight, however far apart. We hope you get to look up at it for a moment.\n\n'
+        + 'Inside is a Mid-Autumn stamp for your Holiday album and a few treats. ' + PIECES_EN,
+      footerQuote: 'EVERY DAY BECOMES PART OF YOUR GARDEN' },
+    'mail-holiday-christmas': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Merry Christmas',
+      snippet: 'A candle, some snow, and something for the dogs…', headline: 'Merry Christmas.',
+      body: 'The year is nearly done. Busy or quiet, together or alone, we hope you find a warm corner today.\n\n'
+        + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + PIECES_EN,
+      footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
   },
   'zh-Hans': {
     'mail-welcome-1': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '欢迎来到你的花园',
@@ -89,22 +146,67 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
         + '花开头像平时要和 PPL 的亲密度到 Lv 6 才开放，我们想现在就送你一个，就在这封信里。\n\n'
         + '如果 App 里有什么不对劲，在信箱的「帮助」里告诉我们，每一条我们都会看。',
       footerQuote: '慢慢生长，一天一天来。' },
+    'mail-holiday-new-year': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '新年快乐',
+      snippet: '新一年的第一封信……', headline: '新年快乐。',
+      body: '新的一年，不需要你变成一个新的人。去年发生的一切，都已经成了土壤，花园都替你收着。\n\n'
+        + '谢谢你在新年的头几天来到这里。信里有一枚新年邮票，放进你的节日纪念册，还有几份狗狗点心。',
+      footerQuote: '让昨天，成为明天的土壤。' },
+    'mail-holiday-valentines': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '情人节快乐',
+      snippet: '今天属于你爱的人，也属于你自己……', headline: '情人节快乐。',
+      body: '今天属于你爱的人，也包括你自己。今天是温暖也好，有一点孤单也好，花园都欢迎。\n\n'
+        + '信里有一枚情人节邮票，放进你的节日纪念册，还有几份狗狗点心。',
+      footerQuote: '小小照料，世界更亮。' },
+    'mail-holiday-spring-festival': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '春节快乐',
+      snippet: '红灯笼、梅花，还有给狗狗的礼物……', headline: '春节快乐。',
+      body: '不管你今年在哪里过年，是一桌热闹，还是远在他乡，都希望新的一年待你温柔。\n\n'
+        + '信里有一枚春节邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+      footerQuote: '慢慢生长，一天一天来。' },
+    'mail-holiday-lantern': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '元宵节快乐',
+      snippet: '一年里的第一个满月……', headline: '元宵节快乐。',
+      body: '一年里的第一个满月，也是年味的最后一晚。希望今晚你身边，有一碗热乎乎、甜甜的汤圆。\n\n'
+        + '信里有一枚元宵节邮票，放进你的节日纪念册，还有几份狗狗点心。',
+      footerQuote: '每一天，都会成为你花园的一部分。' },
+    'mail-holiday-dragon-boat': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '端午安康',
+      snippet: '粽子、柳枝和初夏……', headline: '端午安康。',
+      body: '初夏，白天变长了，粽子系着红绳。希望今天能给你一点慢下来的时间。\n\n'
+        + '信里有一枚端午邮票，放进你的节日纪念册，还有几份狗狗点心。',
+      footerQuote: '看见今天，向明天生长。' },
+    'mail-holiday-qixi': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '七夕快乐',
+      snippet: '星河上的一座鹊桥……', headline: '七夕快乐。',
+      body: '传说今晚，喜鹊会在星河上搭起一座桥，让两个人相见。如果你想念的人在远方，希望今晚能让你们近一点。\n\n'
+        + '信里有一枚七夕邮票，放进你的节日纪念册，还有几份狗狗点心。',
+      footerQuote: '小小照料，世界更亮。' },
+    'mail-holiday-mid-autumn': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '中秋快乐',
+      snippet: '一年里最圆的月亮……', headline: '中秋快乐。',
+      body: '今晚，不管隔得多远，大家头顶都是同一个月亮。希望你能抬头看它一会儿。\n\n'
+        + '信里有一枚中秋邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+      footerQuote: '每一天，都会成为你花园的一部分。' },
+    'mail-holiday-christmas': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '圣诞快乐',
+      snippet: '一支蜡烛，一点雪，还有给狗狗的礼物……', headline: '圣诞快乐。',
+      body: '这一年快要走完了。忙也好，闲也好，热闹也好，一个人也好，希望你今天能找到一个暖和的角落。\n\n'
+        + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+      footerQuote: '慢慢生长，一天一天来。' },
   },
 };
 
 export const MAIL_GIFT_COPY = {
   en: { title: 'A gift inside', claim: 'Open the gift', claiming: 'Opening…', claimed: 'Gift received', failed: "The gift didn't open. Try again.",
     foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2) => (tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
-    gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away' },
+    gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
+    stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
+    piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Kept in your Holiday album until the dogs can wear it' },
   'zh-Hans': { title: '信里的礼物', claim: '打开礼物', claiming: '正在打开…', claimed: '礼物已收下', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2) => (tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
-    gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来' },
+    gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
+    stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
+    piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '先收在节日纪念册，等狗狗能穿了再穿上' },
 };
 
 /** The delivered letter as a Mailbox letter in the owner's language, or null for an id this app does not know. */
 export function mailLetter(delivery: MailDelivery, locale: string, read: boolean): Letter | null {
   const zh = locale === 'zh-Hans';
-  const words = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][delivery.id], look = LOOK[delivery.id];
+  const key = delivery.holiday ? `mail-holiday-${delivery.holiday}` : delivery.id;
+  const words = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][key], look = LOOK[key];
   if (!words || !look) return null;
   const [, month, day] = delivery.localDate.split('-').map(Number);
   const date = zh ? `${month}月${day}日` : new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });

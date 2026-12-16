@@ -7,7 +7,8 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite/vector";
 import { avatarTier, avatarsOfTier } from "../../lib/avatars.js";
-import { FALLBACK_FOODS, MAIL_LETTERS, WELCOME_SERIES, dueWelcomeLetter, mailAvatar } from "../../lib/mail-letters.js";
+import { FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, WELCOME_SERIES, dueWelcomeLetter, mailAvatar, mailLetterById } from "../../lib/mail-letters.js";
+import { HOLIDAY_IDS, HOLIDAY_WINDOW_DAYS, holidaysOpen } from "../../lib/holidays.js";
 import { installMailbox } from "../../lib/mailbox.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -21,7 +22,7 @@ function fakeDb(users) {
     $queryRaw: async () => [{ locked: "" }],
     user: { findUnique: async ({ where }) => users[where.id] ?? null },
     mailDelivery: {
-      findMany: async ({ where }) => mail.filter(row => row.userId === where.userId).sort((a, b) => a.deliveredAt - b.deliveredAt),
+      findMany: async ({ where }) => mail.filter(row => row.userId === where.userId && (where.claimedAt?.not !== null || row.claimedAt)).sort((a, b) => a.deliveredAt - b.deliveredAt),
       findUnique: async ({ where }) => mail.find(row => row.userId === where.userId_letterId.userId && row.letterId === where.userId_letterId.letterId) ?? null,
       createMany: async ({ data }) => { for (const row of data) if (!mail.some(item => item.userId === row.userId && item.letterId === row.letterId)) mail.push({ claimedAt: null, granted: null, ...row }); },
       updateMany: async ({ where, data }) => {
@@ -151,7 +152,64 @@ test("routes: with every avatar owned, an avatar letter gives treats instead", a
 
 test("every personal letter has text in both languages in the app", async () => {
   const source = await readFile(path.join(root, "mobile/src/components/mailbox/mailLetters.ts"), "utf8");
-  for (const id of MAIL_LETTERS.keys()) assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
+  for (const { id } of WELCOME_SERIES) assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
+  for (const id of HOLIDAY_IDS) assert.equal(source.split(`'mail-holiday-${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
+  const art = await readFile(path.join(root, "mobile/src/components/mailbox/holidayArt.ts"), "utf8");
+  for (const id of HOLIDAY_IDS) assert.match(art, new RegExp(`assets/mailbox/stamps/${id}\\.webp`), `${id} has a stamp`);
+  for (const pieces of Object.values(HOLIDAY_PIECES)) for (const piece of pieces)
+    assert.match(art, new RegExp(`assets/mailbox/holiday-outfits/${piece.petId}-${piece.id}\\.webp`), `${piece.id} has art`);
+});
+
+test("holiday calendar: each holiday's letter window is its local day and the six days after", () => {
+  assert.equal(HOLIDAY_WINDOW_DAYS, 7);
+  const ids = today => holidaysOpen(today).map(open => `${open.holiday}-${open.year}`);
+  assert.deepEqual(ids("2026-12-24"), []);
+  assert.deepEqual(ids("2026-12-25"), ["christmas-2026"]);
+  assert.deepEqual(ids("2026-12-31"), ["christmas-2026"]);
+  assert.deepEqual(ids("2027-01-01"), ["new-year-2027"], "Christmas's window has closed, New Year's opens");
+  assert.deepEqual(ids("2027-02-06"), ["spring-festival-2027"]);
+  assert.deepEqual(ids("2027-02-13"), [], "the Spring Festival window ends after seven days");
+  assert.deepEqual(ids("2027-02-20"), ["valentines-2027", "lantern-2027"], "two windows can overlap");
+  assert.deepEqual(ids("2027-09-15"), ["mid-autumn-2027"]);
+  assert.equal(mailLetterById("mail-holiday-qixi-2040"), null, "a year past the lunar table is no letter");
+  assert.equal(mailLetterById("mail-holiday-easter-2027"), null);
+  assert.deepEqual(mailLetterById("mail-holiday-qixi-2027").gift, { stamp: "qixi", foods: HOLIDAY_FOODS });
+});
+
+test("routes: a holiday letter arrives on the holiday's local day with its stamp, treats and the dogs' pieces, once", async t => {
+  const api = await client(t, { alice: { timezone: "America/Vancouver" } });
+  api.setNow(at("2026-12-25", "07:30")); // still Christmas Eve in Vancouver
+  assert.deepEqual((await api.mail("alice")).letters.map(letter => letter.id), ["mail-welcome-1"]);
+  api.setNow(at("2026-12-25"));
+  const letters = (await api.mail("alice")).letters;
+  assert.deepEqual(letters.map(letter => letter.id), ["mail-welcome-1", "mail-welcome-2", "mail-holiday-christmas-2026"], "the welcome series goes on beside it");
+  const christmas = letters.at(-1);
+  assert.equal(christmas.holiday, "christmas"); assert.equal(christmas.year, 2026); assert.equal(christmas.localDate, "2026-12-25");
+  assert.deepEqual(christmas.gift.pieces, [{ petId: "puppy", id: "holly-wreath" }, { petId: "maltese", id: "christmas-bell" }]);
+  assert.equal((await api.read("alice", "mail-holiday-christmas-2026")).status, 200);
+  assert.equal((await api.remove("alice", "mail-holiday-christmas-2026")).status, 409, "kept until its gift is opened");
+  const claimed = (await (await api.claim("alice", "mail-holiday-christmas-2026")).json()).letter.granted;
+  assert.equal(claimed.stamp, "christmas");
+  assert.deepEqual(claimed.pieces, christmas.gift.pieces);
+  assert.equal(claimed.foods.length, HOLIDAY_FOODS);
+  assert.equal((await (await api.claim("alice", "mail-holiday-christmas-2026")).json()).created, false);
+  // Not delivered to anyone else, and not delivered after its week.
+  assert.equal((await api.claim("bob", "mail-holiday-christmas-2026")).status, 404);
+  api.setNow(at("2027-01-01"));
+  assert.equal((await api.mail("alice")).letters.filter(letter => letter.holiday).map(letter => letter.id).join(), "mail-holiday-christmas-2026,mail-holiday-new-year-2027");
+});
+
+test("routes: a holiday letter missed on the day still comes that week; a piece already given becomes treats", async t => {
+  const api = await client(t, { alice: { timezone: "UTC" } });
+  api.setNow(at("2026-12-31"));
+  await api.mail("alice");
+  await api.claim("alice", "mail-holiday-christmas-2026");
+  api.setNow(at("2027-12-27")); // next Christmas, two days late
+  assert.equal((await api.mail("alice")).letters.some(letter => letter.id === "mail-holiday-christmas-2027"), true);
+  const granted = (await (await api.claim("alice", "mail-holiday-christmas-2027")).json()).letter.granted;
+  assert.equal(granted.stamp, "christmas");
+  assert.deepEqual(granted.pieces, []);
+  assert.equal(granted.foods.length, HOLIDAY_FOODS + FALLBACK_FOODS);
 });
 
 test("migration: one delivery per owner per letter, removed with the account", async () => {
