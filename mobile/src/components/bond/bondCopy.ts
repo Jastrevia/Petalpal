@@ -35,6 +35,24 @@ export const BOND_COPY = {
     limited: (name: string, needed: number) => `Check in ${needed} days this month for the ${name}`,
     earnedThisMonth: 'Collected this month', noLimited: 'No limited keepsake this month yet',
     levels: 'Levels', comingSoon: 'Coming soon',
+    // What is left to the next level, as things to do (bondProgress.ts), and what it brings.
+    // `title` only when the next level brings a new one (the same title is not repeated).
+    nextToday: (steps: string, level: number, title?: string) => `${steps} today, and you reach Lv ${level}${title ? ` · ${title}` : ''}`,
+    nextDays: (days: number, level: number, title?: string) => `A check-in and a mood a day: about ${days} days to Lv ${level}${title ? ` · ${title}` : ''}`,
+    step: {
+      CHECK_IN: () => 'check in', EVENT: (n: number) => `write ${n} more ${n === 1 ? 'mood' : 'moods'}`,
+      WEEKLY_READ: () => 'open your weekly report', MOMENT_LIKE: (n: number) => `like ${n} of {fairy}'s Moments`,
+      FAIRY_TAP: (n: number) => `spend time with {fairy} ${n === 1 ? 'once' : `${n} times`}`, STREAK_7: () => '',
+    } as Record<ClosenessSource, (n: number) => string>,
+    joinSteps: (parts: string[]) => {
+      const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    },
+    nextGifts: (level: number) => `Lv ${level} brings`,
+    upcoming: 'Gifts ahead', giftExtras: (n: number, avatar: boolean) => `${n} treats${avatar ? ' · a new avatar' : ''}`,
+    giftPiece: (name: string, pet: string) => `${name} for ${pet}`, giftFoods: (n: number) => `${n} treats for the dogs`,
+    giftAvatar: 'A new avatar of your choice', pets: { puppy: 'the golden puppy', maltese: 'Xiaobai' },
+    everyLevel: 'Every level brings 5 treats for the dogs and a new avatar of your choice. Lv 4 to Lv 15 each bring the dogs a new piece to wear too.',
     unlocks: {
       MOMENTS_FOR_YOU: 'Posts written for you', MORE_RARE_KEEPSAKES: 'Rare keepsakes appear more often',
       MAILBOX_LETTERS: 'Letters in the mailbox', AVATAR_FRAME: 'Her avatar frame',
@@ -72,6 +90,18 @@ export const BOND_COPY = {
     limited: (name: string, needed: number) => `本月签到满 ${needed} 天，获得${name}`,
     earnedThisMonth: '本月已获得', noLimited: '本月暂时没有限定信物',
     levels: '亲密度等级', comingSoon: '即将开放',
+    nextToday: (steps: string, level: number, title?: string) => `今天${steps}，就能升到 Lv ${level}${title ? `「${title}」` : ''}`,
+    nextDays: (days: number, level: number, title?: string) => `每天签到、写一条心情，大约 ${days} 天升到 Lv ${level}${title ? `「${title}」` : ''}`,
+    step: {
+      CHECK_IN: () => '签个到', EVENT: (n: number) => `写 ${n} 条心情`, WEEKLY_READ: () => '看一眼周报',
+      MOMENT_LIKE: (n: number) => `给她的朋友圈点 ${n} 个赞`, FAIRY_TAP: (n: number) => `在花园里陪她 ${n} 次`, STREAK_7: () => '',
+    } as Record<ClosenessSource, (n: number) => string>,
+    joinSteps: (parts: string[]) => parts.join('、'),
+    nextGifts: (level: number) => `Lv ${level} 的礼物`,
+    upcoming: '接下来的礼物', giftExtras: (n: number, avatar: boolean) => `${n} 份点心${avatar ? ' · 自选头像' : ''}`,
+    giftPiece: (name: string, pet: string) => `给${pet}的「${name}」`, giftFoods: (n: number) => `${n} 份狗狗点心`,
+    giftAvatar: '自选一个新头像', pets: { puppy: '小金毛', maltese: '小白' },
+    everyLevel: '每升一级：5 份狗狗点心 + 自选一个新头像。Lv 4 到 Lv 15，每级还会给狗狗一件新衣服。',
     unlocks: {
       MOMENTS_FOR_YOU: '「写给你」的帖子', MORE_RARE_KEEPSAKES: '稀有信物更常出现',
       MAILBOX_LETTERS: '信箱里的信', AVATAR_FRAME: '她的专属头像框',

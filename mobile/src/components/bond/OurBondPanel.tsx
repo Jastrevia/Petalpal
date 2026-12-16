@@ -12,6 +12,8 @@ import { bondCopy, BOND_TIERS, type BondLocale } from './bondCopy';
 import { useFairyName } from '../../services/fairyName';
 import { keepsakeArt } from './keepsakeArt';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { ACCESSORY_ICONS } from '../garden/critters/accessoryIcons';
+import { nextLevelPlan } from './bondProgress';
 
 // The owner's PPL illustration, cut out with soft contact shadows baked in, lying on a
 // watercolor stone deck painted once for each panel theme (same composition, day and night).
@@ -21,6 +23,8 @@ const REWARD = require('@/assets/keepsakes/star-candy-jar.webp');
 // Each check-in day of the round is a painted crocus: open once checked in, a bud until then.
 const BLOOM = require('@/assets/bond/checkin-bloom.webp');
 const BUD = require('@/assets/bond/checkin-bud.webp');
+// The pet ring's painted food bowl stands for the level-up treats.
+const TREATS = require('@/assets/garden/pets/ring/feed.webp');
 // One painted medallion per Today's progress row; the 7th-day bonus reuses its reward keepsake.
 const TASK_ART: Record<ClosenessSource, ImageSourcePropType> = {
   CHECK_IN: require('@/assets/bond/task-check-in.webp'),
@@ -52,7 +56,20 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
   const [heroWidth, setHeroWidth] = useState(0);
   const recentLines = useRef<string[]>([]);
   const zh = locale === 'zh-Hans';
-  const tier = summary ? [...BOND_TIERS].reverse().find(item => summary.level >= item.level) ?? BOND_TIERS[0] : BOND_TIERS[0];
+  // A level's title is its tier's, in the owner's language first.
+  const titleOf = (level: number) => {
+    const item = [...BOND_TIERS].reverse().find(entry => level >= entry.level) ?? BOND_TIERS[0];
+    return zh ? item.zh : item.en;
+  };
+  const named = (text: string) => text.split('{fairy}').join(fairyName);
+  const plan = summary ? nextLevelPlan(summary) : null;
+  // The next level's title, only when it is a new one (Lv 3 and Lv 4 share theirs).
+  const newTitle = (level: number) => (titleOf(level) !== titleOf(level - 1) ? titleOf(level) : undefined);
+  const planText = !plan || plan.kind === 'maxed' ? copy.maxed
+    : plan.kind === 'today' ? named(copy.nextToday(copy.joinSteps(plan.steps.map(step => copy.step[step.source](step.times))), plan.level, newTitle(plan.level)))
+    : copy.nextDays(plan.days, plan.level, newTitle(plan.level));
+  // The next few levels' gifts, for the strip under the progress line.
+  const upcoming = summary && !summary.maxed ? (summary.levelRewards ?? []).filter(item => item.level > summary.level).slice(0, 6) : [];
   const progress = summary?.pointsForNextLevel ? Math.min(1, summary.pointsIntoLevel / summary.pointsForNextLevel) : 1;
 
   // She answers with the same on-device lines as in the Garden, skipping the last few shown.
@@ -94,17 +111,37 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
               <Text style={styles.hint}>{copy.tapHint}</Text>
 
               <View style={styles.levelRow}>
-                <Text style={styles.level}>Lv {summary.level} · <Text style={styles.tier}>{tier.en}</Text></Text>
-                {!summary.maxed ? <Text style={styles.small}>{summary.pointsIntoLevel} / {summary.pointsForNextLevel}</Text> : null}
+                <Text style={styles.level}>Lv {summary.level} · <Text style={styles.tier}>{titleOf(summary.level)}</Text></Text>
               </View>
-              {zh ? <Text style={styles.small}>{tier.zh}</Text> : null}
               <View style={styles.track}><View style={[styles.trackFill, { width: `${Math.round(progress * 100)}%` }]} /></View>
-              <Text style={styles.next}>{summary.maxed ? copy.maxed : copy.toNext(summary.pointsForNextLevel! - summary.pointsIntoLevel, summary.level + 1)}</Text>
-              {/* The avatar reward for the next level, or the ones waiting now (server data). */}
-              {avatars?.bondOn ? <Pressable accessibilityRole="button" onPress={() => setAvatarsOpen(true)} style={({ pressed }) => [styles.avatarHint, avatars.ready > 0 && styles.avatarHintReady, pressed && styles.pressed, styles.focus]}>
+              {/* What is left, as things to do today or ordinary days, never as bare points (bondProgress.ts). */}
+              <Text style={styles.next}>{planText}</Text>
+              {/* The gifts of the next few levels as one compact strip that scrolls sideways: the dogs' piece
+                  a level opens, its treats and an avatar (server data); the next level's card is framed in gold. */}
+              {upcoming.length ? <View style={styles.gifts}>
+                <Text style={styles.giftsTitle}>✦ {copy.upcoming}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.giftStrip}>
+                  {upcoming.map((item, index) => {
+                    const piece = item.piece ? copy.giftPiece(item.piece.name, copy.pets[item.piece.petId]) : null;
+                    const extras = copy.giftExtras(item.foods, Boolean(avatars?.bondOn));
+                    return <View key={item.level} accessible accessibilityLabel={`${copy.nextGifts(item.level)}: ${[piece, extras].filter(Boolean).join(', ')}`}
+                      style={[styles.giftCard, index === 0 && styles.giftCardNext]}>
+                      <Text style={[styles.giftLevel, index === 0 && styles.goldText]}>Lv {item.level}</Text>
+                      <View style={styles.giftArts}>
+                        {item.piece && ACCESSORY_ICONS[item.piece.id] ? <Image source={ACCESSORY_ICONS[item.piece.id]} style={styles.giftArt} resizeMode="cover" accessible={false} /> : null}
+                        <Image source={TREATS} style={[styles.giftArt, item.piece && styles.giftArtOverlap]} resizeMode="cover" accessible={false} />
+                        {avatars?.bondOn ? <Image source={AVATAR_ART['l1-02'] ?? REWARD} style={[styles.giftArt, styles.giftArtOverlap]} resizeMode="cover" accessible={false} /> : null}
+                      </View>
+                      {piece ? <Text style={styles.giftText} numberOfLines={2}>{piece}</Text> : null}
+                      <Text style={styles.tiny} numberOfLines={2}>{extras}</Text>
+                    </View>;
+                  })}
+                </ScrollView>
+              </View> : null}
+              {/* Avatar rewards already waiting (server data). */}
+              {avatars?.bondOn && avatars.ready > 0 ? <Pressable accessibilityRole="button" onPress={() => setAvatarsOpen(true)} style={({ pressed }) => [styles.avatarHint, avatars.ready > 0 && styles.avatarHintReady, pressed && styles.pressed, styles.focus]}>
                 <Text style={[styles.avatarHintText, avatars.ready > 0 && styles.avatarHintTextReady]}>
-                  ✦ {avatars.ready > 1 ? avatarWords.rewardsReady(avatars.ready) : avatars.ready === 1 ? avatarWords.rewardReady
-                    : avatars.nextRewardLevel ? avatarWords.nextUnlock(avatars.nextRewardLevel) : avatarWords.allCollected}
+                  ✦ {avatars.ready > 1 ? avatarWords.rewardsReady(avatars.ready) : avatarWords.rewardReady}
                 </Text>
               </Pressable> : null}
 
@@ -145,7 +182,7 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
               </Section>
 
               <Section styles={styles} title={copy.levels}>
-                <Text style={styles.avatarNote}>✦ {avatarWords.milestoneNote}</Text>
+                <Text style={styles.avatarNote}>✦ {copy.everyLevel}</Text>
                 {BOND_TIERS.map((item, index) => {
                   // Only rewards that work today: one not built yet is not announced (App Review 2.1: no
                   // "coming soon" features).
@@ -154,8 +191,7 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
                   return <View key={item.level} style={[styles.levelItem, index > 0 && styles.rowRule]}>
                     <Text style={[styles.levelNumber, reached && styles.goldText]}>Lv {item.level}</Text>
                     <View style={styles.rowText}>
-                      <Text style={styles.rowTitle}>{item.en}</Text>
-                      {zh ? <Text style={styles.small}>{item.zh}</Text> : null}
+                      <Text style={styles.rowTitle}>{zh ? item.zh : item.en}</Text>
                       {unlock ? <Text style={styles.tiny}>{copy.unlocks[unlock.key] ?? unlock.key}</Text> : null}
                       <Text style={[styles.tiny, styles.avatarMark]}>✦ {avatarWords.milestoneAvatar(item.level)}{reached && avatars?.pending.some(reward => reward.level === item.level && reward.eligible > 0) ? ` · ${avatarWords.milestoneWaiting}` : ''}</Text>
                     </View>
@@ -242,6 +278,16 @@ function makeStyles(theme: PanelTheme, light: boolean) {
     levelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 20 },
     level: { fontFamily: 'serif', fontSize: 20, color: theme.text },
     tier: { fontStyle: 'italic', color: theme.text },
+    gifts: { marginTop: 12, gap: 8 },
+    giftsTitle: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 14, color: theme.gold },
+    giftStrip: { gap: 8, paddingRight: 4 },
+    giftCard: { width: 128, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: softHair, gap: 6 },
+    giftCardNext: { borderColor: theme.gold },
+    giftLevel: { fontFamily: 'serif', fontSize: 15, color: theme.text },
+    giftArts: { flexDirection: 'row' },
+    giftArt: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: theme.gold, backgroundColor: MEDALLION },
+    giftArtOverlap: { marginLeft: -8 },
+    giftText: { fontFamily: 'serif', fontSize: 13, color: theme.text },
     track: { height: 3, borderRadius: 2, overflow: 'hidden', marginTop: 8, backgroundColor: light ? theme.input : theme.frame },
     trackFill: { height: '100%', borderRadius: 2, backgroundColor: theme.gold },
     next: { textAlign: 'right', fontFamily: 'serif', fontStyle: 'italic', fontSize: 14, color: theme.muted, marginTop: 5 },
