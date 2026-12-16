@@ -5,11 +5,13 @@ import type { Letter } from './types';
 // "don't miss out". Chinese copy calls the fairy 小花仙 PPL.
 export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern' | 'dragon-boat' | 'qixi' | 'mid-autumn' | 'christmas';
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
-export type MailGift = { foods?: number; avatarTier?: 1 | 2; stamp?: HolidayId; pieces?: HolidayPiece[] };
+export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[] };
+/** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
+export type MailDetails = { days?: number; flowers?: number; events?: number; template?: 'sorry' | 'thanks'; note?: string };
 export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
   granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[] } | null;
-  holiday?: HolidayId; year?: number;
+  holiday?: HolidayId; year?: number; details?: MailDetails;
 }
 type Words = Pick<Letter, 'sender' | 'subject' | 'snippet' | 'headline' | 'body' | 'signoff' | 'signature' | 'footerQuote' | 'postmarkText'>;
 type Look = Pick<Letter, 'category' | 'botanicalIcon' | 'paperTone' | 'illustrationType' | 'estimatedHeight'>;
@@ -29,6 +31,14 @@ const LOOK: Record<string, Look> = {
   'mail-holiday-qixi': { category: 'seasonal', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 580 },
   'mail-holiday-mid-autumn': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 640 },
   'mail-holiday-christmas': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 640 },
+  // Companion (30, 100, 365 days), come-back, beta thank-you and staff letters (lib/mail-letters.js).
+  'mail-companion-30': { category: 'garden', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 620 },
+  'mail-companion-100': { category: 'garden', botanicalIcon: 'bellflower', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 620 },
+  'mail-companion-365': { category: 'garden', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 640 },
+  'mail-back': { category: 'invitation', botanicalIcon: 'lavender', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-beta-beta-gift-2026-10': { category: 'invitation', botanicalIcon: 'crocus', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
+  'mail-staff-sorry': { category: 'system', botanicalIcon: 'sprig', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 600 },
+  'mail-staff-thanks': { category: 'system', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 600 },
 };
 
 // A painting for each letter (2026-12-16, in the stamps' watercolor style), shown above its headline.
@@ -46,6 +56,13 @@ const ART: Record<string, number> = {
   'mail-holiday-qixi': require('@/assets/mailbox/letters/qixi.webp'),
   'mail-holiday-mid-autumn': require('@/assets/mailbox/letters/mid-autumn.webp'),
   'mail-holiday-christmas': require('@/assets/mailbox/letters/christmas.webp'),
+  'mail-companion-30': require('@/assets/mailbox/letters/companion-30.webp'),
+  'mail-companion-100': require('@/assets/mailbox/letters/companion-100.webp'),
+  'mail-companion-365': require('@/assets/mailbox/letters/companion-365.webp'),
+  'mail-back': require('@/assets/mailbox/letters/back.webp'),
+  'mail-beta-beta-gift-2026-10': require('@/assets/mailbox/letters/beta.webp'),
+  'mail-staff-sorry': require('@/assets/mailbox/letters/staff-sorry.webp'),
+  'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
 
 // The dogs' holiday pieces cannot be worn yet: each needs its own painting of the dog dressed.
@@ -130,6 +147,46 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
       body: 'The year is nearly done. Busy or quiet, together or alone, we hope you find a warm corner today.\n\n'
         + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + PIECES_EN,
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
+    'mail-companion-30': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Thirty days together',
+      snippet: 'A month ago, your garden was bare soil…', headline: 'Thirty days.',
+      body: 'A month ago, this garden was bare soil. {stats}\n\n'
+        + 'Whatever those days held, they are part of the garden now. Thank you for letting us keep you company.\n\n'
+        + 'A few treats for the dogs are tucked in with this letter.',
+      footerQuote: 'Every day becomes part of your garden.' },
+    'mail-companion-100': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'One hundred days',
+      snippet: 'A hundred days of your garden…', headline: 'One hundred days.',
+      body: 'Your garden is a hundred days old today. {stats}\n\n'
+        + 'Some of those days were bright and some were heavy. Each one grew something, and each one counts.\n\n'
+        + 'In this letter is a Bloom avatar, one that usually waits for bond level 6, and treats for the dogs.',
+      footerQuote: 'Keep growing, one day at a time.' },
+    'mail-companion-365': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'A year in your garden',
+      snippet: 'Four seasons have passed through your garden…', headline: 'A whole year.',
+      body: 'A year ago today, your garden began. Four seasons have passed through it since. {stats}\n\n'
+        + 'Look back if you like: every flower there is a day you lived. Then look ahead. There is room for many more.\n\n'
+        + 'In this letter is a Starlight avatar, one that usually waits for bond level 14, and a big bag of treats for the dogs.',
+      footerQuote: 'Reflect on today. Grow toward tomorrow.' },
+    'mail-back': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Your garden kept your place',
+      snippet: 'Everything is just where you left it…', headline: 'Welcome back.',
+      body: 'Your garden stayed just as you left it, and the dogs kept an eye on things.\n\n'
+        + 'There is nothing to catch up on. Start wherever today finds you.\n\n'
+        + 'A few treats for the dogs are in this letter.',
+      footerQuote: 'Your garden is here whenever you are.' },
+    'mail-beta-beta-gift-2026-10': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Thank you for coming early',
+      snippet: 'You were here while the garden was still being built…', headline: 'Thank you, early gardener.',
+      body: 'You came while PetalPal was still being built: rough edges, odd bugs and all. '
+        + 'Many of the things that work well now are here because people like you tried them first and told us what felt wrong.\n\n'
+        + 'In this letter is a Starlight avatar, one that usually waits for bond level 14, and treats for the dogs. A small thanks for a big help.',
+      footerQuote: 'Every day becomes part of your garden.' },
+    'mail-staff-sorry': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'We fixed it',
+      snippet: 'About the problem you told us about…', headline: 'Thank you for telling us.',
+      body: 'Something in PetalPal did not work the way it should, and you took the time to tell us. We found it and fixed it. Sorry for the trouble.\n\n'
+        + 'A small gift is in this letter, to say thank you.',
+      footerQuote: 'Keep growing, one day at a time.' },
+    'mail-staff-thanks': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Your note helped',
+      snippet: 'About what you wrote to us…', headline: 'Thank you for writing to us.',
+      body: 'You wrote to us about PetalPal, and we read every word. What you shared is helping shape what we build next.\n\n'
+        + 'A small gift is in this letter, to say thank you.',
+      footerQuote: 'Every day becomes part of your garden.' },
   },
   'zh-Hans': {
     'mail-welcome-1': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '欢迎来到你的花园',
@@ -203,29 +260,90 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
       body: '这一年快要走完了。忙也好，闲也好，热闹也好，一个人也好，希望你今天能找到一个暖和的角落。\n\n'
         + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
       footerQuote: '慢慢生长，一天一天来。' },
+    'mail-companion-30': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一起走过 30 天',
+      snippet: '一个月前，这里还是一片空地……', headline: '30 天了。',
+      body: '一个月前，这里还是一片空地。{stats}\n\n'
+        + '这些日子里有过什么，都已经成了花园的一部分。谢谢你让我们陪着你。\n\n'
+        + '信里夹了几份狗狗点心。',
+      footerQuote: '每一天，都会成为你花园的一部分。' },
+    'mail-companion-100': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一起走过 100 天',
+      snippet: '你的花园，今天一百天了……', headline: '100 天了。',
+      body: '你的花园今天一百天了。{stats}\n\n'
+        + '这些日子有明亮的，也有沉重的。每一天都长出了些什么，每一天都算数。\n\n'
+        + '信里有一个花开头像，平时要到亲密度 Lv 6 才有，还有几份狗狗点心。',
+      footerQuote: '慢慢生长，一天一天来。' },
+    'mail-companion-365': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一起走过一年',
+      snippet: '四季都从你的花园里走过了……', headline: '一整年了。',
+      body: '一年前的今天，你的花园开始了。四季都从这里走过。{stats}\n\n'
+        + '想回头看看也好：那里的每一朵花，都是你过过的一天。再往前看，还有很多空地。\n\n'
+        + '信里有一个星光头像，平时要到亲密度 Lv 14 才有，还有一大袋狗狗点心。',
+      footerQuote: '看见今天，向明天生长。' },
+    'mail-back': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '花园一直在',
+      snippet: '一切都还是你离开时的样子……', headline: '欢迎回来。',
+      body: '花园还是你离开时的样子，狗狗们一直替你看着。\n\n'
+        + '不用补上什么，今天想从哪里开始都可以。\n\n'
+        + '信里夹了几份狗狗点心。',
+      footerQuote: '花园一直在这里，等你回来。' },
+    'mail-beta-beta-gift-2026-10': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '谢谢你，早早来到这里',
+      snippet: '你来的时候，这座花园还在搭建……', headline: '谢谢你，最早的园丁。',
+      body: '你来的时候，PetalPal 还在搭建：有毛边，也有奇怪的 bug。现在很多好用的地方，都是因为有你这样的人先用了，再告诉我们哪里不对。\n\n'
+        + '信里有一个星光头像，平时要到亲密度 Lv 14 才有，还有几份狗狗点心。小小的谢意，谢谢你帮了大忙。',
+      footerQuote: '每一天，都会成为你花园的一部分。' },
+    'mail-staff-sorry': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '我们修好了',
+      snippet: '关于你告诉我们的那个问题……', headline: '谢谢你告诉我们。',
+      body: 'PetalPal 有个地方没有好好工作，你花时间告诉了我们。我们找到了问题，已经修好。给你添麻烦了，对不起。\n\n'
+        + '信里有一份小礼物，谢谢你。',
+      footerQuote: '慢慢生长，一天一天来。' },
+    'mail-staff-thanks': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '你的话帮了我们',
+      snippet: '关于你写给我们的话……', headline: '谢谢你写信给我们。',
+      body: '你给 PetalPal 写了反馈，我们每个字都认真读了。你说的话，正在帮我们决定接下来做什么。\n\n'
+        + '信里有一份小礼物，谢谢你。',
+      footerQuote: '每一天，都会成为你花园的一部分。' },
   },
 };
 
 export const MAIL_GIFT_COPY = {
   en: { title: 'Attached', claim: 'Claim', claiming: 'Claiming…', claimed: 'Claimed', failed: "The gift didn't open. Try again.",
-    foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2) => (tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
+    foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? 'A Starlight avatar' : tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
     piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them' },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
-    foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2) => (tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
+    foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
     piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上' },
 };
 
+// A companion letter's sentence about the owner's own numbers, leaving out what is zero.
+export function companionStats(details: MailDetails | undefined, zh: boolean): string {
+  const events = details?.events ?? 0, flowers = details?.flowers ?? 0;
+  if (zh) {
+    const parts = [events ? `写下了 ${events} 件事` : '', flowers ? `种出了 ${flowers} 朵花` : ''].filter(Boolean);
+    return parts.length ? `从那时起，你${parts.join('，')}。` : '有些日子很安静，花园也一直在这里。';
+  }
+  const count = (n: number, one: string, many: string) => (n === 1 ? `one ${one}` : `${n} ${many}`);
+  const parts = [events ? `wrote ${count(events, 'event', 'events')}` : '', flowers ? `grew ${count(flowers, 'flower', 'flowers')}` : ''].filter(Boolean);
+  return parts.length ? `Since then you have ${parts.join(' and ')}.` : 'Some days were quiet, and the garden kept its place all the same.';
+}
+
+// The words and look a delivery uses: one per holiday, one for every come-back letter, one per staff template.
+function letterKey(delivery: MailDelivery): string {
+  if (delivery.holiday) return `mail-holiday-${delivery.holiday}`;
+  if (delivery.id.startsWith('mail-back-')) return 'mail-back';
+  if (delivery.id.startsWith('mail-staff-')) return `mail-staff-${delivery.details?.template === 'sorry' ? 'sorry' : 'thanks'}`;
+  return delivery.id;
+}
+
 /** The delivered letter as a Mailbox letter in the owner's language, or null for an id this app does not know. */
 export function mailLetter(delivery: MailDelivery, locale: string, read: boolean): Letter | null {
   const zh = locale === 'zh-Hans';
-  const key = delivery.holiday ? `mail-holiday-${delivery.holiday}` : delivery.id;
-  const words = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][key], look = LOOK[key];
-  if (!words || !look) return null;
+  const key = letterKey(delivery);
+  const found = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][key], look = LOOK[key];
+  if (!found || !look) return null;
+  const words = found.body.includes('{stats}') ? { ...found, body: found.body.replace('{stats}', companionStats(delivery.details, zh)) } : found;
+  const note = delivery.details?.note?.trim();
   const [, month, day] = delivery.localDate.split('-').map(Number);
   const date = zh ? `${month}月${day}日` : new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return { id: delivery.id, ...words, ...look, art: ART[key], date, read };
+  return { id: delivery.id, ...words, ...look, art: ART[key], date, read, ...(note ? { postscript: `${zh ? '附言：' : 'P.S. '}${note}` } : {}) };
 }

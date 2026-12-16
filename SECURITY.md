@@ -13,7 +13,7 @@ Local branch `feat/w27-backend`; not deployed.
 Local branch `feat/w27-backend`; not deployed.
 
 - `POST /feedback` stores feedback for the signed-in account only (field allowlist, 2,000 characters, 5 per account per day). A reply email is stored only when the person typed one. Rows are deleted with the account (cascade).
-- Staff routes (`GET /moderation/me`, `GET /moderation/feedback`, `POST /moderation/feedback/:id`) sit behind the existing `/moderation` gate (`MODERATOR_FIREBASE_UIDS`, empty denies everyone). The staff list shows display name and PP number, never account email.
+- Staff routes (`GET /moderation/me`, `GET /moderation/feedback`, `POST /moderation/feedback/:id`, `POST /moderation/feedback/:id/letter`) sit behind the existing `/moderation` gate (`MODERATOR_FIREBASE_UIDS`, empty denies everyone). The staff list shows display name and PP number, never account email. A staff letter goes only to the account that sent that feedback item, at most one per item; its note is plain text (at most 300 characters, no control characters) shown as text in the app, and its gift is one of the fixed `STAFF_GIFTS` presets (treats, or a Bloom avatar), never AI uses or paid features.
 - Team-channel pings (`STAFF_NOTIFY_WEBHOOK_URL`, https only) carry only the kind and category; no user text, identity or ids leave the backend. Failures never fail the user's request.
 - **Open:** the privacy policy should say feedback is stored and read by the team.
 - **Evidence.** `test/back/app-feedback.test.js`; mobile `routePolicy`, `globalFeedbackSystem` tests. Not verified in a running app with a real staff account.

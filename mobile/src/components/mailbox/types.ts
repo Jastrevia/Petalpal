@@ -51,6 +51,7 @@ export interface Letter {
   estimatedHeight?: number; // for flexible paper sizing
   mail?: boolean; // a personal letter from the server (mailLetters.ts), which may hold a gift
   art?: number; // a painting for this letter (mailLetters.ts), shown above the headline
+  postscript?: string; // a staff letter's note, after the body in the system serif (any character may appear)
 }
 
 export interface MailboxState {

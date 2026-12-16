@@ -21,6 +21,8 @@ model User {
   /// When the one-time welcome avatar gift was given (lib/avatar-collection.js); null = still to choose.
   avatarWelcomeAt       DateTime?
   timezone              String      @default("UTC") @db.VarChar(64)
+  /// Local date of the last Mailbox delivery check (lib/mail-letters.js: come-back letters).
+  mailCheckedOn         String?     @db.VarChar(10)
   preferredLocale       String      @default("en") @db.VarChar(35)
   allowGardenVisits     Boolean     @default(true)
   socialRestricted      Boolean     @default(false)
@@ -449,10 +451,14 @@ model MailDelivery {
   deliveredAt DateTime  @default(now())
   claimedAt   DateTime?
   granted     Json?
+  /// What a letter carries beyond its fixed words: a companion letter's numbers, a staff letter's
+  /// template, note and gift (lib/mail-letters.js).
+  content     Json?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, letterId])
+  @@index([letterId])
 }
 
 model FairyKeepsakeGrant {

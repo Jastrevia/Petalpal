@@ -7,7 +7,7 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite/vector";
 import { avatarTier, avatarsOfTier } from "../../lib/avatars.js";
-import { FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, WELCOME_SERIES, dueWelcomeLetter, mailAvatar, mailLetterById } from "../../lib/mail-letters.js";
+import { BETA_LETTER, COMPANION_LETTERS, FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, STAFF_GIFTS, STAFF_NOTE_CHARS, WELCOME_SERIES, dueComeBackLetter, dueCompanionLetter, dueWelcomeLetter, mailAvatar, mailLetterById, sendStaffLetter, staffLetterStates } from "../../lib/mail-letters.js";
 import { HOLIDAY_IDS, HOLIDAY_WINDOW_DAYS, holidaysOpen } from "../../lib/holidays.js";
 import { installMailbox } from "../../lib/mailbox.js";
 
@@ -16,15 +16,33 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const at = (localDate, time = "20:00") => new Date(`${localDate}T${time}:00.000Z`);
 
 // In-memory tables behind the calls lib/mail-letters.js and lib/mailbox.js make.
-function fakeDb(users) {
+function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} } = {}) {
   const mail = [], avatars = [], foods = [], states = [];
   const tx = {
     $queryRaw: async () => [{ locked: "" }],
-    user: { findUnique: async ({ where }) => users[where.id] ?? null },
+    user: {
+      findUnique: async ({ where }) => users[where.id] ?? null,
+      update: async ({ where, data }) => Object.assign(users[where.id], data)
+    },
+    redeemCodeClaim: {
+      findFirst: async ({ where }) => claims.find(row => row.userId === where.userId && row.batch === where.batch) ?? null,
+      updateMany: async ({ where, data }) => {
+        const rows = claims.filter(row => row.userId === where.userId && row.batch === where.batch && row.rewardStatus === where.rewardStatus);
+        rows.forEach(row => Object.assign(row, data)); return { count: rows.length };
+      }
+    },
+    flower: { count: async ({ where }) => flowers[where.userId] ?? 0 },
+    event: { count: async ({ where }) => events[where.ownerId] ?? 0 },
+    appFeedback: { findUnique: async ({ where }) => feedback[where.id] ?? null },
     mailDelivery: {
-      findMany: async ({ where }) => mail.filter(row => row.userId === where.userId && (where.claimedAt?.not !== null || row.claimedAt)).sort((a, b) => a.deliveredAt - b.deliveredAt),
+      findMany: async ({ where }) => mail.filter(row => (where.letterId?.in ? where.letterId.in.includes(row.letterId) : row.userId === where.userId)
+        && (where.claimedAt?.not !== null || row.claimedAt)).sort((a, b) => a.deliveredAt - b.deliveredAt),
       findUnique: async ({ where }) => mail.find(row => row.userId === where.userId_letterId.userId && row.letterId === where.userId_letterId.letterId) ?? null,
-      createMany: async ({ data }) => { for (const row of data) if (!mail.some(item => item.userId === row.userId && item.letterId === row.letterId)) mail.push({ claimedAt: null, granted: null, ...row }); },
+      createMany: async ({ data }) => {
+        let count = 0;
+        for (const row of data) if (!mail.some(item => item.userId === row.userId && item.letterId === row.letterId)) { mail.push({ claimedAt: null, granted: null, content: null, ...row }); count++; }
+        return { count };
+      },
       updateMany: async ({ where, data }) => {
         const row = mail.find(item => item.userId === where.userId && item.letterId === where.letterId && item.claimedAt === where.claimedAt);
         if (!row) return { count: 0 };
@@ -54,11 +72,11 @@ function fakeDb(users) {
       }
     }
   };
-  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods };
+  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods, claims };
 }
 
-async function client(t, users) {
-  const store = fakeDb(users), app = express();
+async function client(t, users, extra) {
+  const store = fakeDb(users, extra), app = express();
   let now = at("2026-12-16");
   t.mock.timers.enable({ apis: ["Date"], now });
   app.use(express.json());
@@ -154,6 +172,8 @@ test("every personal letter has text in both languages in the app", async () => 
   const source = await readFile(path.join(root, "mobile/src/components/mailbox/mailLetters.ts"), "utf8");
   for (const { id } of WELCOME_SERIES) assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
   for (const id of HOLIDAY_IDS) assert.equal(source.split(`'mail-holiday-${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
+  for (const id of [...COMPANION_LETTERS.map(letter => letter.id), "mail-back", BETA_LETTER.id, "mail-staff-sorry", "mail-staff-thanks"])
+    assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
   const art = await readFile(path.join(root, "mobile/src/components/mailbox/holidayArt.ts"), "utf8");
   for (const id of HOLIDAY_IDS) assert.match(art, new RegExp(`assets/mailbox/stamps/${id}\\.webp`), `${id} has a stamp`);
   for (const pieces of Object.values(HOLIDAY_PIECES)) for (const piece of pieces)
@@ -223,7 +243,95 @@ test("migration: one delivery per owner per letter, removed with the account", a
     await assert.rejects(db.exec(`INSERT INTO "MailDelivery" ("userId", "letterId", "localDate") VALUES ('owner', 'mail-welcome-1', '2026-12-17')`), /unique|duplicate/i);
     const claimed = await db.query(`UPDATE "MailDelivery" SET "claimedAt" = now(), granted = '{"foods":[]}' WHERE "userId" = 'owner' AND "claimedAt" IS NULL`);
     assert.equal(claimed.affectedRows, 1);
+    await db.exec(`UPDATE "MailDelivery" SET content = '{"template":"thanks","note":"Thank you"}' WHERE "userId" = 'owner';
+      UPDATE "User" SET "mailCheckedOn" = '2026-12-16' WHERE id = 'owner'`);
+    assert.deepEqual((await db.query(`SELECT content->>'note' AS note FROM "MailDelivery" WHERE "letterId" = 'mail-welcome-1' AND "userId" = 'owner'`)).rows, [{ note: "Thank you" }]);
     await db.exec(`DELETE FROM "User" WHERE id = 'owner'`);
     assert.deepEqual((await db.query(`SELECT "userId" FROM "MailDelivery"`)).rows, [{ userId: "other" }]);
   } finally { await db.close(); }
+});
+
+test("companion letters: the latest milestone reached, within 30 days of it, never an earlier one after a later", () => {
+  assert.deepEqual(COMPANION_LETTERS.map(letter => letter.days), [30, 100, 365]);
+  const created = "2026-11-01";
+  assert.equal(dueCompanionLetter([], created, "2026-11-30"), null, "day 29");
+  assert.equal(dueCompanionLetter([], created, "2026-12-01")?.id, "mail-companion-30");
+  assert.equal(dueCompanionLetter([], created, "2026-12-30")?.id, "mail-companion-30", "day 59: still in the window");
+  assert.equal(dueCompanionLetter([], created, "2026-12-31"), null, "day 60: the window closed");
+  assert.equal(dueCompanionLetter([{ letterId: "mail-companion-30" }], created, "2026-12-02"), null, "sent already");
+  assert.equal(dueCompanionLetter([{ letterId: "mail-companion-30" }], created, "2027-02-09")?.id, "mail-companion-100");
+  assert.equal(dueCompanionLetter([{ letterId: "mail-companion-100" }], created, "2027-02-10"), null, "a later one stops an earlier one");
+});
+
+test("come-back letter: after 7 or more days away, at most once in 30 days, never on the first check", () => {
+  assert.equal(dueComeBackLetter([], null, "2026-12-16"), null);
+  assert.equal(dueComeBackLetter([], "2026-12-10", "2026-12-16"), null, "6 days");
+  assert.equal(dueComeBackLetter([], "2026-12-09", "2026-12-16"), "mail-back-2026-12-16", "7 days");
+  assert.equal(dueComeBackLetter([{ letterId: "mail-back-2026-12-01" }], "2026-12-09", "2026-12-16"), null, "the last one was 15 days ago");
+  assert.equal(dueComeBackLetter([{ letterId: "mail-back-2026-11-16" }], "2026-12-09", "2026-12-16"), "mail-back-2026-12-16", "30 days later");
+});
+
+test("routes: a companion letter keeps the owner's numbers; day 30 follows the account's local day", async t => {
+  // Created 2026-11-16 22:00 in Vancouver (06:00 UTC on the 17th): local day 30 is 2026-12-16.
+  const api = await client(t, { alice: { timezone: "America/Vancouver", createdAt: new Date("2026-11-17T06:00:00.000Z") } },
+    { flowers: { alice: 12 }, events: { alice: 9 } });
+  api.setNow(new Date("2026-12-17T07:30:00.000Z")); // still the 16th in Vancouver, already the 17th in UTC
+  const companion = (await api.mail("alice")).letters.find(letter => letter.id === "mail-companion-30");
+  assert.deepEqual(companion, { id: "mail-companion-30", localDate: "2026-12-16", gift: { foods: 10 }, claimed: false, granted: null,
+    details: { days: 30, flowers: 12, events: 9 } });
+  const claimed = await (await api.claim("alice", "mail-companion-30")).json();
+  assert.equal(claimed.letter.granted.foods.length, 10);
+});
+
+test("routes: the come-back letter comes after a week away and gives treats", async t => {
+  const users = { alice: { timezone: "America/Vancouver" } };
+  const api = await client(t, users);
+  await api.mail("alice");
+  assert.equal(users.alice.mailCheckedOn, "2026-12-16", "each check stores the local day");
+  api.setNow(at("2026-12-22"));
+  assert.equal((await api.mail("alice")).letters.some(letter => letter.id.startsWith("mail-back-")), false, "6 days");
+  api.setNow(at("2026-12-29"));
+  const back = (await api.mail("alice")).letters.find(letter => letter.id.startsWith("mail-back-"));
+  assert.deepEqual(back, { id: "mail-back-2026-12-29", localDate: "2026-12-29", gift: { foods: 5 }, claimed: false, granted: null });
+  assert.equal((await api.claim("alice", "mail-back-2026-12-29")).status, 200);
+});
+
+test("routes: a beta code brings one thank-you letter; claiming it marks the redemption granted", async t => {
+  const claims = [{ userId: "alice", batch: "beta-gift-2026-10", rewardStatus: "pending", grantedAt: null }];
+  const api = await client(t, { alice: { timezone: "Asia/Shanghai" }, bob: { timezone: "Asia/Shanghai" } }, { claims });
+  assert.equal((await api.mail("bob")).letters.some(letter => letter.id === BETA_LETTER.id), false, "no code, no letter");
+  const beta = (await api.mail("alice")).letters.find(letter => letter.id === BETA_LETTER.id);
+  assert.deepEqual(beta.gift, { avatarTier: 3, foods: 10 });
+  const claimed = await (await api.claim("alice", BETA_LETTER.id)).json();
+  assert.equal(avatarTier(claimed.letter.granted.avatar), 3, "a Starlight avatar");
+  assert.equal(claimed.letter.granted.foods.length, 10);
+  assert.equal(claims[0].rewardStatus, "granted");
+  assert.ok(claims[0].grantedAt instanceof Date);
+  assert.equal((await api.mail("alice")).letters.filter(letter => letter.id === BETA_LETTER.id).length, 1, "sent once");
+});
+
+test("staff letters: one per feedback item, to its sender only, with a preset gift and a plain-text note", async t => {
+  const feedback = { fb000000000001: { userId: "alice" } };
+  const store = fakeDb({ alice: { timezone: "Asia/Shanghai" }, bob: { timezone: "Asia/Shanghai" } }, { feedback });
+  const send = body => sendStaffLetter(store.db, { feedbackId: "fb000000000001", body, now: at("2026-12-16") });
+  await assert.rejects(send({ template: "sorry", gift: "ai-uses-3" }), { code: "INVALID" });
+  await assert.rejects(send({ template: "apology", gift: "treats-10" }), { code: "INVALID" });
+  await assert.rejects(send({ template: "sorry", gift: "treats-10", extra: 1 }), { code: "INVALID" });
+  await assert.rejects(send({ template: "sorry", gift: "treats-10", note: "x".repeat(STAFF_NOTE_CHARS + 1) }), { code: "INVALID" });
+  await assert.rejects(send({ template: "sorry", gift: "treats-10", note: "bad\u0007bell" }), { code: "INVALID" });
+  await assert.rejects(sendStaffLetter(store.db, { feedbackId: "fb000000000009", body: { template: "sorry", gift: "treats-10" } }), { code: "NOT_FOUND" });
+  assert.deepEqual(await send({ template: "sorry", gift: "treats-10", note: "  We fixed the calendar.\r\nThank you!  " }), { letterId: "mail-staff-fb000000000001", sent: true });
+  await assert.rejects(send({ template: "thanks", gift: "treats-5" }), { code: "ALREADY_SENT" });
+  assert.deepEqual(store.mail.map(row => [row.userId, row.content]), [["alice", { template: "sorry", gift: STAFF_GIFTS["treats-10"], note: "We fixed the calendar.\nThank you!" }]]);
+  assert.deepEqual(await staffLetterStates(store.db, ["fb000000000001", "fb000000000002"]), { fb000000000001: { template: "sorry", claimed: false } });
+
+  const api = await client(t, { alice: { timezone: "Asia/Shanghai" }, bob: { timezone: "Asia/Shanghai" } }, { feedback });
+  await sendStaffLetter(api.db, { feedbackId: "fb000000000001", body: { template: "thanks", gift: "bloom-avatar", note: "Your idea is in!" } });
+  const letter = (await api.mail("alice")).letters.find(item => item.id === "mail-staff-fb000000000001");
+  assert.deepEqual(letter.details, { template: "thanks", note: "Your idea is in!" });
+  assert.deepEqual(letter.gift, { avatarTier: 2, foods: 5 });
+  assert.equal((await api.claim("bob", "mail-staff-fb000000000001")).status, 404, "only its owner");
+  const claimed = await (await api.claim("alice", "mail-staff-fb000000000001")).json();
+  assert.equal(avatarTier(claimed.letter.granted.avatar), 2);
+  assert.equal(claimed.letter.granted.foods.length, 5);
 });

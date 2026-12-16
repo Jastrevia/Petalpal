@@ -342,6 +342,11 @@ export const ExpandedLetter = memo(function ExpandedLetter({
             >
               {letter.body}
             </Text>
+            {/* A note from the team (staff letters): typed by a person, so it keeps the system serif,
+                which has every character; the letter font only holds the characters of the fixed text. */}
+            {letter.postscript ? (
+              <Text style={[styles.letterBodyText, styles.postscript, { color: tone.inkSecondary }]}>{letter.postscript}</Text>
+            ) : null}
           </View>
 
 
@@ -738,6 +743,7 @@ const styles = StyleSheet.create({
   mailHeadline: { fontSize: 23, lineHeight: 31, marginTop: 2, marginBottom: 4, letterSpacing: 0.6 },
   mailBodyZh: { fontSize: 16, lineHeight: 29, letterSpacing: 0.6 },
   mailBodyEn: { fontSize: 16.5, lineHeight: 25, letterSpacing: 0.15 },
+  postscript: { marginTop: 14, fontStyle: 'italic', fontSize: 15, lineHeight: 24 },
   letterBodyText: {
     fontSize: 13.5,
     lineHeight: 21,
