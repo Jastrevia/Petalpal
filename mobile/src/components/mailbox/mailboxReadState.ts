@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { MOCK_LETTERS, RELEASE_LETTERS } from './mockLetters';
-import { confirmedReadLetters, ensureMailboxLoaded, isLetterDeleted, subscribeMailbox } from '../../services/mailbox';
+import { MOCK_LETTERS, RELEASE_LETTERS, localizedLetter } from './mockLetters';
+import { mailLetter } from './mailLetters';
+import type { Letter } from './types';
+import { confirmedReadLetters, ensureMailboxLoaded, hasUnclaimedGift, isLetterDeleted, mailDeliveries, subscribeMailbox } from '../../services/mailbox';
 
 export const MAILBOX_LETTERS = __DEV__ ? MOCK_LETTERS : RELEASE_LETTERS;
 
@@ -11,7 +13,9 @@ export const MAILBOX_LETTERS = __DEV__ ? MOCK_LETTERS : RELEASE_LETTERS;
 const KEY = 'petalpal.mailbox.readLetters.v1';
 const readIds = new Set(MAILBOX_LETTERS.filter(letter => letter.read).map(letter => letter.id));
 const listeners = new Set<() => void>();
-const anyUnread = () => MAILBOX_LETTERS.some(letter => !readIds.has(letter.id) && !isLetterDeleted(letter.id));
+// A personal letter glows until it is read and its gift opened.
+const anyUnread = () => MAILBOX_LETTERS.some(letter => !readIds.has(letter.id) && !isLetterDeleted(letter.id))
+  || mailDeliveries().some(item => !isLetterDeleted(item.id) && (!readIds.has(item.id) || hasUnclaimedGift(item.id)));
 let unread = anyUnread();
 const changed = () => {
   unread = anyUnread();
@@ -32,8 +36,15 @@ subscribeMailbox(() => {
 });
 
 export const isLetterRead = (id: string) => readIds.has(id);
-/** The owner's mailbox: every letter they have not deleted. */
-export const mailboxLetters = () => MAILBOX_LETTERS.filter(letter => !isLetterDeleted(letter.id));
+/** The owner's mailbox in their language: personal letters newest first, then the shared ones; none they deleted. */
+export function mailboxLetters(locale: string): Letter[] {
+  const personal = [...mailDeliveries()].reverse().filter(item => !isLetterDeleted(item.id))
+    .map(item => mailLetter(item, locale, readIds.has(item.id))).filter((letter): letter is Letter => letter !== null)
+    .map(letter => ({ ...letter, mail: true }));
+  const shared = MAILBOX_LETTERS.filter(letter => !isLetterDeleted(letter.id))
+    .map(letter => ({ ...localizedLetter(letter, locale), read: readIds.has(letter.id) }));
+  return [...personal, ...shared];
+}
 export function subscribeMailboxLetters(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

@@ -1,4 +1,5 @@
 import { apiRequest } from './api';
+import type { MailDelivery } from '../components/mailbox/mailLetters';
 
 // The signed-in owner's Mailbox state on the server (lib/mailbox.js): which letters the server has
 // as read, and which this owner deleted from their own mailbox. Delete is offered only for a
@@ -9,6 +10,8 @@ let generation = 0;
 const confirmedRead = new Set<string>();
 const deleted = new Set<string>();
 const pendingRead = new Map<string, Promise<boolean>>();
+// Personal letters delivered to this owner (lib/mail-letters.js), oldest first.
+let mail: MailDelivery[] = [];
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(listener => listener());
 
@@ -19,7 +22,7 @@ export function subscribeMailbox(listener: () => void) {
 export function scopeMailbox(next: string | null) {
   if (next === owner) return;
   owner = next; generation++;
-  confirmedRead.clear(); deleted.clear(); pendingRead.clear(); loading = null;
+  confirmedRead.clear(); deleted.clear(); pendingRead.clear(); loading = null; mail = [];
   notify();
 }
 let loading: Promise<boolean> | null = null;
@@ -48,8 +51,38 @@ export async function syncMailbox(): Promise<boolean> {
     ids(state.deleted).forEach(id => deleted.add(id));
     loadedFor = generation;
     notify();
+    void syncMail(started);
     return true;
   } catch { return false; }
+}
+
+const isDelivery = (value: unknown): value is MailDelivery => {
+  const item = value as MailDelivery;
+  return Boolean(item) && typeof item.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.localDate)) && typeof item.claimed === 'boolean';
+};
+// Asking for the owner's letters is also what delivers a new one that is due (the server decides).
+// An older server or a failure leaves the shared letters as they are.
+async function syncMail(started: number) {
+  try {
+    const result = await apiRequest<{ letters?: unknown }>('/mailbox/mail');
+    if (started !== generation || !Array.isArray(result.letters)) return;
+    mail = result.letters.filter(isDelivery);
+    notify();
+  } catch { /* the shared letters still show */ }
+}
+export const mailDeliveries = () => mail;
+export const mailDelivery = (id: string) => mail.find(item => item.id === id) ?? null;
+/** A personal letter whose gift is still waiting: it cannot be put away yet. */
+export const hasUnclaimedGift = (id: string) => Boolean(mailDelivery(id)?.gift && !mailDelivery(id)?.claimed);
+/** Opens a letter's gift. Throws when the server refuses; repeating it gives nothing twice. */
+export async function claimMailGift(id: string): Promise<MailDelivery> {
+  const started = generation;
+  const result = await apiRequest<{ created: boolean; letter: MailDelivery }>(`/mailbox/mail/${encodeURIComponent(id)}/claim`, 'POST');
+  if (started === generation && isDelivery(result.letter)) {
+    mail = mail.map(item => (item.id === id ? result.letter : item));
+    notify();
+  }
+  return result.letter;
 }
 /** Records the letter as read on the server. Delete stays unavailable until this succeeds. */
 export function confirmLetterRead(id: string): Promise<boolean> {

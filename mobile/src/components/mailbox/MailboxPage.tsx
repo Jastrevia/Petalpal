@@ -36,15 +36,13 @@ import { HelpFeedbackPanel, HelpFeedbackTrigger } from './HelpFeedbackPanel';
 
 import { MagicLevitationAura } from './MagicLevitationAura';
 
-import { isLetterRead, mailboxLetters, markLetterRead, subscribeMailboxLetters } from './mailboxReadState';
+import { mailboxLetters, markLetterRead, subscribeMailboxLetters } from './mailboxReadState';
 
-import { confirmLetterRead, deleteReadLetter, isLetterReadConfirmed, syncMailbox } from '../../services/mailbox';
+import { confirmLetterRead, deleteReadLetter, hasUnclaimedGift, isLetterReadConfirmed, syncMailbox } from '../../services/mailbox';
 
 import { DELETE_LETTER_COPY, DeleteLetterDialog } from './DeleteLetterDialog';
 
 import type { Letter, MailboxPhase, MailboxVisualState } from './types';
-
-import { localizedLetter } from './mockLetters';
 
 import { useAppLocale } from '../../services/locale';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -205,21 +203,11 @@ export const MailboxPage = memo(function MailboxPage() {
 
   const locale = useAppLocale();
 
-  const [letters, setLetters] = useState<Letter[]>(() =>
-
-    mailboxLetters().map((letter) => ({
-
-      ...localizedLetter(letter, locale),
-
-      read: isLetterRead(letter.id),
-
-    }))
-
-  );
+  const [letters, setLetters] = useState<Letter[]>(() => mailboxLetters(locale));
 
   const [selectedLetterId, setSelectedLetterId] = useState<string>(() => {
 
-    const present = mailboxLetters();
+    const present = mailboxLetters(locale);
 
     return present[Math.min(1, present.length - 1)]?.id ?? '';
 
@@ -271,15 +259,21 @@ export const MailboxPage = memo(function MailboxPage() {
 
   // has as read is read here. (The store tells us whenever read or deleted state changes.)
 
+  // When a new personal letter arrives (it loads a moment after the page opens, with a letter
+  // showing), the Mailbox turns to it once, unless a letter is moving, so a new letter and its gift
+  // are the first thing seen.
+  const restingRef = useRef(true);
+  restingRef.current = phase === 'stack' || phase === 'reading';
+  const turnedToMail = useRef(false);
+
   useEffect(() => {
 
-    const refresh = () => setLetters(mailboxLetters().map((letter) => ({
-
-      ...localizedLetter(letter, locale),
-
-      read: isLetterRead(letter.id),
-
-    })));
+    const refresh = () => {
+      const next = mailboxLetters(locale);
+      setLetters(next);
+      const fresh = next.find((letter) => letter.mail && (!letter.read || hasUnclaimedGift(letter.id)));
+      if (fresh && !turnedToMail.current && restingRef.current) { turnedToMail.current = true; setSelectedLetterId(fresh.id); }
+    };
 
     const stop = subscribeMailboxLetters(refresh);
 
@@ -379,7 +373,9 @@ export const MailboxPage = memo(function MailboxPage() {
 
   }, [openLetterId, markLetterAsRead]);
 
-  const canDeleteOpenLetter = Boolean(openLetterId) && !isTransitioning && isLetterReadConfirmed(openLetterId as string);
+  // A personal letter is put away only once its gift is opened (the server refuses it before).
+  const canDeleteOpenLetter = Boolean(openLetterId) && !isTransitioning && isLetterReadConfirmed(openLetterId as string)
+    && !hasUnclaimedGift(openLetterId as string);
 
 
 

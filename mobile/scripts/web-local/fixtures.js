@@ -438,10 +438,27 @@
       // Mailbox state like lib/mailbox.js: read, then delete (only once read), for this owner only.
       // Kept for this browser tab (sessionStorage), so a reload shows what a real server would keep.
       if (p === '/mailbox/letters/state') return json({ read: Object.keys(mailbox).filter(id => mailbox[id] === 'read'), deleted: Object.keys(mailbox).filter(id => mailbox[id] === 'deleted') });
+      // Personal letters like lib/mail-letters.js, all five delivered at once so each can be looked at;
+      // a gift opens once and a letter with an unopened gift cannot be put away.
+      const series = [['mail-welcome-1', { foods: 10 }, 6], ['mail-welcome-2', { foods: 5 }, 5], ['mail-welcome-3', { avatarTier: 1 }, 4],
+        ['mail-welcome-4', { foods: 5 }, 2], ['mail-welcome-5', { avatarTier: 2 }, 0]];
+      const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
+        const granted = mailbox[`gift:${id}`] ?? null;
+        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted }; };
+      if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
+      const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
+      if (claim && method === 'POST') {
+        const letter = delivered(claim[1]);
+        if (!letter) return json({ error: 'Unsupported request' }, 400);
+        if (letter.claimed) return json({ created: false, letter });
+        mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null };
+        saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
+      }
       const mail = p.match(/^\/mailbox\/letters\/([^/]+)(\/read)?$/);
       if (mail && (method === 'PUT' || method === 'DELETE')) {
         const id = mail[1];
-        if (!/^letter-(garden-1|meadow-2|moonbed-3|friend-4|news-5)$/.test(id)) return json({ error: 'Unsupported request' }, 400);
+        if (!/^letter-(garden-1|meadow-2|moonbed-3|friend-4|news-5)$/.test(id) && !delivered(id)) return json({ error: 'Unsupported request' }, 400);
+        if (method === 'DELETE' && delivered(id) && !delivered(id).claimed) return json({ error: 'Open the gift before putting this letter away', code: 'GIFT_UNCLAIMED' }, 409);
         if (mail[2] && method === 'PUT') {
           if (mailbox[id] === 'deleted') return json({ error: 'Letter not found', code: 'LETTER_DELETED' }, 404);
           mailbox[id] = 'read'; saveMailbox(); return json({ letterId: id, read: true }, 200, 600);

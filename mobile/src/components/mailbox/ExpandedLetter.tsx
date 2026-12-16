@@ -9,7 +9,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import type { BotanicalIconType, Letter, PaperTone } from './types';
+import type { BotanicalIconType, Letter, PaperTone } from './types';
+import { MailGiftCard } from './MailGiftCard';
 import {
   LETTER_DECKLE_CLIP,
   LETTER_PAPER_BACKGROUND,
@@ -320,7 +321,10 @@ export const ExpandedLetter = memo(function ExpandedLetter({
             >
               {letter.body}
             </Text>
-          </View>
+          </View>
+
+          {/* A personal letter's gift (mailLetters.ts), opened right here on the page. */}
+          {letter.mail ? <MailGiftCard letterId={letter.id} ink={tone.inkPrimary} inkSoft={tone.inkSecondary} /> : null}
 
           {/* ── 7–9. CLOSING ROW: script sign-off (left) + vignette / pressed botanical (right) ── */}
           <View style={styles.closingRow}>

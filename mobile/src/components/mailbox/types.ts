@@ -49,6 +49,7 @@ export interface Letter {
   read: boolean;
   paperTone?: PaperTone;
   estimatedHeight?: number; // for flexible paper sizing
+  mail?: boolean; // a personal letter from the server (mailLetters.ts), which may hold a gift
 }
 
 export interface MailboxState {
