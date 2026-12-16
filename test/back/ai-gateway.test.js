@@ -159,14 +159,57 @@ test("shared USD caps cover owners and providers; provider caps are distinct", a
 });
 
 for (const status of [401, 403, 429, 500, 503]) {
-  test(`HTTP ${status} is sanitized, retains liability and never retries/falls back`, async t => {
+  const rejected = status === 401 || status === 403;
+  test(`HTTP ${status} is sanitized, ${rejected ? "releases the rejected call" : "retains liability"} and never retries/falls back`, async t => {
     const f = await fixture(t, { fetchImpl: async () => new Response("synthetic private upstream diagnostics", { status }) });
     const req = await f.request();
-    await assert.rejects(f.make().generate(req), e => e.outcome === "AMBIGUOUS" && e.retryable === false && !e.message.includes("diagnostics"));
+    await assert.rejects(f.make().generate(req), e => e.outcome === "AMBIGUOUS" && e.retryable === false && !e.message.includes("diagnostics")
+      && e.code === (rejected ? "AI_GATEWAY_PROVIDER_AUTH_FAILED" : status === 429 ? "AI_GATEWAY_RATE_LIMITED" : "AI_GATEWAY_PROVIDER_FAILED"));
+    // The rows stay either way, so the same key can never be reserved again.
     await assert.rejects(f.make().generate(req), { code: "AI_INFERENCE_ALREADY_RESERVED" });
-    assert.equal(f.calls.length, 1); assert.equal((await f.rows()).length, 2);
+    const rows = await f.rows();
+    assert.equal(f.calls.length, 1); assert.equal(rows.length, 2);
+    for (const row of rows) {
+      assert.equal(row.outcome, rejected ? "RELEASED" : "RESERVED");
+      if (rejected) assert.equal(row.reasonCode, "0"); else assert.notEqual(row.reasonCode, "0");
+    }
   });
 }
+
+test("a credential rejection gives the owner's daily try back; any other failure does not", async t => {
+  for (const [status, retryAllowed] of [[401, true], [403, true], [500, false], [429, false]]) {
+    let first = true;
+    const f = await fixture(t, { env: { ...enabled, AI_EVENT_EMOTION_DAILY_LIMIT: "1" }, fetchImpl: async (url, options) => {
+      if (first) { first = false; return new Response("synthetic", { status }); }
+      return Response.json(native(JSON.parse(options.body).model));
+    } });
+    const req = await f.request();
+    await assert.rejects(f.make().generate(req));
+    await f.pg.query(`INSERT INTO "Event" VALUES ('event-alice-2','alice')`);
+    const retry = f.make().generate({ ...req, eventId: "event-alice-2", key: req.key.replace("event-alice", "event-alice-2") });
+    if (retryAllowed) {
+      assert.deepEqual((await retry).data, { summary: "A synthetic reflection" }, `HTTP ${status}`);
+      assert.equal(f.calls.length, 2);
+    } else {
+      await assert.rejects(retry, { code: "AI_QUOTA_EXCEEDED" }, `HTTP ${status}`);
+      assert.equal(f.calls.length, 1);
+    }
+  }
+});
+
+test("a release cannot touch another owner's row, a row with usage, or the same row twice", async t => {
+  const f = await fixture(t);
+  const gate = new PrismaAiCostGate(f.prisma, { env: enabled });
+  await f.make().generate(await f.request());
+  const [used] = (await f.rows()).filter(row => row.eventType === "AI_COST_RESERVED");
+  await gate.releaseRejectedReservation({ identity: { userId: "alice" }, reservationId: used.id });
+  await f.pg.query(`INSERT INTO "AuditEvent" ("id","eventType","outcome","actorUserId","actionCode","reasonCode") VALUES ('r-bob','AI_COST_RESERVED','RESERVED','bob','EVENT_EMOTION','1')`);
+  await gate.releaseRejectedReservation({ identity: { userId: "alice" }, reservationId: "r-bob" });
+  const after = Object.fromEntries((await f.rows()).map(row => [row.id, row]));
+  assert.equal(after[used.id].outcome, "RESERVED", "usage was recorded, so it stays reserved");
+  assert.equal(after["r-bob"].outcome, "RESERVED", "only the owner's own row");
+  await assert.rejects(gate.releaseRejectedReservation({ identity: { userId: "alice" }, reservationId: "" }), { code: "AI_FORBIDDEN" });
+});
 
 test("transport reset and timeout stay ambiguous even when fetch ignores abort", async t => {
   for (const fetchImpl of [async () => { throw Error("synthetic private token"); }, async () => new Promise(() => {})]) {
