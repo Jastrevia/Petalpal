@@ -12,7 +12,8 @@ import { bondCopy, BOND_TIERS, type BondLocale } from './bondCopy';
 import { useFairyName } from '../../services/fairyName';
 import { keepsakeArt } from './keepsakeArt';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
-import { ACCESSORY_ICONS } from '../garden/critters/accessoryIcons';
+import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
+import { ownPieceName } from '../garden/critters/petRing';
 import { nextLevelPlan } from './bondProgress';
 
 // The owner's PPL illustration, cut out with soft contact shadows baked in, lying on a
@@ -25,6 +26,8 @@ const BLOOM = require('@/assets/bond/checkin-bloom.webp');
 const BUD = require('@/assets/bond/checkin-bud.webp');
 // The pet ring's painted food bowl stands for the level-up treats.
 const TREATS = require('@/assets/garden/pets/ring/feed.webp');
+// A piece as its own dog wears it (the Maltese's are painted differently), else the catalog icon.
+const pieceIcon = (piece: { petId: string; id: string }) => OWN_PIECE_ICONS[piece.petId]?.[piece.id] ?? ACCESSORY_ICONS[piece.id];
 // One painted medallion per Today's progress row; the 7th-day bonus reuses its reward keepsake.
 const TASK_ART: Record<ClosenessSource, ImageSourcePropType> = {
   CHECK_IN: require('@/assets/bond/task-check-in.webp'),
@@ -122,13 +125,14 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
                 <Text style={styles.giftsTitle}>✦ {copy.upcoming}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.giftStrip}>
                   {upcoming.map((item, index) => {
-                    const piece = item.piece ? copy.giftPiece(item.piece.name, copy.pets[item.piece.petId]) : null;
+                    // Each dog names its pieces its own way (the Maltese's differ); the server's name is the fallback.
+                    const piece = item.piece ? copy.giftPiece(ownPieceName(item.piece.petId, item.piece.id, zh ? 'zh-Hans' : 'en') ?? item.piece.name, copy.pets[item.piece.petId]) : null;
                     const extras = copy.giftExtras(item.foods, Boolean(avatars?.bondOn));
                     return <View key={item.level} accessible accessibilityLabel={`${copy.nextGifts(item.level)}: ${[piece, extras].filter(Boolean).join(', ')}`}
                       style={[styles.giftCard, index === 0 && styles.giftCardNext]}>
                       <Text style={[styles.giftLevel, index === 0 && styles.goldText]}>Lv {item.level}</Text>
                       <View style={styles.giftArts}>
-                        {item.piece && ACCESSORY_ICONS[item.piece.id] ? <Image source={ACCESSORY_ICONS[item.piece.id]} style={styles.giftArt} resizeMode="cover" accessible={false} /> : null}
+                        {item.piece && pieceIcon(item.piece) ? <Image source={pieceIcon(item.piece)} style={styles.giftArt} resizeMode="cover" accessible={false} /> : null}
                         <Image source={TREATS} style={[styles.giftArt, item.piece && styles.giftArtOverlap]} resizeMode="cover" accessible={false} />
                         {avatars?.bondOn ? <Image source={AVATAR_ART['l1-02'] ?? REWARD} style={[styles.giftArt, styles.giftArtOverlap]} resizeMode="cover" accessible={false} /> : null}
                       </View>

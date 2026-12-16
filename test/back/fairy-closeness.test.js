@@ -498,3 +498,17 @@ test("Our Bond previews each level's pet rewards: the treats, and exactly the pi
     assert.equal(rewards.filter(item => item.piece).length, DRESS_PIECES.length);
   }
 });
+
+test("the pets summary says the level every piece of each dog opens at, matching what the levels give", async () => {
+  const { petsSummary } = await import("../../lib/garden-pets.js");
+  const tx = { gardenPetFood: { findMany: async () => [] }, gardenPetOutfit: { findMany: async () => [] } };
+  const summary = await petsSummary(tx, { userId: "user_1", level: 5, locale: "en" });
+  const planned = unlockedPetPieces("user_1", 20);
+  for (const [petId, levels] of Object.entries(summary.pieceLevels)) {
+    assert.equal(Object.keys(levels).length, 6, petId);
+    for (const [id, level] of Object.entries(levels)) {
+      assert.equal(planned.get(`${petId}:${id}`), level);
+      assert.equal(summary.petPieces[petId][id], level <= 5 ? level : null, "opened exactly when its level is reached");
+    }
+  }
+});

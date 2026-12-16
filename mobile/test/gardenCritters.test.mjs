@@ -608,3 +608,18 @@ test('Xiaobai\'s closet holds its own pieces (light and Noble), named as its own
   assert.deepEqual([...ring.malteseHiddenPieces({ hat: 'flower-sprig', collar: 'midnight-cape', pendant: 'crystal-spire' })].sort(), ['crystal-spire', 'flower-sprig']);
   assert.equal(ring.malteseHiddenPieces({ hat: 'flower-sprig', collar: 'petal-capelet', pendant: 'crystal-drop' }).size, 0);
 });
+
+test('a locked piece says the level it opens at; pieces show their set (花间 / 星夜) and each dog\'s own name', () => {
+  const ring = load('../critters/petRing');
+  const both = { accessories: [{ id: 'crystal-drop', row: 'pendant', collection: 'light', name: 'Crystal Drop', unlocked: false, unlockedAtLevel: null }],
+    petPieces: { puppy: { 'crystal-drop': null }, maltese: { 'crystal-drop': null } }, pieceLevels: { puppy: { 'crystal-drop': 9 }, maltese: { 'crystal-drop': 12 } } };
+  assert.deepEqual(plain(ring.forPet(both, 'puppy').map(p => [p.unlocked, p.opensAtLevel])), [[false, 9]]);
+  assert.deepEqual(plain(ring.forPet(both, 'maltese').map(p => p.opensAtLevel)), [12], 'each dog opens its pieces on its own');
+  assert.deepEqual(plain(ring.forPet({ accessories: both.accessories, petPieces: both.petPieces }, 'puppy').map(p => p.opensAtLevel)), [null], 'an older server: no level shown');
+  assert.equal(ring.pieceSetName('light', 'zh-Hans'), '花间');
+  assert.equal(ring.pieceSetName('noble', 'en'), 'Starlit');
+  assert.equal(ring.pieceSetName('unknown', 'en'), null);
+  assert.equal(ring.ownPieceName('maltese', 'crystal-drop', 'zh-Hans'), '粉色蝴蝶结');
+  assert.equal(ring.ownPieceName('puppy', 'crystal-drop', 'zh-Hans'), '水晶坠');
+  assert.equal(ring.ownPieceName('puppy', 'lilac-beret', 'en'), null);
+});
