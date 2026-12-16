@@ -1,11 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { MOCK_LETTERS, RELEASE_LETTERS, localizedLetter } from './mockLetters';
 import { mailLetter } from './mailLetters';
 import type { Letter } from './types';
 import { confirmedReadLetters, ensureMailboxLoaded, hasUnclaimedGift, isLetterDeleted, mailDeliveries, subscribeMailbox } from '../../services/mailbox';
 
-export const MAILBOX_LETTERS = __DEV__ ? MOCK_LETTERS : RELEASE_LETTERS;
+// Only the team's own letters (owner, 2026-12-16): the welcome series and the holiday letters
+// (mailLetters.ts), delivered by the server. The old shared letters (mockLetters.ts) are no longer
+// shown; lib/mailbox.js still accepts their ids for app versions that show them.
+export const MAILBOX_LETTERS: Letter[] = [];
 
 // Which letters this device has opened, remembered across visits (letter ids only, no user
 // data), so the Garden mailbox can glow brighter while something is still unread. Letters the
@@ -36,14 +38,11 @@ subscribeMailbox(() => {
 });
 
 export const isLetterRead = (id: string) => readIds.has(id);
-/** The owner's mailbox in their language: personal letters newest first, then the shared ones; none they deleted. */
+/** The owner's mailbox in their language: the team's letters, newest first; none they deleted. */
 export function mailboxLetters(locale: string): Letter[] {
-  const personal = [...mailDeliveries()].reverse().filter(item => !isLetterDeleted(item.id))
+  return [...mailDeliveries()].reverse().filter(item => !isLetterDeleted(item.id))
     .map(item => mailLetter(item, locale, readIds.has(item.id))).filter((letter): letter is Letter => letter !== null)
     .map(letter => ({ ...letter, mail: true }));
-  const shared = MAILBOX_LETTERS.filter(letter => !isLetterDeleted(letter.id))
-    .map(letter => ({ ...localizedLetter(letter, locale), read: readIds.has(letter.id) }));
-  return [...personal, ...shared];
 }
 export function subscribeMailboxLetters(listener: () => void) {
   listeners.add(listener);

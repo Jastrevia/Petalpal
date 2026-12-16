@@ -323,8 +323,6 @@ export const ExpandedLetter = memo(function ExpandedLetter({
             </Text>
           </View>
 
-          {/* A personal letter's gift (mailLetters.ts), opened right here on the page. */}
-          {letter.mail ? <MailGiftCard letterId={letter.id} ink={tone.inkPrimary} inkSoft={tone.inkSecondary} /> : null}
 
           {/* ── 7–9. CLOSING ROW: script sign-off (left) + vignette / pressed botanical (right) ── */}
           <View style={styles.closingRow}>
@@ -386,6 +384,8 @@ export const ExpandedLetter = memo(function ExpandedLetter({
               {letter.footerQuote || 'KIND WORDS BLOOM BRIGHTER'} ♡
             </Text>
           </View>
+          {/* A personal letter's gift (mailLetters.ts): small attachments at the foot of the page. */}
+          {letter.mail ? <MailGiftCard letterId={letter.id} ink={tone.inkPrimary} inkSoft={tone.inkSecondary} /> : null}
         </ScrollView>
       </View>
 

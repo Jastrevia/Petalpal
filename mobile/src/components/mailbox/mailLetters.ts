@@ -190,16 +190,16 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
 };
 
 export const MAIL_GIFT_COPY = {
-  en: { title: 'A gift inside', claim: 'Open the gift', claiming: 'Opening…', claimed: 'Gift received', failed: "The gift didn't open. Try again.",
+  en: { title: 'Attached', claim: 'Claim', claiming: 'Claiming…', claimed: 'Claimed', failed: "The gift didn't open. Try again.",
     foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2) => (tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
-    piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Kept in your Holiday album until the dogs can wear it' },
-  'zh-Hans': { title: '信里的礼物', claim: '打开礼物', claiming: '正在打开…', claimed: '礼物已收下', failed: '礼物没打开，再试一次。',
+    piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them' },
+  'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2) => (tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
-    piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '先收在节日纪念册，等狗狗能穿了再穿上' },
+    piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上' },
 };
 
 /** The delivered letter as a Mailbox letter in the owner's language, or null for an id this app does not know. */

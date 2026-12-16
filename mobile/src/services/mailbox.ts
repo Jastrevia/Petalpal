@@ -61,14 +61,14 @@ const isDelivery = (value: unknown): value is MailDelivery => {
   return Boolean(item) && typeof item.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(item.localDate)) && typeof item.claimed === 'boolean';
 };
 // Asking for the owner's letters is also what delivers a new one that is due (the server decides).
-// An older server or a failure leaves the shared letters as they are.
+// An older server or a failure leaves the letters already loaded as they are.
 async function syncMail(started: number) {
   try {
     const result = await apiRequest<{ letters?: unknown }>('/mailbox/mail');
     if (started !== generation || !Array.isArray(result.letters)) return;
     mail = result.letters.filter(isDelivery);
     notify();
-  } catch { /* the shared letters still show */ }
+  } catch { /* the letters already loaded still show */ }
 }
 export const mailDeliveries = () => mail;
 export const mailDelivery = (id: string) => mail.find(item => item.id === id) ?? null;

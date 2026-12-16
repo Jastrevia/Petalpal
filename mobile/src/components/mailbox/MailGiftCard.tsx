@@ -29,48 +29,57 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
     catch { setFailed(true); }
     finally { setBusy(false); }
   };
-  const lines: { key: string; image: number; label: string; square?: boolean }[] = [];
+  // Like a game mail's attachments: small slots with a count, one claim button, at the letter's foot.
+  const slots: { key: string; image: number; label: string; count?: number; fit: 'cover' | 'contain'; veiled?: boolean }[] = [];
   const stamp = delivery.claimed ? granted?.stamp : gift.stamp;
-  if (stamp && STAMP_ART[stamp]) lines.push({ key: 'stamp', image: STAMP_ART[stamp], square: true,
-    label: delivery.claimed ? `${copy.stamp(HOLIDAY_NAMES[lang][stamp])} · ${copy.gotStamp}` : copy.stamp(HOLIDAY_NAMES[lang][stamp]) });
+  if (stamp && STAMP_ART[stamp]) slots.push({ key: 'stamp', image: STAMP_ART[stamp], fit: 'contain', label: copy.stamp(HOLIDAY_NAMES[lang][stamp]) });
   const pieces = (delivery.claimed ? granted?.pieces : gift.pieces) ?? [];
   for (const piece of pieces) {
     const info = holidayPiece(piece);
-    if (info) lines.push({ key: `piece-${piece.petId}-${piece.id}`, image: info.art, label: copy.piece(info.name[lang], PET_NAMES[lang][piece.petId]) });
+    if (info) slots.push({ key: `piece-${piece.petId}-${piece.id}`, image: info.art, fit: 'contain', label: copy.piece(info.name[lang], PET_NAMES[lang][piece.petId]) });
   }
   if (delivery.claimed) {
-    if (avatar && AVATAR_ART[avatar]) lines.push({ key: 'avatar', image: AVATAR_ART[avatar], label: copy.gotAvatar });
+    if (avatar && AVATAR_ART[avatar]) slots.push({ key: 'avatar', image: AVATAR_ART[avatar], fit: 'cover', label: copy.gotAvatar });
   } else if (gift.avatarTier) {
-    lines.push({ key: 'avatar', image: AVATAR_ART[gift.avatarTier === 2 ? 'l2-01' : 'l1-02'] ?? TREATS, label: copy.avatar(gift.avatarTier) });
+    slots.push({ key: 'avatar', image: AVATAR_ART[gift.avatarTier === 2 ? 'l2-01' : 'l1-02'] ?? TREATS, fit: 'cover', veiled: true, label: copy.avatar(gift.avatarTier) });
   }
-  if (foods) lines.push({ key: 'foods', image: TREATS, label: copy.foods(foods) });
-  return <View style={[styles.card, { borderColor: GOLD }]} accessible={false}>
-    <Text style={[styles.title, { color: inkSoft }]}>✦ {delivery.claimed ? copy.claimed : copy.title} ✦</Text>
-    {lines.map(line => <View key={line.key} style={styles.line} accessible accessibilityLabel={line.label}>
-      <Image source={line.image} style={[styles.art, line.square && styles.stamp, !delivery.claimed && line.key === 'avatar' && styles.veiled]}
-        resizeMode={line.square || line.key.startsWith('piece') ? 'contain' : 'cover'} accessible={false} />
-      <Text style={[styles.label, { color: ink }]}>{line.label}</Text>
-    </View>)}
-    {delivery.claimed ? null : <Pressable accessibilityRole="button" accessibilityLabel={copy.claim} disabled={busy} onPress={() => void open()}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      {busy ? <ActivityIndicator color="#234A3F" accessibilityLabel={copy.claiming} /> : <Text style={styles.buttonText}>{copy.claim}</Text>}
-    </Pressable>}
+  if (foods) slots.push({ key: 'foods', image: TREATS, fit: 'cover', count: foods, label: copy.foods(foods) });
+  return <View style={styles.wrap} accessible={false}>
+    <View style={[styles.rule, { backgroundColor: GOLD }]} />
+    <Text style={[styles.title, { color: inkSoft }]}>{delivery.claimed ? copy.claimed : copy.title}</Text>
+    <View style={styles.row}>
+      {slots.map(slot => <View key={slot.key} style={[styles.slot, delivery.claimed && styles.slotDone]} accessible accessibilityLabel={slot.label}>
+        <Image source={slot.image} style={[styles.art, slot.veiled && styles.veiled]} resizeMode={slot.fit} accessible={false} />
+        {slot.count ? <Text style={styles.count}>×{slot.count}</Text> : null}
+        {delivery.claimed ? <View style={styles.tick}><Text style={styles.tickText}>✓</Text></View> : null}
+      </View>)}
+      {delivery.claimed ? null : <Pressable accessibilityRole="button" accessibilityLabel={copy.claim} disabled={busy} onPress={() => void open()} hitSlop={6}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+        {busy ? <ActivityIndicator size="small" color="#234A3F" accessibilityLabel={copy.claiming} /> : <Text style={styles.buttonText}>{copy.claim}</Text>}
+      </Pressable>}
+    </View>
     {pieces.length ? <Text style={[styles.note, { color: inkSoft }]}>{copy.notWearable}</Text> : null}
     {failed ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: inkSoft }]}>{copy.failed}</Text> : null}
   </View>;
 }
 
+const SLOT = 40;
 const styles = StyleSheet.create({
-  card: { marginTop: 14, marginBottom: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, gap: 8, alignItems: 'stretch' },
-  title: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 14, textAlign: 'center' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  art: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: GOLD, backgroundColor: '#F2ECDD' },
+  // Clear of the tucked card in the letter's lower-right corner (ExpandedLetter: 62 x 72 at bottom 22).
+  wrap: { marginTop: 4, marginBottom: 70, gap: 6 },
+  rule: { height: StyleSheet.hairlineWidth, opacity: 0.6, marginBottom: 2 },
+  title: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 12 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  slot: { width: SLOT, height: SLOT, borderRadius: 8, borderWidth: 1, borderColor: GOLD, backgroundColor: '#F2ECDD', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  slotDone: { opacity: 0.75 },
+  art: { width: SLOT - 6, height: SLOT - 6, borderRadius: 5 },
   veiled: { opacity: 0.55 },
-  stamp: { width: 44, height: 44, borderRadius: 0, borderWidth: 0, backgroundColor: 'transparent' },
-  label: { flex: 1, fontFamily: 'serif', fontSize: 15 },
-  button: { marginTop: 4, alignSelf: 'center', minHeight: 44, minWidth: 160, paddingHorizontal: 22, borderRadius: 22, borderWidth: 1.5, borderColor: GOLD,
+  count: { position: 'absolute', right: 2, bottom: 0, fontSize: 10, fontWeight: '700', color: '#3B2A14', textShadowColor: '#FFF8E8', textShadowRadius: 2 },
+  tick: { position: 'absolute', right: 1, top: 1, width: 14, height: 14, borderRadius: 7, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  tickText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700', lineHeight: 12 },
+  button: { marginLeft: 4, minHeight: 34, paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: GOLD,
     backgroundColor: '#F2ECDD', alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: 'serif', fontSize: 16, color: '#234A3F' },
+  buttonText: { fontFamily: 'serif', fontSize: 14, color: '#234A3F' },
   pressed: { transform: [{ scale: 0.97 }] },
-  note: { fontSize: 13, textAlign: 'center' },
+  note: { fontSize: 11 },
 });
