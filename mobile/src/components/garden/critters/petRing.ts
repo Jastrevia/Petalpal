@@ -80,7 +80,18 @@ export const arcOffset = (r: number, dy: number) => {
 
 // ---- The wardrobe ----
 
-export type Piece = PetsSummary['accessories'][number];
+export type Piece = PetsSummary['accessories'][number] & { opensAtLevel?: number | null };
+// The two looks each dressing pet's pieces come in (the server's `collection`), named so an owner
+// can tell them apart: the lighter flower set and the Noble set.
+export const PIECE_SETS = {
+  light: { en: 'Blossom', 'zh-Hans': '花间' },
+  noble: { en: 'Starlit', 'zh-Hans': '星夜' },
+} as const;
+export const pieceSetName = (collection: string, locale: 'en' | 'zh-Hans') =>
+  (PIECE_SETS as Record<string, { en: string; 'zh-Hans': string }>)[collection]?.[locale] ?? null;
+/** A pet's own name for a piece (the Maltese names its pieces differently), or null. */
+export const ownPieceName = (petId: PetId, id: string, locale: 'en' | 'zh-Hans') =>
+  Object.values(PET_OWN_PIECES[petId] ?? {}).flat().find(item => item.id === id)?.name[locale] ?? null;
 export const SHELVES = ['hat', 'collar', 'pendant'] as const;
 export type Shelf = typeof SHELVES[number];
 export const NO_OUTFIT: PetOutfit = { hat: null, collar: null, pendant: null };
@@ -118,11 +129,12 @@ export const PET_OWN_PIECES: Partial<Record<PetId, Record<Shelf, readonly OwnPie
 // The catalog as `petId` has it: each pet's pieces open on their own (lib/garden-pets.js
 // unlockedPetPieces: from Lv 4 one random piece per level over both pets' twelve), so a piece the
 // other pet has is still locked here. A server from before that says only `unlocked` for both.
-export function forPet(pets: Pick<PetsSummary, 'accessories' | 'petPieces'>, petId: PetId): Piece[] {
-  const mine = pets.petPieces?.[petId];
+export function forPet(pets: Pick<PetsSummary, 'accessories' | 'petPieces' | 'pieceLevels'>, petId: PetId): Piece[] {
+  const mine = pets.petPieces?.[petId], levels = pets.pieceLevels?.[petId];
   if (!mine) return [...pets.accessories];
   return pets.accessories.map(piece => (piece.id in mine
-    ? { ...piece, unlocked: mine[piece.id] !== null, unlockedAtLevel: mine[piece.id] } : { ...piece, unlocked: false, unlockedAtLevel: null }));
+    ? { ...piece, unlocked: mine[piece.id] !== null, unlockedAtLevel: mine[piece.id], opensAtLevel: levels?.[piece.id] ?? null }
+    : { ...piece, unlocked: false, unlockedAtLevel: null, opensAtLevel: null }));
 }
 // The shelf as `petId` sees it: its own pieces (renamed) when it has its own, else the whole row.
 export function petShelf(accessories: readonly Piece[], shelf: Shelf, petId: PetId, locale: 'en' | 'zh-Hans'): Piece[] {

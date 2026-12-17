@@ -9,6 +9,9 @@ export interface Keepsake {
   id: string; rarity: 'COMMON' | 'RARE' | 'MONTHLY'; name: string; note?: string; month?: number;
 }
 export interface LevelUp { level: number; title: string }
+export interface LevelReward {
+  level: number; foods: number; piece: { petId: 'puppy' | 'maltese'; id: string; row: string; name: string } | null;
+}
 export interface ClosenessSummary {
   locale: 'en' | 'zh-Hans'; localDate: string;
   level: number; title: string; total: number; pointsIntoLevel: number; pointsForNextLevel: number | null;
@@ -19,6 +22,8 @@ export interface ClosenessSummary {
   monthly: { month: string; checkIns: number; needed: number; earned: boolean; keepsake: Keepsake } | null;
   collection: { owned: number; received: number; total: number };
   unlocks: { level: number; key: string; status: 'live' | 'coming_soon'; unlocked: boolean }[];
+  // What each level from Lv 2 brings the pets (lib/garden-pets.js petLevelRewards); older servers omit it.
+  levelRewards?: LevelReward[];
 }
 export interface CheckInResult {
   created: boolean; locale: 'en' | 'zh-Hans';

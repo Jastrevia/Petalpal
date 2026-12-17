@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { ApiError } from '../../services/api';
 import { loadPets, onPetsChanged, renamePet, type PetId, type PetsSummary } from '../../services/gardenPets';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
-import { forPet, isWorn, petShelf, SHELVES, type Piece, type Shelf } from '../garden/critters/petRing';
+import { forPet, isWorn, petShelf, pieceSetName, SHELVES, type Piece, type Shelf } from '../garden/critters/petRing';
 import { CREAM, GOLD, RING_ICONS, TONES } from '../garden/critters/PetRingMenu';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
@@ -22,7 +22,7 @@ export const WARDROBE_COPY = {
   en: { title: 'Pet dress-up', close: 'Close', loading: 'Opening the wardrobe…', failed: "The wardrobe didn't open. Try again.", retry: 'Try again',
     off: 'Pets are not open for this account yet.', pets: { puppy: 'Golden Puppy', maltese: 'Maltese' } as Record<PetId, string>,
     shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants' } as Record<Shelf, string>,
-    worn: 'Wearing', owned: 'Yours', locked: 'Locked',
+    worn: 'Wearing', owned: 'Yours', locked: 'Locked', opensAt: (level: number) => `Opens at Lv ${level}`,
     hint: 'Tap a pet in the Garden, then Dress up, to change what it wears.', count: (owned: number, total: number) => `${owned} / ${total}`,
     rename: (name: string) => `Rename ${name}`, renameRule: 'Up to 12 characters. Each pet can be renamed once every 7 days.',
     renameAgain: (name: string, date: string) => `${name} can be renamed again on ${date}.`, save: 'Save', saving: 'Saving…', cancel: 'Cancel',
@@ -30,7 +30,7 @@ export const WARDROBE_COPY = {
   'zh-Hans': { title: '宠物换装', close: '关闭', loading: '正在打开衣柜…', failed: '衣柜没打开，再试一次。', retry: '再试一次',
     off: '这个账号还没有开放宠物。', pets: { puppy: '小金毛', maltese: '马尔济斯' } as Record<PetId, string>,
     shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰' } as Record<Shelf, string>,
-    worn: '穿着', owned: '已拥有', locked: '未解锁',
+    worn: '穿着', owned: '已拥有', locked: '未解锁', opensAt: (level: number) => `Lv ${level} 开放`,
     hint: '在花园里点一下宠物，选「换装」就能换衣服。', count: (owned: number, total: number) => `${owned} / ${total}`,
     rename: (name: string) => `给${name}改名`, renameRule: '最多 12 个字。每只宠物 7 天只能改一次名。',
     renameAgain: (name: string, date: string) => `${date} 之后才能再给${name}改名。`, save: '保存', saving: '正在保存…', cancel: '取消',
@@ -157,15 +157,18 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
           {failed && !pets ? <Pressable accessibilityRole="button" onPress={retry}><Text style={styles.sub}>{copy.failed} {copy.retry}</Text></Pressable> : null}
           {pieces.map(piece => {
             const worn = isWorn(outfit, piece);
-            const state = worn ? copy.worn : piece.unlocked ? copy.owned : copy.locked;
-            return <View key={piece.id} testID={`wardrobe-piece-${piece.id}`} accessible accessibilityLabel={`${piece.name}, ${state}`} style={[styles.card, { width: circle + 28 }]}>
+            // Which look the piece belongs to, and for a locked one the level it opens at.
+            const state = worn ? copy.worn : piece.unlocked ? copy.owned : piece.opensAtLevel ? copy.opensAt(piece.opensAtLevel) : copy.locked;
+            const set = pieceSetName(piece.collection, locale);
+            return <View key={piece.id} testID={`wardrobe-piece-${piece.id}`} accessible accessibilityLabel={`${piece.name}${set ? `, ${set}` : ''}, ${state}`} style={[styles.card, { width: circle + 28 }]}>
               <View style={[styles.cardCircle, { width: circle, height: circle, borderRadius: circle / 2 }, worn && styles.cardWorn, !piece.unlocked && styles.cardDim]}>
                 {icon(piece) ? <Image source={icon(piece)} style={{ width: circle - 14, height: circle - 14 }} resizeMode="contain" accessible={false} /> : null}
               </View>
               {worn ? <View style={styles.check}><Text style={styles.checkText}>✓</Text></View> : null}
               {!piece.unlocked ? <View style={[styles.lock, { backgroundColor: tone.fill, top: circle - 22 }]}><Text style={styles.lockText}>🔒</Text></View> : null}
               <Text numberOfLines={2} style={[styles.cardLabel, { textShadowColor: tone.shadow }, !piece.unlocked && styles.dimText]}>{piece.name}</Text>
-              <Text style={[styles.cardState, worn && styles.cardStateWorn]}>{state}</Text>
+              {set ? <Text style={styles.cardSet}>{set}</Text> : null}
+              <Text style={[styles.cardState, worn && styles.cardStateWorn, !piece.unlocked && piece.opensAtLevel ? styles.cardStateLevel : null]}>{state}</Text>
             </View>;
           })}
         </View>
@@ -253,7 +256,9 @@ const styles = StyleSheet.create({
   lock: { position: 'absolute', right: 10, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(233, 201, 121, 0.7)' },
   lockText: { fontSize: 10, lineHeight: 14 },
   cardLabel: { ...text, fontSize: 13, marginTop: 6, textAlign: 'center', textShadowRadius: 3 },
+  cardSet: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 11, color: '#C9A96E', textAlign: 'center' },
   cardState: { ...text, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', opacity: 0.75, marginTop: 2 },
   cardStateWorn: { color: GOLD, opacity: 1 },
+  cardStateLevel: { textTransform: 'none', letterSpacing: 0.5 }, // "Lv 12" keeps its case
   sub: { ...text, fontSize: 11.5, textAlign: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
 });

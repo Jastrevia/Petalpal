@@ -13,6 +13,8 @@ export interface PetsSummary {
   // Each dressing pet's own pieces: accessory id → the level that opened it for that pet, or null
   // (a server from before per-pet unlocks has none: `accessories[].unlocked` then counts for both).
   petPieces?: Partial<Record<PetId, Record<string, number | null>>>;
+  // The level each of a pet's pieces opens at, opened or not (older servers omit it).
+  pieceLevels?: Partial<Record<PetId, Record<string, number>>>;
   // The owner's names for the golden puppy and Xiaobai (null: their own) and when each may be renamed again.
   petNames?: Partial<Record<PetId, { name: string | null; nextRenameAt: string | null }>>;
   foods: { id: string; name: string; count: number }[];

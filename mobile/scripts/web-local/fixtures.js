@@ -670,9 +670,14 @@
         outfits: Object.fromEntries(['puppy', 'hedgehog', 'butterfly', 'rabbit', 'bluebird', 'maltese'].map(id => [id, petOutfits[id] || { hat: null, collar: null, pendant: null }])),
         // As the server (lib/garden-pets.js unlockedPetPieces): each pet's six pieces open one per level from Lv 4; a fixed sample here.
         accessories: petPieces.map(([id, row, en, zh]) => { const own = ['flower-sprig', 'golden-circlet', 'crystal-drop', 'crystal-spire', 'petal-capelet', 'midnight-cape'].includes(id);
-          return { id, row, collection: 'light', name: user.preferredLocale === 'zh-Hans' ? zh : en, unlocked: own, unlockedAtLevel: own ? 4 : null }; }),
+          const noble = ['starlit-plume-cap', 'midnight-hood', 'golden-circlet', 'voyager-goggles', 'laurel-crown', 'star-capelet', 'midnight-cape', 'gilded-wing-collar', 'star-mantle',
+            'compass-star', 'crescent-crystal', 'gilded-tome', 'noble-lantern', 'hourglass', 'crystal-spire', 'gilded-feather'].includes(id);
+          return { id, row, collection: noble ? 'noble' : 'light', name: user.preferredLocale === 'zh-Hans' ? zh : en, unlocked: own, unlockedAtLevel: own ? 4 : null }; }),
         petPieces: { puppy: { 'flower-sprig': 4, 'golden-circlet': 9, 'crystal-drop': 5, 'crystal-spire': 11, 'petal-capelet': 14, 'midnight-cape': null },
           maltese: { 'flower-sprig': 7, 'golden-circlet': null, 'crystal-drop': 6, 'crystal-spire': 13, 'petal-capelet': 10, 'midnight-cape': 15 } },
+        // The level each piece opens at (lib/garden-pets.js pieceLevels), so a locked one can say when.
+        pieceLevels: { puppy: { 'flower-sprig': 4, 'golden-circlet': 9, 'crystal-drop': 5, 'crystal-spire': 11, 'petal-capelet': 14, 'midnight-cape': 12 },
+          maltese: { 'flower-sprig': 7, 'golden-circlet': 8, 'crystal-drop': 6, 'crystal-spire': 13, 'petal-capelet': 10, 'midnight-cape': 15 } },
         petNames: Object.fromEntries(['puppy', 'maltese'].map(id => [id, petNames[id] || { name: null, nextRenameAt: null }])) });
       if (p === '/api/petal-cards/today') return json({ locale: preferredLocale, localDate, deckSize: url.searchParams.get('deck') === 'full' ? 78 : 69, back: 'lilac', topics: petalTopics, drawn: petalDrawn });
       if (p === `/users/${friend}/garden-access`) return json({ canVisit: true });
