@@ -178,7 +178,9 @@ export const ExpandedLetter = memo(function ExpandedLetter({
     signature: own && { fontFamily: zh ? 'LetterKai' : 'EBGaramond-MediumItalic', fontStyle: 'normal' as const, fontWeight: 'normal' as const, fontSize: 19 },
   } : null;
   const tone = STATIONERY_TONES[letter.paperTone || 'cream'];
-  const iconSource = BOTANICAL_ICONS[letter.botanicalIcon];
+  // The lavender, bellflower, chamomile and sprig crops carry cut-off words from their source sheet;
+  // team letters already have a painted header, so they keep only the clean crocus badge.
+  const iconSource = BOTANICAL_ICONS[letter.mail ? 'crocus' : letter.botanicalIcon];
 
   // Dynamic natural height: shorter notes take less vertical canvas, longer ones expand
   const naturalTargetHeight = Math.min(
@@ -389,7 +391,7 @@ export const ExpandedLetter = memo(function ExpandedLetter({
                 </View>
               </View>
             ) : (
-              iconSource && (
+              !letter.mail && iconSource && (
                 <Image
                   source={iconSource}
                   style={[

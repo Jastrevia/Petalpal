@@ -454,7 +454,7 @@
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
         [`mail-back-${day(2)}`, { foods: 5 }, 2],
         ['mail-beta-beta-gift-2026-10', { avatarTier: 3, foods: 10 }, 1],
-        ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '秋千的问题找到了：打开两次信箱以后，秋千的动画没有重新开始。现在已经修好，谢谢你告诉我们！' }]];
+        ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '你说的秋千问题，原因是打开两次信箱以后，秋千的动画没有重新开始。现在打开几次都会接着荡了。' }]];
       if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
         pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }; saveMailbox(); }
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
