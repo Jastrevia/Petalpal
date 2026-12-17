@@ -84,6 +84,7 @@ import {
   nextUnlockableFairy
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
+import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { OnboardingTutorialError, onboardingTutorialState, updateOnboardingTutorial } from "./lib/onboarding-tutorial.js";
 import { monthFromLocalDate, normalizeProgress } from "./lib/fairy-progress.js";
@@ -3390,7 +3391,9 @@ app.post("/feedback", async (req, res) => {
 app.get("/moderation/me", (req, res) => res.json({ staff: true }));
 app.get("/moderation/feedback", async (req, res) => {
   try {
-    return res.json(await listFeedback(prisma, req.query));
+    const page = await listFeedback(prisma, req.query);
+    // Whether each item's staff letter (lib/mail-letters.js) went out and was opened.
+    return res.json({ ...page, letters: await staffLetterStates(prisma, page.items.map(item => item.id)) });
   } catch (error) {
     if (error instanceof FeedbackError) return res.status(error.status).json({ error: error.message });
     logServerError("GET /moderation/feedback error", { name: error?.name, code: error?.code });
@@ -3404,6 +3407,16 @@ app.post("/moderation/feedback/:feedbackId", async (req, res) => {
     if (error instanceof FeedbackError) return res.status(error.status).json({ error: error.message });
     logServerError("POST /moderation/feedback error", { name: error?.name, code: error?.code });
     return res.status(500).json({ error: "Failed to update feedback" });
+  }
+});
+// A letter with a gift to the person behind one feedback item (one per item; lib/mail-letters.js).
+app.post("/moderation/feedback/:feedbackId/letter", allowBodyFields(["template", "gift", "note"]), async (req, res) => {
+  try {
+    return res.json(await sendStaffLetter(prisma, { feedbackId: req.params.feedbackId, body: req.body }));
+  } catch (error) {
+    if (error instanceof MailError) return res.status(error.status).json({ error: error.message, code: error.code });
+    logServerError("POST /moderation/feedback letter error", { name: error?.name, code: error?.code });
+    return res.status(500).json({ error: "Failed to send the letter" });
   }
 });
 

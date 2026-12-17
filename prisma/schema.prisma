@@ -21,6 +21,8 @@ model User {
   /// When the one-time welcome avatar gift was given (lib/avatar-collection.js); null = still to choose.
   avatarWelcomeAt       DateTime?
   timezone              String      @default("UTC") @db.VarChar(64)
+  /// Local date of the last Mailbox delivery check (lib/mail-letters.js: come-back letters).
+  mailCheckedOn         String?     @db.VarChar(10)
   preferredLocale       String      @default("en") @db.VarChar(35)
   allowGardenVisits     Boolean     @default(true)
   socialRestricted      Boolean     @default(false)
@@ -81,6 +83,7 @@ model User {
   questionAnswers         QuestionAnswer[]
   futureLetters           FutureLetter[]
   mailboxLetterStates     MailboxLetterState[]
+  mailDeliveries          MailDelivery[]
   insightMutes            InsightMute[]
   weeklyReports           WeeklyReport[]
   monthlyReports          MonthlyReport[]
@@ -440,6 +443,24 @@ model MailboxLetterState {
 }
 
 /// A keepsake PPL gave the owner (lib/fairy-keepsakes.js ids); the collection is these rows.
+// A personal letter delivered to one owner (lib/mail-letters.js), and its gift once claimed.
+model MailDelivery {
+  userId      String
+  letterId    String    @db.VarChar(64)
+  localDate   String    @db.VarChar(10)
+  deliveredAt DateTime  @default(now())
+  claimedAt   DateTime?
+  granted     Json?
+  /// What a letter carries beyond its fixed words: a companion letter's numbers, a staff letter's
+  /// template, note and gift (lib/mail-letters.js).
+  content     Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, letterId])
+  @@index([letterId])
+}
+
 model FairyKeepsakeGrant {
   id         String   @id @default(cuid())
   userId     String

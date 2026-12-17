@@ -43,6 +43,7 @@ const routes = [
   ["POST /billing/sync", "owner is req.auth.userId; empty body only; reads that owner's own RevenueCat state, at most once per 10 s"],
   ["POST /feedback", "owner is req.auth.userId; field allowlist and length limits; 5 per account per day"],
   ["POST /moderation/feedback/:feedbackId", "behind the /moderation staff gate (MODERATOR_FIREBASE_UIDS); status/staffNote allowlist"],
+  ["POST /moderation/feedback/:feedbackId/letter", "behind the /moderation staff gate (MODERATOR_FIREBASE_UIDS); template/gift/note allowlist, one letter per feedback item"],
   ["PUT /api/fairy/wardrobe", "owner is req.auth.userId; equipped body field only; each piece checked against lib/items.js access"],
   ["POST /api/fairy/wardrobe/looks", "owner is req.auth.userId; name body field only; saves the owner's own worn pieces; at most 8"],
   ["POST /api/fairy/wardrobe/looks/:lookId/wear", "owner is req.auth.userId; empty body; look looked up in the owner's own row"],
