@@ -83,6 +83,10 @@ Journal
   active 384-dimensional profile, stored and retrieved in owner-scoped
   PostgreSQL pgvector. Local ONNX, the local profile, and local vectors remain
   available for rollback.
+- Multilingual memories (2026-12-20): a second Cloudflare profile, bge-m3 (1024d,
+  every locale), serves only the deeper petal card reading's memory search when
+  `AI_MULTILINGUAL_MEMORY=true` ([docs/ai/TAROT_AGENT.md](docs/ai/TAROT_AGENT.md)).
+  Weekly/Monthly retrieval, its English-only rule and its evidence are unchanged.
 - Current report support: `Report` is the existing social moderation/report
   model. Private AI report reads and an authenticated Weekly trigger exist;
   Monthly generation uses the worker, while Yearly remains a foundation model.

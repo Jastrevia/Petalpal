@@ -19,7 +19,7 @@ realTest("candidate backfill is bounded, profile-isolated, resumable, and consen
   };
   try {
     await prisma.user.create({ data: { id: ownerId, name: "Synthetic test", preferredLocale: "en" } });
-    await prisma.aiConsent.create({ data: { userId: ownerId, termsVersion: "v1",
+    await prisma.aiConsent.create({ data: { userId: ownerId, termsVersion: "ai-2026-10-15",
       aiProcessing: true, personalization: true, memoryEnabled: true, grantedAt: new Date() } });
     const memories = [];
     for (let index = 0; index < 2; index += 1) {

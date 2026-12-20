@@ -898,7 +898,8 @@ model EventMemoryEmbedding {
   inputVersion  String                      @db.VarChar(32)
   inputRevision Int
   status        String                      @default("NOT_REQUESTED") @db.VarChar(32)
-  embedding     Unsupported("vector(384)")?
+  // 384 (English profiles) or 1024 (multilingual bge-m3); one profileKey per row (migration 202612200001).
+  embedding     Unsupported("vector")?
   embeddedAt    DateTime?
   createdAt     DateTime                    @default(now())
   updatedAt     DateTime                    @updatedAt

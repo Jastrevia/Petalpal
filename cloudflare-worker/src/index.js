@@ -323,30 +323,42 @@ async function generateEventEmotions(request, env) {
   return json({ e: output.e });
 }
 
+// The models /v1/embedding may run. A request without `model` gets the English default, exactly as before.
+// bge-m3 (en + zh, for the deeper petal card reading) takes no pooling option; its dense vector is the CLS one.
+export const MULTILINGUAL_EMBEDDING_MODEL = "@cf/baai/bge-m3";
+const EMBEDDING_MODELS = Object.freeze({
+  [EMBEDDING_MODEL]: Object.freeze({ dimensions: 384, pooling: "mean", input: (text) => ({ text: [text], pooling: "mean" }) }),
+  [MULTILINGUAL_EMBEDDING_MODEL]: Object.freeze({ dimensions: 1024, pooling: "cls", input: (text) => ({ text: [text] }) })
+});
+
 async function generateEmbedding(request, env) {
   const body = await request.json().catch(() => null);
-  if (!body || Object.keys(body).some((key) => key !== "text") ||
-      typeof body.text !== "string" || !body.text.trim() || body.text.length > 8_500) {
+  if (!body || Object.keys(body).some((key) => key !== "text" && key !== "model") ||
+      typeof body.text !== "string" || !body.text.trim() || body.text.length > 8_500 ||
+      (body.model !== undefined && !Object.hasOwn(EMBEDDING_MODELS, body.model))) {
     return json({ error: "A bounded text input is required" }, 400);
   }
+  const model = body.model ?? EMBEDDING_MODEL;
+  const spec = EMBEDDING_MODELS[model];
   let result;
   try {
-    result = await env.AI.run(EMBEDDING_MODEL, { text: [body.text], pooling: "mean" });
+    result = await env.AI.run(model, spec.input(body.text));
   } catch (error) {
     console.error({ event: "embedding_inference_failed", code: "AI_RUN_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError" });
     return json({ error: "Embedding inference failed", code: "AI_RUN_FAILED" }, 502);
   }
-  const vector = result?.data?.[0];
-  if (!Array.isArray(result?.data) || result.data.length !== 1 ||
-      !Array.isArray(vector) || vector.length !== 384 ||
+  const rows = Array.isArray(result?.data) ? result.data : result?.response;
+  const vector = rows?.[0];
+  if (!Array.isArray(rows) || rows.length !== 1 ||
+      !Array.isArray(vector) || vector.length !== spec.dimensions ||
       vector.some((value) => typeof value !== "number" || !Number.isFinite(value)) ||
-      (result.shape && (result.shape[0] !== 1 || result.shape[1] !== 384)) ||
-      (result.pooling && result.pooling !== "mean")) {
+      (result.shape && (result.shape[0] !== 1 || result.shape[1] !== spec.dimensions)) ||
+      (result.pooling && result.pooling !== spec.pooling)) {
     console.error({ event: "embedding_inference_failed", code: "INVALID_OUTPUT" });
     return json({ error: "Embedding inference failed", code: "INVALID_OUTPUT" }, 502);
   }
-  return json({ vector, model: EMBEDDING_MODEL, pooling: "mean", dimensions: 384 });
+  return json({ vector, model, pooling: spec.pooling, dimensions: spec.dimensions });
 }
 
 async function transcribeSpeech(request, env) {
