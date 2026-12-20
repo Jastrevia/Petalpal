@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import worker, { DEFAULT_REPORT_NARRATIVE_MODEL, EMBEDDING_MODEL, EVENT_EMOTION_PROMPT } from "../../cloudflare-worker/src/index.js";
+import worker, { DEFAULT_REPORT_NARRATIVE_MODEL, EMBEDDING_MODEL, EVENT_EMOTION_PROMPT, MULTILINGUAL_EMBEDDING_MODEL } from "../../cloudflare-worker/src/index.js";
 
 const endpoint = "https://petalpal-emotion-ai.example.workers.dev/v1/emotion";
 const eventEndpoint = "https://petalpal-emotion-ai.example.workers.dev/v1/event-emotion";
@@ -32,6 +32,21 @@ test("private embedding route rejects unauthorized, extra fields, and invalid ve
   assert.equal((await worker.fetch(request({ text: "synthetic" }, false), env)).status, 401);
   assert.equal((await worker.fetch(request({ text: "synthetic", ownerId: "private" }), env)).status, 400);
   assert.equal((await worker.fetch(request({ text: "synthetic" }), env)).status, 502);
+});
+
+test("private embedding route runs bge-m3 only when named, without pooling, and checks its 1024 dimensions", async () => {
+  const seen = [];
+  const env = (rows) => ({ RENDER_SHARED_SECRET: "secret", AI: { run: async (model, input) => { seen.push({ model, input }); return rows; } } });
+  const request = (body) => new Request(embeddingEndpoint, { method: "POST", headers: { Authorization: "Bearer secret" }, body: JSON.stringify(body) });
+  const ok = await worker.fetch(request({ text: "和室友吵架", model: MULTILINGUAL_EMBEDDING_MODEL }),
+    env({ data: [Array(1024).fill(0.1)], shape: [1, 1024] }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(seen.at(-1), { model: "@cf/baai/bge-m3", input: { text: ["和室友吵架"] } });
+  assert.deepEqual(Object.keys(await ok.json()).sort(), ["dimensions", "model", "pooling", "vector"]);
+  // Some Workers AI embedding models answer under `response`.
+  assert.equal((await worker.fetch(request({ text: "x", model: MULTILINGUAL_EMBEDDING_MODEL }), env({ response: [Array(1024).fill(0.2)] }))).status, 200);
+  assert.equal((await worker.fetch(request({ text: "x", model: MULTILINGUAL_EMBEDDING_MODEL }), env({ data: [Array(384).fill(0.1)] }))).status, 502);
+  assert.equal((await worker.fetch(request({ text: "x", model: "@cf/some/other-model" }), env({ data: [] }))).status, 400);
 });
 
 function reportInput(reportType) {

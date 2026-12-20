@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CloudflareWorkersEmbeddingProvider, createProductionEmbeddingProvider } from "../../lib/embedding-provider.js";
-import { CLOUDFLARE_EMBEDDING_PROFILE_KEY } from "../../lib/embedding-profiles.js";
+import { CloudflareWorkersEmbeddingProvider, createProductionEmbeddingProvider, createReadingEmbeddingProvider } from "../../lib/embedding-provider.js";
+import { CLOUDFLARE_EMBEDDING_PROFILE_KEY, MULTILINGUAL_EMBEDDING_PROFILE_KEY } from "../../lib/embedding-profiles.js";
 
 const vector = Array.from({ length: 384 }, (_, index) => index / 384);
 const environment = { CLOUDFLARE_WORKER_AI_URL: "https://worker.example", CLOUDFLARE_WORKER_AI_TOKEN: "test-secret" };
@@ -44,4 +44,31 @@ test("Cloudflare provider rejects wrong dimensions and classifies failures safel
     { code: "EMBEDDING_RATE_LIMITED" });
   await assert.rejects(makeProvider(new Response(null, { status: 503 })).embedQuery("synthetic"),
     { code: "EMBEDDING_PROVIDER_ERROR" });
+});
+
+// Multilingual memories (bge-m3, 1024 dimensions) for the deeper petal card reading.
+test("multilingual provider names bge-m3, adds no prefix and accepts only its 1024-dimensional vectors", async () => {
+  const requests = [];
+  const wide = Array.from({ length: 1024 }, (_, index) => index / 1024);
+  const provider = new CloudflareWorkersEmbeddingProvider(MULTILINGUAL_EMBEDDING_PROFILE_KEY, {
+    env: environment,
+    fetchImpl: async (url, options) => {
+      requests.push(JSON.parse(options.body));
+      return Response.json({ vector: wide, model: "@cf/baai/bge-m3", pooling: "cls", dimensions: 1024 });
+    }
+  });
+  assert.equal((await provider.embedQuery("和室友吵架")).vectors[0].length, 1024);
+  assert.deepEqual(requests, [{ text: "和室友吵架", model: "@cf/baai/bge-m3" }]);
+  const english = new CloudflareWorkersEmbeddingProvider(MULTILINGUAL_EMBEDDING_PROFILE_KEY, {
+    env: environment, fetchImpl: async () => Response.json({ vector, model: "@cf/baai/bge-small-en-v1.5", pooling: "mean", dimensions: 384 })
+  });
+  await assert.rejects(english.embedQuery("walk"), { code: "EMBEDDING_MODEL_REVISION_MISMATCH" });
+});
+
+test("the reading's memory search uses bge-m3 only with AI_MULTILINGUAL_MEMORY=true", () => {
+  assert.equal(createReadingEmbeddingProvider({ env: environment }).describeProfile().profileKey, CLOUDFLARE_EMBEDDING_PROFILE_KEY);
+  assert.equal(createReadingEmbeddingProvider({ env: { ...environment, AI_MULTILINGUAL_MEMORY: "true" } }).describeProfile().profileKey,
+    MULTILINGUAL_EMBEDDING_PROFILE_KEY);
+  assert.equal(createReadingEmbeddingProvider({ env: { ...environment, AI_MULTILINGUAL_MEMORY: "1" } }).describeProfile().profileKey,
+    CLOUDFLARE_EMBEDDING_PROFILE_KEY);
 });

@@ -23,7 +23,7 @@ async function withDatabase(callback) {
 async function seed(prisma, ownerId, label, { eligible = true, consent = true } = {}) {
   await prisma.user.create({ data: { id: ownerId, name: ownerId, preferredLocale: "en" } });
   await prisma.aiConsent.create({ data: {
-    userId: ownerId, termsVersion: "v1", aiProcessing: consent,
+    userId: ownerId, termsVersion: "ai-2026-10-15", aiProcessing: consent,
     personalization: consent, memoryEnabled: consent, grantedAt: new Date()
   } });
   const event = await prisma.event.create({ data: {

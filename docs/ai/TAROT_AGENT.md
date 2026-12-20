@@ -22,8 +22,10 @@ or VIP); the per-action daily limits and USD caps below still apply.
    - `memory_search { query: 2–60 chars }` — semantic search (BGE + pgvector) over the owner's own Event memories,
      at most 3 summaries, each cut to 240 characters, given short ids `m1…`; database ids never reach the model.
      The last seven account-local days are searched first (`recent: true`); older moments only fill the places left,
-     and the writer is told to prefer recent ones (time.md). The search covers English-language accounts only
-     (`preferredLocale` en, the English BGE model), so Chinese accounts get moods and past cards but no memories.
+     and the writer is told to prefer recent ones (time.md). With `AI_MULTILINGUAL_MEMORY=true` the search uses the
+     multilingual bge-m3 profile (`production-cloudflare-bge-m3-v1`, 1024 dimensions) and covers every locale; without
+     it, the English BGE profile and English-locale accounts only (Chinese accounts then get moods and past cards
+     but no memories). See "Multilingual memories" below.
    - `past_readings { count: 1–5 }` — earlier cards and topics, never their text.
 3. **Write** — Claude Opus 5.5, gateway action `PETAL_READING_DEEP`. The same voice rules and validator as the plain
    reading, plus the tool results. It may connect the card to at most two memories and must list their ids; an id the
@@ -84,3 +86,19 @@ under Notes, and "This week's readings are used up. They come back on Monday." i
 ## API
 
 `GET /api/petal-cards/today` and the reading response are unchanged except `sources` on a READY reading.
+
+## Multilingual memories (bge-m3)
+
+Only the deeper reading uses them; Weekly and Monthly keep the English BGE profile and its evidence.
+
+- Profile `production-cloudflare-bge-m3-v1`: Workers AI `@cf/baai/bge-m3`, CLS vector, 1024 dimensions, no prefixes,
+  every locale. Rows live in `EventMemoryEmbedding` beside the English 384-dimensional rows (one profileKey per row;
+  migration `202612200001` drops the column's fixed dimension and allows 384 or 1024).
+- The Worker's `/v1/embedding` runs bge-m3 only when the request names it (`model`); requests without it are unchanged.
+- `AI_MULTILINGUAL_MEMORY=true` (Render): new memories also get a bge-m3 job, and the reading searches bge-m3.
+  Unset it to go back to the English search at once; the 1024 rows stay and are unused.
+- Existing memories: `node scripts/backfill-cloudflare-embeddings.js --profile=multilingual --dry-run --production`
+  (counts and estimated cost, no inference), then `--execute --max=100` with `--after-id=<nextCursor>` until
+  nothing is left. About $0.012 per million input tokens.
+
+Order: migration, Worker deploy, backend deploy, backfill, set the env, backfill once more (memories written in between).

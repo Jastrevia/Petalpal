@@ -96,3 +96,10 @@ remaining materially stronger than E5 on hard-negative and multi-plausible
 queries. Local inference has zero per-call API fee; CPU/model-cache costs remain
 deployment costs. This amendment does not authorize pgvector integration,
 backfill, multilingual retrieval, or held-out evaluation.
+
+## 2026-12-20 multilingual amendment (petal card reading only)
+
+A second production profile, `production-cloudflare-bge-m3-v1` (Workers AI bge-m3, 1024d, all locales), is stored
+beside the English profile in `EventMemoryEmbedding`. Only the deeper petal card reading queries it, behind
+`AI_MULTILINGUAL_MEMORY`. Weekly and Monthly keep the English profile and the English-only retrieval rule; no
+multilingual retrieval-quality benchmark has been run, so none is claimed.
