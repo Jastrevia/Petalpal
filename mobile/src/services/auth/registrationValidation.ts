@@ -51,8 +51,11 @@ export function profileError(profile: ProfileInput): string {
   return '';
 }
 
-export const PASSWORD_RESET_SENT = (email: string) =>
-  `If ${email} has a PetalPal account, a link to set a new password is on its way. Check your inbox and spam folder.`;
+// Then: open the link, set the new password, and sign in with this email and the new password (after that the
+// account name works with it too). The same reply for every address, so it never shows which emails have accounts.
+export const PASSWORD_RESET_SENT = (email: string, chinese = deviceChinese()) => chinese
+  ? `如果 ${email} 有 PetalPal 账号，设置新密码的链接已经发出。请查看收件箱和垃圾邮件。设好新密码后，用这个邮箱和新密码登录，之后账号名也能用这个新密码登录。`
+  : `If ${email} has a PetalPal account, a link to set a new password is on its way. Check your inbox and spam folder. After you set it, sign in with this email and the new password; your account name works with it too from then on.`;
 
 // Sign-in happens before the owner's language is known: the English | 中文 switch decides (like AuthGate),
 // English until 中文 is picked.

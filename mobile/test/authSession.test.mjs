@@ -421,6 +421,18 @@ test('Phase 1 auth gate: guest Garden, create account (name and password), welco
   assert.ok(invitation); assert.ok(invitation.props.footer); assert.doesNotMatch(text(tree), /Sign out/i);
   await invitation.props.onSignIn('Bloom_22', 'petals2026');
   assert.deepEqual(logins.at(-1), ['Bloom_22', 'petals2026']);
+  // Its Forgot password opens the page with its own email field; an email typed into the login field comes along,
+  // a name does not.
+  invitation.props.onForgotPassword('me@example.test'); tree = hooks.render();
+  assert.equal(nodes(tree).find((n) => n.type === 'AccountFrame').props.title, 'Forgot your password?');
+  assert.equal(field(tree, 'Email').props.value, 'me@example.test');
+  nodes(tree).find((n) => n.type === 'AccountFrame').props.right.props.onPress(); tree = hooks.render();
+  const again = nodes(tree).find((n) => n.type === 'LoginPreviewPage');
+  assert.ok(again, 'back to the sign-in page');
+  again.props.onForgotPassword('Bloom_22'); tree = hooks.render();
+  assert.equal(nodes(tree).find((n) => n.type === 'AccountFrame').props.title, 'Forgot your password?');
+  assert.equal(field(tree, 'Email').props.value, 'me@example.test', 'a name is never put in the email field');
+  nodes(tree).find((n) => n.type === 'AccountFrame').props.right.props.onPress(); tree = hooks.render();
   invitation.props.onCreateAccount(); tree = hooks.render();
   assert.equal(nodes(tree).some((n) => n.type === 'LoginPreviewPage'), false);
   // An identity that never finished its profile finishes it on the welcome page, typing its name there, and can leave it.
@@ -507,7 +519,7 @@ test('Forgot password sends a Firebase reset email with the same reply for every
   for (const email of ['known@example.test', 'unknown@example.test']) {
     await state.resetPassword(` ${email} `); state = await s.hooks.flush();
     assert.equal(state.error, '');
-    assert.equal(state.message, `If ${email} has a PetalPal account, a link to set a new password is on its way. Check your inbox and spam folder.`);
+    assert.equal(state.message, `If ${email} has a PetalPal account, a link to set a new password is on its way. Check your inbox and spam folder. After you set it, sign in with this email and the new password; your account name works with it too from then on.`);
   }
   assert.deepEqual(s.resets, ['known@example.test', 'unknown@example.test']);
   assert.equal(state.phase, 'signedOut'); assert.equal(s.requests.length, 0); assert.equal(s.auth.currentUser, null);
