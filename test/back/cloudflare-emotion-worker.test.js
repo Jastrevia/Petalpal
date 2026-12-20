@@ -342,3 +342,25 @@ for (const { name, response, expectedCode } of [
     assert.doesNotMatch(JSON.stringify(logs), /Started a new internship|must-not-log|secret|provider detail/);
   });
 }
+
+// The Worker is bundled by wrangler for Workers: only plain modules may reach it. A node-only package (ONNX,
+// transformers, Prisma) or a node: built-in anywhere in its import graph fails `wrangler deploy` (2026-12-20).
+test("the Worker's import graph has no packages and no node: built-ins", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const start = path.resolve("cloudflare-worker/src/index.js");
+  const seen = new Set([start]);
+  const queue = [start];
+  const outside = [];
+  while (queue.length) {
+    const file = queue.shift();
+    for (const match of fs.readFileSync(file, "utf8").matchAll(/(?:import|export)\s[^;]*?from\s*["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
+      const specifier = match[1] || match[2];
+      if (!specifier.startsWith(".")) { outside.push(`${specifier} in ${path.relative(".", file)}`); continue; }
+      const resolved = path.resolve(path.dirname(file), specifier);
+      if (!seen.has(resolved)) { seen.add(resolved); queue.push(resolved); }
+    }
+  }
+  assert.deepEqual(outside, []);
+  assert.ok(seen.has(path.resolve("lib/report-evidence-limits.js")));
+});

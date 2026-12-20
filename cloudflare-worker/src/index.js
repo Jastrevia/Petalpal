@@ -10,7 +10,7 @@ import {
   REPORT_NARRATIVE_LIMITS,
   REPORT_NARRATIVE_SECTION_KINDS
 } from "../../lib/report-narrative.js";
-import { REPORT_EVIDENCE_LIMITS } from "../../lib/report-foundation.js";
+import { REPORT_EVIDENCE_LIMITS } from "../../lib/report-evidence-limits.js";
 
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 const AI_JOB_ID = /^[A-Za-z0-9_-]{8,191}$/;
