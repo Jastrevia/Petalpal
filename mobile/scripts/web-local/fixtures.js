@@ -682,7 +682,9 @@
         pieceLevels: { puppy: { 'flower-sprig': 4, 'golden-circlet': 9, 'crystal-drop': 5, 'crystal-spire': 11, 'petal-capelet': 14, 'midnight-cape': 12 },
           maltese: { 'flower-sprig': 7, 'golden-circlet': 8, 'crystal-drop': 6, 'crystal-spire': 13, 'petal-capelet': 10, 'midnight-cape': 15 } },
         petNames: Object.fromEntries(['puppy', 'maltese'].map(id => [id, petNames[id] || { name: null, nextRenameAt: null }])) });
-      if (p === '/api/petal-cards/today') return json({ locale: preferredLocale, localDate, deckSize: url.searchParams.get('deck') === 'full' ? 78 : 69, back: 'lilac', topics: petalTopics, drawn: petalDrawn });
+      // Before the draw the preview owner counts as a deeper-reading owner with no Event this week (the write-an-Event hint).
+      if (p === '/api/petal-cards/today') return json({ locale: preferredLocale, localDate, deckSize: url.searchParams.get('deck') === 'full' ? 78 : 69, back: 'lilac', topics: petalTopics, drawn: petalDrawn,
+        ...(petalDrawn ? {} : { writeEventHint: true }) });
       if (p === `/users/${friend}/garden-access`) return json({ canVisit: true });
       if (p === `/users/${friend}/garden`) return json({ owner: { id: friend }, flowers: [friendFlower] });
       if (p === `/users/${friend}/flowers/ff1`) return json(friendFlower);

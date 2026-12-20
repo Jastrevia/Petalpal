@@ -25,6 +25,8 @@ export interface PetalDrawn {
 export interface PetalToday {
   locale: 'en' | 'zh-Hans'; localDate: string; deckSize: number; back: 'lilac' | 'violet';
   topics: { id: PetalTopic; label: string }[]; drawn: PetalDrawn | null;
+  // Before the draw: this owner would get the deeper reading but wrote no Event in the last seven days.
+  writeEventHint?: boolean;
 }
 export interface PetalDrawResult extends PetalDrawn { created: boolean; locale: 'en' | 'zh-Hans'; localDate: string }
 

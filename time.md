@@ -333,6 +333,15 @@ of [test/back/weekly-short.test.js](test/back/weekly-short.test.js).
   localDate])`, the same `localDateForInstant(now, User.timezone)` rule). The deck order is seeded
   by owner + local date, and the card back alternates by calendar-day number, so both change at
   local midnight. **VERIFIED:** [test/back/petal-card-draw.test.js](test/back/petal-card-draw.test.js).
+- **Deeper petal card reading, "recent"** ([lib/tarot-agent.js](lib/tarot-agent.js), [lib/petal-reading.js](lib/petal-reading.js)):
+  the last seven account-local dates, today included (`RECENT_DAYS`, `recentFromLocalDate` = `addLocalDays(today, -6)`,
+  calendar arithmetic). The memory search looks there first: `dateFrom` = local midnight of that first date
+  (`localMidnightToUtc` in `User.timezone`, compared with `Event.occurredAt`); older moments only fill the places left.
+  A zone whose midnight cannot be resolved skips the recent pass. Before the draw, `GET /api/petal-cards/today` sends
+  `writeEventHint: true` to an owner who would get the deeper reading and has no `Event.localDate` in that window
+  (`petalWriteEventHint`). **VERIFIED:** [test/back/petal-reading.test.js](test/back/petal-reading.test.js)
+  (Vancouver: the window on 30 Oct 2026 opens 24 Oct 00:00 local = 07:00 UTC; on 4 Nov it still holds the 29 Oct Event,
+  on 5 Nov it does not).
 - **VIP billing** ([lib/billing.js](lib/billing.js), [docs/billing/BILLING.md](docs/billing/BILLING.md)): VIP is
   true only while `SubscriptionEntitlement.currentPeriodEnd` (UTC instant from RevenueCat; the billing-retry grace
   end while in grace) is after the server's `now`; lifetime has no end. The lifetime offer is on sale while `now` is

@@ -5,7 +5,8 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Reanimated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { drawPetalCard, requestPetalReading, type PetalCardFace, type PetalReading, type PetalToday, type PetalTopic } from '../../services/petalCardDraw';
 import { PETAL_CARD_ART } from './petalCardArt';
-import { readingSourcesLine, weeklyLeftLine, weeklyLockedLine } from './readingNotes';
+import { readingSourcesLine, weeklyLeftLine, weeklyLockedLine, writeEventHint } from './readingNotes';
+import { openGardenPanel } from '../garden/gardenPanelBus';
 import { prepareShare, sharePrepared, type PreparedShare, type ShareOutcome } from './petalShare';
 import { usePauseGardenWhile } from '../garden/gardenOverlayPause';
 import { JOURNAL_ART } from '../features/journalKit';
@@ -203,6 +204,14 @@ export function PetalRing({ visible, today, onClose }: { visible: boolean; today
         <Text style={styles.title}>{copy.title}</Text>
         <Text style={[styles.ask, short && { marginTop: 4 }]}>{copy.ask}</Text>
         <Text style={styles.sub}>{copy.askSub}</Text>
+        {/* No Event in the last seven days: the deeper reading would have nothing of theirs to draw on. A suggestion only. */}
+        {today?.writeEventHint ? <View testID="petal-write-event" style={styles.eventHint}>
+          <Text style={styles.eventHintText}>{writeEventHint(locale).text}</Text>
+          <Pressable testID="petal-write-event-open" accessibilityRole="button" hitSlop={8}
+            onPress={() => { onClose(); openGardenPanel('events'); }} style={({ pressed }) => [styles.eventHintButton, pressed && styles.pressed]}>
+            <Text style={styles.eventHintButtonText}>{writeEventHint(locale).button}</Text>
+          </Pressable>
+        </View> : null}
         <View style={[styles.topicList, short && styles.topicListShort]}>
           {(today?.topics ?? []).map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => pickTopic(item.id, item.label)}
             style={({ pressed }) => [styles.topic, short && styles.topicShort, pressed && styles.pressed]}><Text style={styles.topicText}>{item.label}</Text></Pressable>)}
@@ -364,6 +373,11 @@ const styles = StyleSheet.create({
   sprig: { alignSelf: 'center', width: 210, height: 42 },
   readingTitle: { fontFamily: 'serif', fontSize: 15, letterSpacing: 2, color: '#E9CF8A', textAlign: 'center' },
   readingText: { fontFamily: 'serif', fontSize: 15, lineHeight: 25, color: '#F1EAF9' },
+  eventHint: { alignSelf: 'center', width: '100%', maxWidth: 420, marginTop: 14, paddingVertical: 12, paddingHorizontal: 16,
+    borderRadius: 14, borderWidth: 1, borderColor: 'rgba(233,207,138,0.45)', backgroundColor: 'rgba(233,207,138,0.08)', gap: 8 },
+  eventHintText: { fontFamily: 'serif', fontSize: 13, lineHeight: 20, color: '#E8E0F4', textAlign: 'center' },
+  eventHintButton: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  eventHintButtonText: { fontFamily: 'serif', fontSize: 14, color: '#E9CF8A', textDecorationLine: 'underline' },
   sourcesNote: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 12, lineHeight: 18, color: '#C9BFE6', marginTop: 2 },
   lockedNote: { alignSelf: 'stretch', marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderColor: '#E9CF8A44',
     fontFamily: 'serif', fontSize: 14, lineHeight: 22, color: '#D8D0F0', textAlign: 'center' },

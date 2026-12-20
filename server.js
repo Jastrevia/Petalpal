@@ -74,7 +74,7 @@ import {
 import { ACCESSORY_ROWS, GARDEN_PETS, isPetFood } from "./lib/garden-pets.js";
 import { petalCardsEnabledFor } from "./lib/petal-cards.js";
 import { drawPetalCard, heavyCardsOn, PETAL_TOPIC_IDS, petalDrawsForMonth, todaysPetalDraw } from "./lib/petal-card-draw.js";
-import { petalReadingFor, requestPetalReading } from "./lib/petal-reading.js";
+import { petalReadingFor, petalWriteEventHint, requestPetalReading } from "./lib/petal-reading.js";
 import { listRedemptions, redeemCode, RedeemError } from "./lib/redeem-codes.js";
 import { fairyMomentCaptionsEnabled, fillFairyMomentCaptions } from "./lib/haiku-fairy-moment.js";
 import {
@@ -2350,10 +2350,18 @@ async function withPetalReading(userId, result) {
   if (result?.drawn) result.drawn.reading = await petalReadingState(userId, result.drawn.id);
   return result;
 }
+// Before today's draw, writeEventHint says the deeper reading has no Event from the last seven days to draw on
+// (the app suggests writing one). Extra like the reading: if it cannot be worked out, it is left off.
+async function withWriteEventHint(userId, result) {
+  if (!result || result.drawn) return result;
+  try { if (await petalWriteEventHint(prisma, { userId, now: new Date() })) result.writeEventHint = true; }
+  catch (error) { logServerError("petal write-event hint error", error); }
+  return result;
+}
 app.get("/api/petal-cards/today", petalDrawRoute("GET /api/petal-cards/today",
   // ?deck=full: an app that sends a topic and has art for all 78; an older app keeps its 69-card deck.
-  async req => withPetalReading(req.auth.userId, await todaysPetalDraw(prisma,
-    { userId: req.auth.userId, now: new Date(), heavy: req.query.deck === "full" && heavyCardsOn() }))));
+  async req => withWriteEventHint(req.auth.userId, await withPetalReading(req.auth.userId, await todaysPetalDraw(prisma,
+    { userId: req.auth.userId, now: new Date(), heavy: req.query.deck === "full" && heavyCardsOn() })))));
 
 app.post("/api/petal-cards/draw", allowBodyFields(["position", "topic"]), (req, res, next) => {
   const { position, topic } = req.body ?? {};
