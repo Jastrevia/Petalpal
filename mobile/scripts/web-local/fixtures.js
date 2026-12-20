@@ -390,10 +390,13 @@
           reading: { available: true, needsConsent: false, locked: false, freeLeft: 3, status: 'NONE' } };
         return json({ created: true, locale: preferredLocale, localDate, ...petalDrawn });
       }
-      // The reading: a canned one after a short wait (the real one is written by the model on the server).
+      // The reading: a canned one after a short wait (the real one is written by the model on the server). It looks like
+      // a VIP's deeper reading: the days of the saved moments it drew on and this week's count (docs/ai/TAROT_AGENT.md).
       if (p === '/api/petal-cards/reading' && method === 'POST') {
         if (!petalDrawn) return json({ error: 'Not found' }, 404);
-        petalDrawn.reading = { available: true, needsConsent: false, locked: false, freeLeft: 2, status: 'READY', paragraphs: petalZh ? [
+        const daysAgo = n => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+        petalDrawn.reading = { available: true, needsConsent: false, locked: false, freeLeft: null, weeklyLeft: 2, status: 'READY',
+          sources: [{ kind: 'MEMORY', eventDate: daysAgo(3) }, { kind: 'MEMORY', eventDate: daysAgo(9) }], paragraphs: petalZh ? [
           `逆位魔术师放在${petalDrawn.topicLabel}上，意思是你手上的条件其实够用，但力气用得比较散。想做的事不少，每一件都只推进了一点。`,
           '你现在可能同时开着好几件事，哪一件都放不下，也容易怀疑自己是不是准备得还不够。需要留意的是，问题多半不在能力，而在注意力被分得太细。',
           '可以试着今天只选一件已经开了头的事，把它做到一个能停下来的地方。也可以试着把其余的事写在纸上，先放到明天。'] : [

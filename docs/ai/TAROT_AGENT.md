@@ -8,6 +8,11 @@ Migration `202611180009_tarot_agent_sources`. Switch: `AI_PETAL_READING_AGENT=tr
 VIP owners (lib/billing.js) with AI Processing, Personalization and Long-term Memory on. Everyone else, or any failure
 in the agent, gets the existing plain reading. It counts against the VIP's 3 readings per local week like any reading.
 
+Before VIP is on sale (the purchase screen is only on `release/1.0.1`), the team tries it with their own accounts:
+`AI_PETAL_READING_AGENT_OWNER_IDS` (comma-separated `user_…` ids, default empty) gives a listed account the deeper
+reading too, still only with full memory consent. Listed accounts follow their usual reading limits (free, beta list
+or VIP); the per-action daily limits and USD caps below still apply.
+
 ## How it works (plan → tools → write)
 
 1. **Plan** — Claude Haiku 5.5, gateway action `TAROT_PLAN`. Input: card name/orientation/keywords, topic, the tool
@@ -31,6 +36,36 @@ consent through the cost gate), per-action daily limits (`AI_TAROT_PLAN_DAILY_LI
 Plan ≈ $0.0005 (Haiku). Write ≈ $0.04–0.05 (Opus, a little more input than the plain reading). So about the same as a
 plain reading per VIP reading.
 
+## When it falls back
+
+A deeper reading that could not be written is not an error for the owner: they get the plain reading. Why it fell
+back is kept as an `AuditEvent` row, `eventType = 'TAROT_AGENT_FALLBACK'`, with only a code such as
+`PLAN_AI_GATEWAY_PROVIDER_AUTH_FAILED` or `WRITE_AI_GATEWAY_GROUNDING_FAILED` (no owner, draw or card id):
+
+```sql
+SELECT "reasonCode", count(*) FROM "AuditEvent" WHERE "eventType" = 'TAROT_AGENT_FALLBACK' GROUP BY 1 ORDER BY 2 DESC;
+```
+
+Plain readings that failed outright stay `PETAL_READING_FAILED`.
+
+## Turning it on (owner steps, in order)
+
+1. Claude Console: make sure the key Render uses is not expired (keys last about a month; the 2026-12-12 expiry broke
+   every reading) and that its workspace can call `claude-opus-5-5` and `claude-haiku-5-5`.
+2. Render TEST (`petalpal-backend-test`): `AI_PETAL_READING_MODEL=claude-opus-5-5`, `AI_PETAL_READING_AGENT=true`,
+   `AI_PETAL_READING_AGENT_OWNER_IDS=<your TEST user id>`; deploy this branch's merge.
+3. Paid TEST run (needs your approval each time): on a TEST account with Long-term Memory on and a few saved moments,
+   draw today's card. Expect a reading with "Drew on your note from …" under it, and no new
+   `TAROT_AGENT_FALLBACK` rows.
+4. Production: same three variables on Render PetalPal_v2 with your own production user id; then a new app build so the
+   "Drew on …" line and the VIP weekly count show.
+
+## App
+
+Under a READY reading the app says which days it drew on ("Drew on your note from 28 Oct" / 「参考了你10月28日的记录」),
+never the saved text (`mobile/src/components/petalCards/readingNotes.ts`). VIP owners see "N readings left this week"
+under Notes, and "This week's readings are used up. They come back on Monday." instead of the free-readings note.
+
 ## Not done / needs the owner
 
 - No live model call has been made; tested with injected responses only. A paid TEST run needs your approval.
@@ -39,6 +74,6 @@ plain reading per VIP reading.
 - Reports (Weekly/Monthly) still use their existing pipelines; the same plan → tools → write pattern can be applied
   to the Monthly report later.
 
-## App
+## API
 
 `GET /api/petal-cards/today` and the reading response are unchanged except `sources` on a READY reading.
