@@ -68,6 +68,7 @@ Nothing has been pushed, deployed or migrated. Steps, TEST first, then productio
 | `FLOWER_DEITIES_READY` | deity | ids whose art shipped |
 | `GARDEN_VISITOR_LIMIT` | group visits | from the capacity test (default 6) |
 | `AI_PETAL_READING_AGENT` | tarot agent | `true` when you approve the paid test |
+| `AI_PETAL_READING_AGENT_OWNER_IDS` | tarot agent for listed test accounts before VIP is on sale | your own user id while testing; empty after |
 | `AI_FAIRY_PERSONA` | persona posts | `true` when you approve the paid test |
 | `WEEKLY_INSIGHTS_OWNER_IDS`, `AI_WEEKLY_SHORT_OWNER_IDS` | Weekly 2.0 (needed for free-account Weekly gating) | `*` |
 

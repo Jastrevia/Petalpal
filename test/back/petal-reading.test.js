@@ -316,6 +316,12 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
   assert.equal(fallback.status, "READY");
   assert.deepEqual(fallback.sources, []);
   assert.deepEqual(f.calls.map(call => call.model), ["claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-5"]);
+  const fallbacks = (await f.pg.query(`SELECT "outcome", "actorUserId", "targetSafeId", "reasonCode" FROM "AuditEvent"
+    WHERE "eventType"='TAROT_AGENT_FALLBACK'`)).rows;
+  assert.deepEqual(fallbacks, [{ outcome: "FALLBACK", actorUserId: null, targetSafeId: null, reasonCode: "WRITE_AI_GATEWAY_GROUNDING_FAILED" }],
+    "why the deeper reading fell back is kept, with no owner or draw id");
+  assert.equal((await f.pg.query(`SELECT 1 FROM "AuditEvent" WHERE "eventType"='PETAL_READING_FAILED'`)).rows.length, 0,
+    "a fallback is not a failed reading");
 
   // Agent off, or no memory consent: the plain reading only.
   await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=false WHERE "userId"='bob'`);
@@ -323,4 +329,29 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
   f.calls.length = 0;
   await ask(f, env, "bob", day(2), retrieval);
   assert.deepEqual(f.calls.map(call => call.model), ["claude-opus-5-5"]);
+});
+
+// Before VIP is on sale, the team can try the deeper reading with their own accounts: listed in
+// AI_PETAL_READING_AGENT_OWNER_IDS, with full memory consent. Anyone not listed and not VIP gets the plain reading.
+test("listed test accounts get the deeper reading without VIP", async (t) => {
+  const f = await fixture(t);
+  await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=true WHERE "userId"='alice'`);
+  const retrieval = { retrieve: async () => [{ id: "mem-a", ownerId: "alice", summary: "Walked home slowly after the exam.", eventDate: new Date("2026-10-28T19:00:00Z") }] };
+  f.respond(() => {
+    const body = f.calls.at(-1);
+    const reply = data => Response.json({ model: body.model, type: "message", role: "assistant", stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(data) }], usage: { input_tokens: 500, output_tokens: 200 } });
+    if (body.model === "claude-haiku-5-5") return reply({ calls: [{ tool: "memory_search", days: 7, query: "exam", count: 1 }] });
+    return body.output_config.format.schema.required.includes("s") ? reply({ p: ZH, s: ["m1"] }) : reply({ p: ZH });
+  });
+  const base = { ...enabled, AI_PETAL_READING_AGENT: "true", AI_PETAL_READING_DAILY_LIMIT: "10", AI_TAROT_PLAN_DAILY_LIMIT: "10", AI_PETAL_READING_DEEP_DAILY_LIMIT: "10" };
+  await f.draw("alice", 1, "WORK");
+  const plain = await ask(f, base, "alice", NOW, retrieval);
+  assert.deepEqual(f.calls.map(call => call.model), ["claude-opus-5-5"], "not listed, not VIP: plain reading");
+  assert.deepEqual(plain.sources, []);
+  f.calls.length = 0;
+  await f.draw("alice", 2, "WORK", day(1));
+  const deep = await ask(f, { ...base, AI_PETAL_READING_AGENT_OWNER_IDS: "someone,alice" }, "alice", day(1), retrieval);
+  assert.deepEqual(f.calls.map(call => call.model), ["claude-haiku-5-5", "claude-opus-5-5"]);
+  assert.deepEqual(deep.sources, [{ kind: "MEMORY", eventDate: "2026-10-28" }]);
 });

@@ -5,6 +5,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Reanimated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { drawPetalCard, requestPetalReading, type PetalCardFace, type PetalReading, type PetalToday, type PetalTopic } from '../../services/petalCardDraw';
 import { PETAL_CARD_ART } from './petalCardArt';
+import { readingSourcesLine, weeklyLeftLine, weeklyLockedLine } from './readingNotes';
 import { prepareShare, sharePrepared, type PreparedShare, type ShareOutcome } from './petalShare';
 import { usePauseGardenWhile } from '../garden/gardenOverlayPause';
 import { JOURNAL_ART } from '../features/journalKit';
@@ -70,6 +71,7 @@ export function PetalRing({ visible, today, onClose }: { visible: boolean; today
   const [face, setFace] = useState<PetalCardFace | null>(null);
   const [topic, setTopic] = useState<{ id: PetalTopic | null; label: string | null }>({ id: null, label: null });
   const [reading, setReading] = useState<PetalReading | null>(null);
+  const sourcesLine = reading?.available && reading.status === 'READY' ? readingSourcesLine(reading.sources, locale) : null;
   const [chosenNo, setChosenNo] = useState(0);
   const [error, setError] = useState('');
   const lift = useRef(new Animated.Value(0)).current, flip = useRef(new Animated.Value(0)).current;
@@ -263,8 +265,10 @@ export function PetalRing({ visible, today, onClose }: { visible: boolean; today
           <Image source={JOURNAL_ART.divider} resizeMode="contain" accessible={false} style={styles.sprig} />
           <Text style={styles.readingTitle}>{copy.reading}</Text>
           {reading.paragraphs.map((paragraph, i) => <Text key={i} selectable style={styles.readingText}>{paragraph}</Text>)}
+          {sourcesLine ? <Text testID="petal-reading-sources" style={styles.sourcesNote}>{sourcesLine}</Text> : null}
         </View> : null}
-        {reading?.available && reading.locked ? <Text style={styles.lockedNote}>{copy.locked}</Text> : null}
+        {reading?.available && reading.locked ? <Text style={styles.lockedNote}>
+          {typeof reading.weeklyLeft === 'number' ? weeklyLockedLine(locale) : copy.locked}</Text> : null}
         {reading?.available && !reading.needsConsent && !reading.locked && (reading.status === 'NONE' || reading.status === 'GENERATING') ? <View style={styles.waitRow}>
           <ActivityIndicator size="small" color="#E9CF8A" accessible={false} /><Text style={styles.text}>{copy.readingWait}</Text>
         </View> : null}
@@ -276,6 +280,7 @@ export function PetalRing({ visible, today, onClose }: { visible: boolean; today
         {notesOpen ? <View testID="petal-notes-body">
           <Text style={styles.disclaimer}>{face.disclaimer}</Text>
           {reading?.available && reading.status === 'READY' && typeof reading.freeLeft === 'number' ? <Text style={styles.disclaimer}>{copy.freeLeft(reading.freeLeft)}</Text> : null}
+          {reading?.available && reading.status === 'READY' && typeof reading.weeklyLeft === 'number' ? <Text style={styles.disclaimer}>{weeklyLeftLine(reading.weeklyLeft, locale)}</Text> : null}
         </View> : null}
         {/* Today's draw is used: said quietly at the foot of the page, after the card and its reading. */}
         <Text testID="petal-used-up" style={styles.usedUp}>{copy.usedUp}</Text>
@@ -359,6 +364,7 @@ const styles = StyleSheet.create({
   sprig: { alignSelf: 'center', width: 210, height: 42 },
   readingTitle: { fontFamily: 'serif', fontSize: 15, letterSpacing: 2, color: '#E9CF8A', textAlign: 'center' },
   readingText: { fontFamily: 'serif', fontSize: 15, lineHeight: 25, color: '#F1EAF9' },
+  sourcesNote: { fontFamily: 'serif', fontStyle: 'italic', fontSize: 12, lineHeight: 18, color: '#C9BFE6', marginTop: 2 },
   lockedNote: { alignSelf: 'stretch', marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderColor: '#E9CF8A44',
     fontFamily: 'serif', fontSize: 14, lineHeight: 22, color: '#D8D0F0', textAlign: 'center' },
   waitRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
