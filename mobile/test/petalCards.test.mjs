@@ -44,4 +44,11 @@ assert.equal(notes.weeklyLeftLine(2, 'en'), '2 readings left this week.');
 assert.equal(notes.weeklyLeftLine(1, 'en'), '1 reading left this week.');
 assert.equal(notes.weeklyLeftLine(0, 'zh-Hans'), '这是本周最后一次解读。');
 assert.match(notes.weeklyLockedLine('en'), /Monday/);
+assert.match(notes.writeEventHint('zh-Hans').text, /最近 7 天/);
+assert.equal(notes.writeEventHint('zh-Hans').button, '去写 Event');
+assert.equal(notes.writeEventHint('en').button, 'Write an Event');
+// The ring shows the hint only when the server sends it, and its button opens Events.
+const ring = fs.readFileSync(new URL('../src/components/petalCards/PetalRing.tsx', import.meta.url), 'utf8');
+assert.match(ring, /today\?\.writeEventHint \? <View testID="petal-write-event"/);
+assert.match(ring, /openGardenPanel\('events'\)/);
 console.log('petalCards tests passed');

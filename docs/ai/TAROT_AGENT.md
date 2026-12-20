@@ -21,6 +21,9 @@ or VIP); the per-action daily limits and USD caps below still apply.
    - `mood_stats { days: 7 | 30 }` — counts of the owner's Garden moods.
    - `memory_search { query: 2–60 chars }` — semantic search (BGE + pgvector) over the owner's own Event memories,
      at most 3 summaries, each cut to 240 characters, given short ids `m1…`; database ids never reach the model.
+     The last seven account-local days are searched first (`recent: true`); older moments only fill the places left,
+     and the writer is told to prefer recent ones (time.md). The search covers English-language accounts only
+     (`preferredLocale` en, the English BGE model), so Chinese accounts get moods and past cards but no memories.
    - `past_readings { count: 1–5 }` — earlier cards and topics, never their text.
 3. **Write** — Claude Opus 5.5, gateway action `PETAL_READING_DEEP`. The same voice rules and validator as the plain
    reading, plus the tool results. It may connect the card to at most two memories and must list their ids; an id the
@@ -61,6 +64,10 @@ Plain readings that failed outright stay `PETAL_READING_FAILED`.
    "Drew on …" line and the VIP weekly count show.
 
 ## App
+
+Before the draw, `GET /api/petal-cards/today` sends `writeEventHint: true` when the owner would get the deeper reading
+but saved no Event in the last seven local days; the ring's topic page then suggests writing one, with a button that
+opens Events. It never blocks the draw.
 
 Under a READY reading the app says which days it drew on ("Drew on your note from 28 Oct" / 「参考了你10月28日的记录」),
 never the saved text (`mobile/src/components/petalCards/readingNotes.ts`). VIP owners see "N readings left this week"

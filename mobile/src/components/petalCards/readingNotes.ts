@@ -42,3 +42,11 @@ export function weeklyLeftLine(left: number, locale: Locale): string {
 export function weeklyLockedLine(locale: Locale): string {
   return locale === 'en' ? "This week's readings are used up. They come back on Monday." : '这周的解读已经用完了，周一会重新开始。';
 }
+
+// Before the draw, when the deeper reading has no Event from the last seven days (lib/petal-reading.js).
+export function writeEventHint(locale: Locale): { text: string; button: string } {
+  return locale === 'en'
+    ? { text: "You haven't written an Event in the last 7 days. Write about what's been happening, and your reading can speak to your own days.",
+      button: 'Write an Event' }
+    : { text: '最近 7 天你还没有写 Event。写下这几天发生的事，解读会更贴近你自己的生活。', button: '去写 Event' };
+}
