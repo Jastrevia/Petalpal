@@ -1,5 +1,6 @@
 import { tourRunning, useOnboarding } from '../components/onboarding/onboardingStore';
 import { OnboardingPanelLayer } from '../components/onboarding/OnboardingStepView';
+import { BookLoadingNote } from '../components/bookhouse/BookLoadingNote';
 import { dispatchOnboarding } from '../components/onboarding/onboardingSignals';
 import { onboardingTarget, registerOnboardingScroller } from '../components/onboarding/onboardingTargets';
 import { useWorldTime } from '../components/garden/world-time';
@@ -217,9 +218,12 @@ export default function Bookhouse() {
     if (target.kind === 'month') loadMonthEvents(target.year, target.month);
   };
   // tour already read above
+  // Set once the owner skipped a book that would not open: the tour's later Treehouse steps then stay on the shelf
+  // instead of opening that book again by themselves.
+  const bookSkipped = useRef(false);
   useEffect(() => {
     if (!tourRunning(tour)) return;
-    if ((tour.step === 'treehouse.archive' || tour.step === 'treehouse.journal' || tour.step === 'treehouse.back') && !book && bookNodes.current) {
+    if ((tour.step === 'treehouse.archive' || tour.step === 'treehouse.journal' || tour.step === 'treehouse.back') && !book && bookNodes.current && !bookSkipped.current) {
       const curMonth = Number(today.slice(5, 7));
       const curYear = Number(today.slice(0, 4));
       const key = monthKey(curYear, curMonth);
@@ -282,6 +286,14 @@ export default function Bookhouse() {
     const nextYear = pendingYear.current;
     pendingYear.current = null;
     if (to === 'shelf' && nextYear !== null) setShelfYear(nextYear);
+  };
+  // A book that never got its pictures (a slow or failing connection): put it away unseen. During the tour the step that
+  // needed it is skipped, so the tour never waits on a book that cannot open.
+  const giveUpBook = () => {
+    const touring = tourRunning(tour) && tour.step === 'treehouse.books';
+    if (touring) bookSkipped.current = true;
+    bookClosed('shelf');
+    if (touring) dispatchOnboarding({ type: 'bookUnavailable' });
   };
   // Each book's days, rebuilt only when that month's own data changes (a switch never redraws the other book's pages).
   const daysCache = useState(() => new Map<string, { inputs: unknown[]; days: ReturnType<typeof monthDays> }>())[0];
@@ -518,6 +530,9 @@ export default function Bookhouse() {
         <ParchmentButton secondary label={tt('Leave without saving')} onPress={() => { drafts.clear(); setConfirmLeave(false); exit(); }} />
       </View>
     </Sheet>}
+    {/* A chosen book that is not drawn yet (its pictures still loading): say so, and after a while offer a way back. */}
+    <BookLoadingNote loading={!!book && !nextBook && !shownMonths.includes(slotKey(book))} tour={tourRunning(tour) && tour.step === 'treehouse.books'}
+      onGiveUp={giveUpBook} bottom={insets.bottom + SHELF_FOOTER + 20} />
     {!(tour.step === 'treehouse.books' && book) && !((tour.step === 'treehouse.archive' || tour.step === 'treehouse.journal') && (!book || !bookMode || bookMode === 'opening' || bookMode === 'leaning-in')) && <OnboardingPanelLayer surface="bookhouse" scroller="bookhouse" />}
   </Animated.View>;
 }
