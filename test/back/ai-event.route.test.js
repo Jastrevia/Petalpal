@@ -23,12 +23,19 @@ function fixture() {
     }
   };
   const tx = {
+    // The daily Event limit (lib/flower-quota.js DAILY_EVENT_LIMIT) counts under a per-owner lock.
+    $queryRaw: async (strings) => {
+      assert.match(strings.join("?"), /pg_advisory_xact_lock/);
+      return [{ locked: "" }];
+    },
     $queryRawUnsafe: async (_query, ownerId) => {
       const consent = users[ownerId]?.aiConsent;
       return consent ? [{ ...consent }] : [];
     },
     user: { findUnique: async ({ where }) => users[where.id] || null },
     event: {
+      count: async ({ where }) => events.filter((event) =>
+        event.ownerId === where.ownerId && event.localDate === where.localDate).length,
       findUnique: async ({ where }) => events.find((event) =>
         event.ownerId === where.ownerId_idempotencyKey.ownerId &&
         event.idempotencyKey === where.ownerId_idempotencyKey.idempotencyKey) || null,
