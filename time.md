@@ -36,6 +36,7 @@ Change policy: see [§10](#10-change-policy). Security and privacy rules in
 | Report generation time | When the Weekly job runs and persists the report | Real time on the backend |
 | Ops-metrics active window | `activeUsers7d` / `activeUsers30d` in `ops_totals.csv` count owners with `Event.occurredAt` within 7 / 30 × 24 h before the database's `now()` at export time — rolling instants, not account-local calendar days | `totals` in [scripts/export-ops-metrics.mjs](scripts/export-ops-metrics.mjs) (IMPLEMENTED BUT UNTESTED: the test checks the lifetime totals only) |
 | Garden pet first week | The first seven account-timezone local dates counted from `User.createdAt`; the day's first planting in them brings pet food. `daysBetween(localDateForInstant(createdAt), today)` in `rewardFirstWeekPlanting` ([lib/fairy-closeness.js](lib/fairy-closeness.js)) |
+| Silktail Fox day | **Milestone:** the account-local date (`Event.localDate`) on which the owner's count of distinct Event dates reaches 14, 28, 42 …; the fox is in the Garden while the account-local today equals it (`silktailMilestone`/`silktailFor` in [lib/silktail.js](lib/silktail.js), `GET /api/garden/silktail`). Deleting all of a day's Events removes that day from the count. **Holidays:** the **device** local calendar date (not the account zone), from a built-in table: fixed dates (01-01, 02-14, 10-31, 12-25) and Chinese lunar festivals 2026–2035 (Hong Kong Observatory tables, UTC+8) in [mobile/src/components/garden/critters/silktailDays.ts](mobile/src/components/garden/critters/silktailDays.ts). The app ignores a milestone answer whose `today` differs from the device date (stale after midnight, or a traveller whose device zone differs from the account zone) and rechecks every 15 min while the Garden is open. **TESTED BEHAVIOR:** [test/back/silktail.test.js](test/back/silktail.test.js) (14th-day rule, reset, account-zone today), [mobile/test/silktail.test.mjs](mobile/test/silktail.test.mjs) (holiday table incl. 2027/2030 corrections, precedence) |
 | Mailbox welcome letters | Five personal letters (`WELCOME_SERIES`). The first is delivered on the first `GET /mailbox/mail` (the Garden loads it on each visit); each later one when the account-timezone local date is at least its `day` after the first letter's `MailDelivery.localDate` **and** later than every earlier delivery's date, so at most one a local day and none is skipped after a gap. Gift claims date their treats with the claim's local date. `dueWelcomeLetter`, `deliverMail` in [lib/mail-letters.js](lib/mail-letters.js). **TESTED BEHAVIOR:** [test/back/mail-letters.test.js](test/back/mail-letters.test.js) (a Vancouver 07:30 UTC request still counts as the previous local day; a two-week gap brings one letter) |
 | Mailbox holiday letters | One letter per holiday per year (New Year's Day, Valentine's Day, Spring Festival, Lantern Festival, Dragon Boat, Qixi, Mid-Autumn, Christmas), delivered on the first `GET /mailbox/mail` whose account-timezone local date is the holiday or one of the 6 days after it (`HOLIDAY_WINDOW_DAYS` = 7); after that window it is not sent. Fixed-date holidays use the Gregorian date; the lunar festivals use the built-in year-by-year table (Hong Kong Observatory, UTC+8 dates, 2026–2035; extend before 2036). Windows may overlap (Valentine's Day and the Lantern Festival in 2027): both letters come. Not limited to one a day and independent of the welcome series. `MailDelivery.localDate` is the delivery's local date | `holidaysOpen`, `holidayDate` in [lib/holidays.js](lib/holidays.js); `deliverMail` in [lib/mail-letters.js](lib/mail-letters.js). **TESTED BEHAVIOR:** [test/back/mail-letters.test.js](test/back/mail-letters.test.js) (07:30 UTC on Dec 25 is still Christmas Eve in Vancouver; the window closes after 7 days; overlapping windows; a late-week visit still gets the letter) |
 | Mailbox companion letters | One letter when the account has been around 30, 100 and 365 days: days are counted between the account-timezone local date of `User.createdAt` and today's local date (`daysBetween`). Delivered on the first `GET /mailbox/mail` whose local date is that day or one of the 29 after it (`COMPANION_WINDOW_DAYS` = 30), and only if neither it nor a later milestone was delivered; a missed window is not sent later. Its numbers (days, flowers, events) are counted at delivery and kept in `MailDelivery.content` | `dueCompanionLetter`, `deliverMail` in [lib/mail-letters.js](lib/mail-letters.js). **TESTED BEHAVIOR:** [test/back/mail-letters.test.js](test/back/mail-letters.test.js) (day 30 in Vancouver while it is already day 31 in UTC; the window closes after 30 days; a later milestone stops an earlier one) |
@@ -368,15 +369,24 @@ of [test/back/weekly-short.test.js](test/back/weekly-short.test.js).
   still on and every account is one. No local date is involved, so time zones do not move the
   boundary. **VERIFIED:** [test/back/beta-cohort.test.js](test/back/beta-cohort.test.js).
 - **Daily flower limit** ([lib/flower-quota.js](lib/flower-quota.js), on unless
-  `DAILY_GROW_LIMIT_ENABLED=false`): at most 2 new flowers per account-local date, counted in
-  `DailyFlowerQuota(userId, localDate)`. An Event's flower counts against `Event.localDate` (set at
-  save from `User.timezone`); legacy Daily Grow and `GET /api/flowers/today` use the server's
-  current local date for the same zone. Deleting a flower never lowers the count; a third Event that
-  day is still saved, just without a flower. The new day's count starts at local midnight.
+  `DAILY_GROW_LIMIT_ENABLED=false`): at most 2 flowers planted per account-local date, counted in
+  `DailyFlowerQuota(userId, localDate)`. An Event's flower counts when it is planted, against the
+  local date of that moment in `User.timezone` (not `Event.localDate`), so an Event left unplanted
+  costs nothing and its flower can be planted another day. Legacy Daily Grow counts when it grows.
+  `GET /api/flowers/today` uses the server's current local date for the same zone. Deleting a flower
+  never lowers the count. An Event saved once the day's plantings are used is still saved, just
+  without a flower. The new day's count starts at local midnight.
   **VERIFIED:** [test/back/flower-quota.test.js](test/back/flower-quota.test.js) (the migration's
-  conditional upsert on PGlite, 4 concurrent reserves → 2 granted) and the `two Flowers a day` test in
-  [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js) (third Event saved
-  without a Flower; deleting a Flower does not free the day).
+  conditional upsert on PGlite, 4 concurrent reserves → 2 granted),
+  [test/back/flower-placement.test.js](test/back/flower-placement.test.js) (planting takes the count,
+  a third planting is refused) and the `two Flowers a day` test in
+  [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js) (unplanted Events take
+  nothing).
+- **Daily Event limit** (`DAILY_EVENT_LIMIT` in [lib/flower-quota.js](lib/flower-quota.js), same
+  switch): at most 4 Events per `Event.localDate`, because each is read by the AI. The next is refused
+  with 429 `DAILY_EVENT_LIMIT` before anything is written; an idempotent replay is never counted.
+  Journals are not limited. **VERIFIED:** `four Events a day` in
+  [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js).
 - **Flower land = month** ([lib/flower-placement.js](lib/flower-placement.js)): Garden lands 1–12
   are the months. `POST /users/:userId/flowers/:flowerId/placement` accepts only the land of the
   flower's month: `Event.localDate`, else `DailyCheckIn.localDate`, else `Flower.createdAt` in

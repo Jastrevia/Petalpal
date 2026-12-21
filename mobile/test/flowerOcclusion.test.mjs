@@ -23,7 +23,7 @@ function load(file, overrides = {}) {
     if (/\.(png|webp)$/.test(name)) return name;
     return new Proxy({ __esModule: true, default: name }, { get: (object, key) => {
       if (key in object) return object[key];
-      if (key === 'STATIC_LANDMARK_MAP_PLACEMENTS') return { gardenArch: placement, pavilion: placement };
+      if (key === 'STATIC_LANDMARK_MAP_PLACEMENTS') return { gardenArch: placement, pavilion: placement, dogHouse: placement };
       if (key === 'WATER_ASSETS') return { calmBase: 'water' };
       if (key === 'useWaterTopFlow') return () => ({});
       if (String(key).startsWith('INITIAL_')) return placement;

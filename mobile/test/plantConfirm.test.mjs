@@ -194,6 +194,10 @@ test('while planting, the flower is drawn only as its ghost; an unplanted flower
       './CanonicalFlowerArt': { CanonicalFlowerArt: 'CanonicalArt' },
       '../flower-mood-effects/GardenMoodEffects': { GardenMoodEffectsLayer: 'MoodEffects' },
       '../GardenStaticPicture': 'StaticPicture',
+      // Calm weather: the flowers stand still and carry no snow (weather/gardenWeather.ts, weather/SnowLayer.tsx).
+      'react-native-reanimated': { useDerivedValue: fn => fn() },
+      '../weather/SnowLayer': { Snowy: 'Snowy' },
+      '../weather/gardenWeather': { useWindBendsFlowers: () => false, gardenWeatherSeconds: { value: 0 }, gardenWind: { value: 0 }, windGust: () => 0 },
     });
     const beds = nodes(load('ProductionPlantedFlowers').ProductionPlantedFlowers({}))
       .filter(n => typeof n.type === 'function' && n.props.flowers);

@@ -33,5 +33,7 @@ test('Redeem a code is web only: never on iOS (App Review 3.1.1) or Android (Pla
 test('Android release manifest keeps backups off and template permissions blocked', () => {
   const android = appJson.expo.android;
   assert.equal(android.allowBackup, false);
-  assert.deepEqual(android.blockedPermissions, ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_EXTERNAL_STORAGE']);
+  // Garden weather (expo-location) asks for approximate location only: precise location stays blocked.
+  assert.deepEqual(android.blockedPermissions, ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_EXTERNAL_STORAGE',
+    'android.permission.ACCESS_FINE_LOCATION']);
 });
