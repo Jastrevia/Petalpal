@@ -227,6 +227,13 @@ const friendGardenReadRateLimit = rateLimit({
   keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
   handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
 });
+// The Staff page's Anthropic-key alarm (GET /moderation/ai-health): per account, on top of the staff gate and the
+// app's own limiters, in express-rate-limit so code scanning sees the route is limited.
+const staffHealthRateLimit = rateLimit({
+  windowMs: 60 * 1000, limit: 30, standardHeaders: false, legacyHeaders: false, validate: false,
+  keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
+  handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
+});
 const { admission: admissionRateLimit, general: generalRateLimit, auth: authRateLimit, authAccount: authAccountRateLimit, ai: aiRateLimit, newAccount: newAccountRateLimit, passwordLogin: passwordLoginRateLimit, passwordChange: passwordChangeRateLimit } = rateLimiters();
 
 app.use((req, res, next) => {
@@ -3399,7 +3406,7 @@ app.post("/feedback", async (req, res) => {
 // Staff page (behind the /moderation gate in lib/social-safety.js: MODERATOR_FIREBASE_UIDS).
 app.get("/moderation/me", (req, res) => res.json({ staff: true }));
 // Rejected-Anthropic-key alarm for the Staff page banner (lib/ai-provider-health.js): counts and times only.
-app.get("/moderation/ai-health", async (req, res) => {
+app.get("/moderation/ai-health", staffHealthRateLimit, async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: "Invalid query" });
   try { return res.json({ providerAuth: await providerAuthFailures(prisma) }); }
   catch (error) {

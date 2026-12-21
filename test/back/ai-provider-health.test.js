@@ -49,7 +49,7 @@ test("tarot attempts and report jobs rejected with the key are counted with the 
 
 test("the check is a staff-only, read-only GET and the Staff page shows the banner only when count is above zero", () => {
   const server = fs.readFileSync(new URL("../../server.js", import.meta.url), "utf8");
-  assert.match(server, /app\.get\("\/moderation\/ai-health"/);
+  assert.match(server, /app\.get\("\/moderation\/ai-health", staffHealthRateLimit, /);
   assert.doesNotMatch(server, /app\.(post|put|patch|delete)\("\/moderation\/ai-health"/);
   const source = fs.readFileSync(new URL("../../lib/ai-provider-health.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /\b(INSERT|UPDATE|DELETE)\b/);
