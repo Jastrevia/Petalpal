@@ -91,8 +91,10 @@ App (RevenueCat SDK) ──purchase──► App Store / Google Play / Web
   iPhone app. Dev web `?store=preview` stands in a pretend store to look at the sheet (the local preview's
   fixtures make the account a Founding Member on sync).
 - Build setting (EAS environment, production and preview): **`EXPO_PUBLIC_REVENUECAT_IOS_KEY`** = the RevenueCat
-  *public* Apple SDK key (Project settings → API keys; public keys are meant to ship in the app). Without it the
-  sheet says "VIP opens soon". Never use a RevenueCat Test Store key in a release build. Android later:
+  *public* Apple SDK key (Project settings → API keys; public keys are meant to ship in the app). Without it Me shows no
+  PetalPal VIP at all (`vipShown` in `mobile/src/services/billing.ts`; someone who already has VIP still sees it), and
+  Delete Account leaves out the App Store subscription note, so a build sent to review before VIP opens has no
+  unfinished offer. The web shows VIP only once `BILLING_ENFORCED` is on. Never use a RevenueCat Test Store key in a release build. Android later:
   `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`.
 - Legal pages (effective November 26, 2026, not yet published): Terms §4 PetalPal VIP (auto-renewal, cancelling,
   Founding Member, refunds through Apple), Privacy Policy names RevenueCat and Apple, the deletion page and the

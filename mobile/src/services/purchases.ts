@@ -7,7 +7,8 @@ import type { StorePackage } from './billing';
 // purchase succeeds) to look at the VIP sheet; release builds never read it.
 export type StoreResult = 'bought' | 'cancelled';
 
-const preview = __DEV__ && typeof window !== 'undefined' && new URLSearchParams(window.location?.search ?? '').get('store') === 'preview';
+const preview = __DEV__ && typeof window !== 'undefined' && typeof URLSearchParams !== 'undefined'
+  && new URLSearchParams(window.location?.search ?? '').get('store') === 'preview';
 const PREVIEW_PACKAGES: StorePackage[] = [
   { packageType: 'MONTHLY', product: { identifier: 'petalpal_vip_monthly', priceString: '$2.99' } },
   { packageType: 'LIFETIME', product: { identifier: 'petalpal_vip_lifetime', priceString: '$9.99' } },

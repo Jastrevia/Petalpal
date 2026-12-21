@@ -67,3 +67,25 @@ test('the sheet shows what Apple asks for: price per period, auto-renewal, resto
   // Prices come from the store only (plan.price), never a number written in the app.
   assert.ok(!/\$\d/.test(sheet.replace(/\$\{[^}]*\}/g, '')), 'no hard-coded price');
 });
+
+test('VIP stays hidden until it can be bought here; someone with VIP always sees it', () => {
+  const { billing } = service(() => ({}));
+  const free = { vip: false, enforced: false }, live = { vip: false, enforced: true }, member = { vip: true, enforced: false };
+  // A phone build without the store key (sent to review before VIP opens): no "opens soon" offer.
+  assert.equal(billing.vipShown(free, false, false), false);
+  assert.equal(billing.vipShown(live, false, false), false);
+  assert.equal(billing.vipShown(member, false, false), true);
+  // A build that sells: shown.
+  assert.equal(billing.vipShown(free, true, false), true);
+  // The web never sells: shown only once billing is live on the server, to point to the app.
+  assert.equal(billing.vipShown(free, false, true), false);
+  assert.equal(billing.vipShown(live, false, true), true);
+  // No billing on the server, or not loaded.
+  assert.equal(billing.vipShown(null, true, false), false);
+  assert.equal(billing.vipShown(undefined, true, true), false);
+  const me = source('components/features/VipMembership.tsx');
+  assert.match(me, /vipShown\(summary, storeAvailable, Platform\.OS === 'web'\)/);
+  assert.match(me, /summary === undefined \? !storeAvailable/);
+  const deletion = source('components/features/DeleteAccountSettings.tsx');
+  assert.match(deletion, /storeAvailable\|\|Platform\.OS==='web'\?<Text[^>]*>\{copy\.subscription\}/);
+});

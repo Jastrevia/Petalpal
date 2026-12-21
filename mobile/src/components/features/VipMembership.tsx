@@ -4,7 +4,7 @@ import { usePanelTheme } from './PanelTheme';
 import { FeatureActionButton, FeatureSection, ui } from './FeatureUI';
 import { useAuth } from '../../services/auth';
 import { useAppLocale, type AppLocale } from '../../services/locale';
-import { loadBilling, loadServerPlans, plansToShow, syncBilling, type BillingSummary, type ShownPlan } from '../../services/billing';
+import { loadBilling, loadServerPlans, plansToShow, syncBilling, vipShown, type BillingSummary, type ShownPlan } from '../../services/billing';
 import { buyPackage, manageSubscription, restoreStorePurchases, storeAvailable, storePackages } from '../../services/purchases';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 
@@ -93,7 +93,8 @@ export function vipStatus(summary: BillingSummary, copy: Copy, locale: AppLocale
   return copy.free;
 }
 
-/** Me → PetalPal VIP. Hidden while the server has no billing (an older backend). */
+/** Me → PetalPal VIP. Hidden while the server has no billing (an older backend), and until VIP
+ * can be bought here (services/billing.ts vipShown). */
 export function VipSettings() {
   const { theme } = usePanelTheme();
   const { session } = useAuth();
@@ -109,6 +110,8 @@ export function VipSettings() {
     return () => { current = false; };
   }, [ownerId]);
   if (!ownerId || summary === null) return null;
+  // While loading, only a build that sells shows the spinner; others wait to know if the owner is VIP.
+  if (summary === undefined ? !storeAvailable : !vipShown(summary, storeAvailable, Platform.OS === 'web')) return null;
   return <FeatureSection title={copy.section}>
     {summary === undefined ? <ActivityIndicator accessibilityLabel={copy.loading} color={GOLD} /> : <>
       <Text style={[ui.text, { color: theme.text }]}>{vipStatus(summary, copy, locale)}</Text>

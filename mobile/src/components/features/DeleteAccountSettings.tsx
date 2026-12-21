@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {Text,TextInput,View} from 'react-native';
+import {Platform,Text,TextInput,View} from 'react-native';
+import {storeAvailable} from '../../services/purchases';
 import {useAuth} from '../../services/auth';
 import {useAppLocale} from '../../services/locale';
 import {FeatureActionButton,ui} from './FeatureUI';
@@ -31,7 +32,8 @@ export function DeleteAccountSettings({embedded=false,onPolicy}:{embedded?:boole
  const confirmed=typed.trim()===copy.phrase;
  return <View style={{gap:10}}>{embedded?null:<Text accessibilityRole="header" style={[ui.title,{color:theme.text}]}>{copy.title}</Text>}
  <Text accessibilityRole="alert" style={[ui.text,{color:theme.text,fontWeight:'700'}]}>{copy.warning}</Text>
- <Text style={[ui.text,{color:theme.text}]}>{copy.subscription}</Text>
+ {/* Only where Monthly VIP can exist: a build that sells it, or the web (which may hold an iPhone purchase). */}
+ {storeAvailable||Platform.OS==='web'?<Text style={[ui.text,{color:theme.text}]}>{copy.subscription}</Text>:null}
  <Text style={[ui.text,{color:theme.text}]}>{copy.what}</Text>
  {onPolicy?<Text accessibilityRole="link" onPress={onPolicy} style={[ui.caption,{color:theme.text,textDecorationLine:'underline'}]}>{copy.policy}</Text>:null}
  <Text style={[ui.text,{color:theme.text}]}>{copy.typeLabel(copy.phrase)}</Text>
