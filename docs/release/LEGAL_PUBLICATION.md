@@ -14,7 +14,9 @@ for recovering from a technical failure and are never used to restore a deleted 
 promise is the owner's job: delete every export older than 30 days, and never restore a deleted account
 from one. If an export is ever restored, delete again the accounts deleted after that export was made.
 
-**Update 2026-11-26 (Privacy Policy effective November 26, 2026; on release/1.0.1, not yet published).**
+**Update 2026-11-26, published 2026-12-21 (all three pages now effective December 21, 2026).** The new text went
+live with the Web release of 2026-12-21 (Worker version 1d70e2b8) still dated November 26; the date was then moved
+to the day it went public. Remaining: the App Store privacy label adds Coarse Location.
 Adds optional Garden weather: an approximate location rounded to ~11 km, kept per account until weather is
 turned off or the account is deleted, and sent only as that rounded point to MET Norway; no background
 location. Publish it with (or before) the first Web or app release that contains Garden weather, and

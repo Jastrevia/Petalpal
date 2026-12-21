@@ -13,7 +13,8 @@ test("published policies are final: owners, contact, adult audience, no draft ma
     assert.match(html, /^<!doctype html>/i, name);
     assert.match(html, /Xingran Ma and Jinyin Cao/, name);
     assert.match(html, /contact@jastrevia\.com/, name);
-    assert.match(html, /Effective November 26, 2026/, name);
+    // Effective the day this version went public (Web release 2026-12-21, with 1.0.1 on main).
+    assert.match(html, /Effective December 21, 2026/, name);
     assert.doesNotMatch(html, /\[(?:OWNER|LEGAL|APPROVED|VERIFY)|draft|not been published|<script/i, name);
     for (const other of pages.filter(page => page !== name)) assert.ok(html.includes(`href="${other}.html"`), `${name} links ${other}`);
   }

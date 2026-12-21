@@ -21,7 +21,7 @@ once 1.0 is through review (plan A, 2026-11-27).
 | Launch safety | OTA hotfixes (EAS Update, `npm run hotfix`), crash reports (Sentry, app + backend, off without a DSN), live switches (`GET /app-config`: maintenance notice, minimum version, pause tarot), incident runbook | `services/otaUpdates.ts`, `services/monitoring*.ts`, `lib/app-config.js`, `lib/monitoring.js`, `docs/operations/INCIDENT_RUNBOOK.md` |
 | Security | Responses no longer name Express; 2026-11-08 review recorded | `server.js`, `SECURITY.md` |
 | Build | Xcode 27.2 EAS image, version 1.0.1, `.easignore` allowlist (~0.7 GB upload), ESLint installed and clean | `mobile/eas.json`, `.easignore` |
-| Legal | Privacy Policy (weather, RevenueCat/Apple, Sentry), Terms §4 PetalPal VIP, deletion page (subscriptions continue), effective 2026-11-26, **not yet published** | `mobile/public/legal/*` |
+| Legal | Privacy Policy (weather, RevenueCat/Apple, Sentry), Terms §4 PetalPal VIP, deletion page (subscriptions continue), written 2026-11-26, **published with the Web release of 2026-12-21, effective December 21, 2026** | `mobile/public/legal/*` |
 
 No new database migrations beyond `main`. New native modules (`expo-location`, `react-native-purchases`
 11.0.4, `expo-updates` 57.0.28, `expo-application`, `@sentry/react-native` 7.11.0): **needs a new EAS build**.

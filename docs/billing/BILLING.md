@@ -96,7 +96,7 @@ App (RevenueCat SDK) ──purchase──► App Store / Google Play / Web
   Delete Account leaves out the App Store subscription note, so a build sent to review before VIP opens has no
   unfinished offer. The web shows VIP only once `BILLING_ENFORCED` is on. Never use a RevenueCat Test Store key in a release build. Android later:
   `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`.
-- Legal pages (effective November 26, 2026, not yet published): Terms §4 PetalPal VIP (auto-renewal, cancelling,
+- Legal pages (published 2026-12-21, effective December 21, 2026): Terms §4 PetalPal VIP (auto-renewal, cancelling,
   Founding Member, refunds through Apple), Privacy Policy names RevenueCat and Apple, the deletion page and the
   in-app Delete Account screen say deleting the account does not cancel an App Store subscription.
 
