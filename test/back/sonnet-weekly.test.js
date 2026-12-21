@@ -986,6 +986,28 @@ test("Weekly 2.0 owner list: one request with the 2.0 contract; a failing insigh
   assert.deepEqual(thinSaved.narrativeSections.map(section => section.kind), ["HEADLINE", "MOOD_CURVE", "UNLOCK", "QUESTION"]);
   assert.equal(thinSaved.narrativeSections[0].claim, "这周的花还在长");
 
+  // Over the AI budget (here a $0.01 daily limit, below the Weekly reservation): the gate refuses before the week is
+  // read, and the week is still written, from code templates with no model call, instead of failing for good.
+  // Owners not on Weekly 2.0 keep failing with AI_QUOTA_EXCEEDED (see the budget mutations above).
+  for (const budget of [{ AI_USER_DAILY_USD_LIMIT: "0.01" }, { AI_WEEKLY_REPORT_DAILY_LIMIT: "0" }]) {
+    const over = await insightsFixture();
+    over.respond(() => assert.fail("no model call over budget"));
+    const overResult = await over.run({ ...settings, ...budget, WEEKLY_INSIGHTS_OWNER_IDS: "alice" });
+    assert.equal(overResult.succeeded, true, `${overResult.error?.code} ${overResult.error?.stack}`);
+    assert.equal(over.calls.length, 0); assert.equal(over.retrievalCalls, 0);
+    const overSaved = (await over.rows("WeeklyReport"))[0].document;
+    assert.equal(overSaved.narrativeStatus, "GENERATED");
+    assert.deepEqual(overSaved.narrativeSections.map(section => section.kind), ["HEADLINE", "INSIGHT", "MOOD_CURVE", "QUESTION"]);
+    assert.ok(overSaved.narrativeSections.every(section => section.template !== false));
+  }
+  // An empty week over budget gets the same code-only report as any thin week.
+  const thinOver = await fixture(t, { locale: "zh-CN", count: 1 });
+  await thinOver.pg.exec(`ALTER TABLE "Event" ADD COLUMN "primaryGardenMood" text; UPDATE "Event" SET "primaryGardenMood"='QUIET_BLOOM'`);
+  thinOver.respond(() => assert.fail("no model call over budget"));
+  const thinOverResult = await thinOver.run({ ...settings, AI_USER_DAILY_USD_LIMIT: "0.01", WEEKLY_INSIGHTS_OWNER_IDS: "alice" });
+  assert.equal(thinOverResult.succeeded, true, `${thinOverResult.error?.code} ${thinOverResult.error?.stack}`);
+  assert.equal((await thinOver.rows("WeeklyReport"))[0].document.narrativeSections[0].claim, "这周的花还在长");
+
   for (const list of [undefined, "bob", "alice;bob"]) {
     const off = await insightsFixture();
     respond(off, "这周你记下了这些小事。");
