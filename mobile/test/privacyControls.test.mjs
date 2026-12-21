@@ -3,10 +3,11 @@ import test from 'node:test';
 import {hookHarness} from './hookHarness.mjs';
 import {loadPlantingModules} from './loadPlantingModules.mjs';
 const nodes=t=>Array.isArray(t)?t.flatMap(nodes):t&&typeof t==='object'?[t,...nodes(t.props?.children)]:[];
-function fixture(component, handler, auth={session:{user:{id:'owner'}}}){
+function fixture(component, handler, auth={session:{user:{id:'owner'}}}, {store=false,os='ios'}={}){
  const hooks=hookHarness(),calls=[];
  const load=loadPlantingModules(undefined,hooks.react,null,false,{
-  'react-native':{View:'View',Text:'Text',Switch:'Switch',TextInput:'Input'},'./FeatureUI':{FeatureActionButton:'Action',ui:{}},
+  'react-native':{View:'View',Text:'Text',Switch:'Switch',TextInput:'Input',Platform:{OS:os}},'./FeatureUI':{FeatureActionButton:'Action',ui:{}},
+  '../../services/purchases':{storeAvailable:store},
   '../../services/auth':{useAuth:()=>auth},
   '../../services/locale':{useAppLocale:()=>auth.experience?.user?.preferredLocale==='zh-Hans'?'zh-Hans':'en'},
   '../../services/api':{apiRequest:async(path,method,body)=>{calls.push({path,method,body});return handler(path,method,body);}},
@@ -51,6 +52,8 @@ test('account deletion warns it is permanent and only works after the confirmati
  let count=0;const f=fixture(['DeleteAccountSettings','DeleteAccountSettings'],async()=>{}, {deleteAccount:async()=>{count++;throw Error('Sign in again');}});
  const text=()=>f.all().filter(n=>n.type==='Text').map(n=>[].concat(n.props.children).join('')).join(' | ');
  assert.match(text(),/permanently deletes all of your data/);
+ // No store in this build (VIP not open yet): nobody can have Monthly VIP, so no note about it.
+ assert.doesNotMatch(text(),/Monthly VIP/);
  const button=()=>f.all().find(n=>n.props?.title==='Permanently delete my account');
  const input=()=>f.all().find(n=>n.type==='Input');
  assert.equal(button().props.disabled,true);
@@ -81,4 +84,12 @@ test('a language that fails to save says so once and is not retried',async()=>{
  await f.press('简体中文');
  assert.match(text(),/The language was not saved/);assert.equal(tries,1);
  assert.ok(f.all().find(n=>n.props?.title==='✓ English'));
+});
+
+test('account deletion mentions the App Store subscription only where Monthly VIP can exist',async()=>{
+ const note=o=>{const f=fixture(['DeleteAccountSettings','DeleteAccountSettings'],async()=>{},{deleteAccount:async()=>{}},o);
+  return f.all().filter(n=>n.type==='Text').map(n=>[].concat(n.props.children).join('')).join(' | ').includes('does not cancel it');};
+ assert.equal(note({store:false,os:'ios'}),false);
+ assert.equal(note({store:true,os:'ios'}),true);
+ assert.equal(note({store:false,os:'web'}),true);
 });

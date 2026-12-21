@@ -27,6 +27,17 @@ export async function syncBilling(): Promise<BillingSummary> {
   return apiRequest<BillingSummary>('/billing/sync', 'POST', {});
 }
 
+/**
+ * Whether Me shows PetalPal VIP. Hidden until VIP can be bought on this device (the store's public
+ * key is in this build), so a build sent to review without the store never shows an unfinished
+ * "opens soon" offer. The web never sells: it shows VIP once billing is live on the server
+ * (BILLING_ENFORCED), to point to the app. Someone who already has VIP always sees it.
+ */
+export function vipShown(summary: BillingSummary | null | undefined, storeAvailable: boolean, web: boolean): boolean {
+  if (!summary) return false;
+  return summary.vip || storeAvailable || (web && summary.enforced);
+}
+
 // A store package as RevenueCat describes it (the fields used here).
 export type StorePackage = { packageType: string; product: { identifier: string; priceString: string } };
 export type ShownPlan<P extends StorePackage = StorePackage> = { plan: BillingPlanId; price: string; endsAt: string | null; pkg: P };
