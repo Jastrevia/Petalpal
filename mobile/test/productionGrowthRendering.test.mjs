@@ -15,6 +15,9 @@ const load=loadPlantingModules(undefined,react,undefined,true,{
   '../performance/runtimeAudit':{runtimeAudit:{render(){}},timeGardenWork:(_,fn)=>fn()},
   './PlantingContext':{usePlanting:()=>state},
   '../flower-mood-effects/GardenMoodEffects':{GardenMoodEffectsLayer:'MoodEffects'},
+  // Calm weather: the flowers stand still and carry no snow (weather/gardenWeather.ts, weather/SnowLayer.tsx).
+  'react-native-reanimated':{useDerivedValue:fn=>fn()},'../weather/SnowLayer':{Snowy:'Snowy'},
+  '../weather/gardenWeather':{useWindBendsFlowers:()=>false,gardenWeatherSeconds:{value:0},gardenWind:{value:0},windGust:()=>0},
 });
 const api=load('productionGrowth'),render=load('ProductionPlantedFlowers').ProductionPlantedFlowers;
 assert.equal(api.USE_MONTHLY_GARDEN_GROWTH_V1_1,true,'Release defaults to the approved monthly Flower renderer');

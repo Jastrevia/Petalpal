@@ -12,7 +12,7 @@ function friendsHarness(fetch, initialSession = { user: { id: 'owner' } }, extra
   const { api, load } = setup(fetch, {
     '../../services/auth': { useAuth: () => ({ session }) },
     'react-native': { ActivityIndicator: 'Spinner', Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', Text: 'Text', TextInput: 'Input', View: 'View',
-      Platform: { OS: 'ios' }, StyleSheet: { create: styles => styles, absoluteFill: {} } },
+      Platform: { OS: 'ios', select: options => options.ios ?? options.default }, StyleSheet: { create: styles => styles, absoluteFill: {} } },
     'expo-symbols': { SymbolView: 'Symbol' },
     'expo-router': { router: { push() {} } },
     './FeatureUI': { FEATURE_COLORS: {}, FeatureActionButton: 'Action', FeatureSection: 'Section', ui: {} },
@@ -38,7 +38,9 @@ function friendsHarness(fetch, initialSession = { user: { id: 'owner' } }, extra
   };
 }
 function setup(fetch, extras = {}, react) {
-  const load = loadPlantingModules(undefined, react, { getItem: async () => null, getAllKeys: async () => [], removeItem: async () => {} }, false, { fetch, '../../hooks/useEventVoiceInput': { useEventVoiceInput: () => ({ phase: 'idle', active: false }) }, ...extras });
+  const load = loadPlantingModules(undefined, react, { getItem: async () => null, getAllKeys: async () => [], removeItem: async () => {} }, false, { fetch, '../../hooks/useEventVoiceInput': { useEventVoiceInput: () => ({ phase: 'idle', active: false }) },
+    // Garden weather settings (Settings panel) ask for location only when the owner turns it on.
+    'expo-location': { Accuracy: { Lowest: 1 }, requestForegroundPermissionsAsync: async () => assert.fail('No location request while rendering') }, ...extras });
   return { api: load('../../../services/api'), events: load('../../../services/events'), load };
 }
 test('authenticated requests refresh once on 401, preserve idempotency and reject anonymous requests', async () => {
@@ -392,7 +394,7 @@ test('Friends sidebar opens the native panel, deep links reuse it, and Return to
   const native = Object.fromEntries(['ActivityIndicator', 'KeyboardAvoidingView', 'Modal', 'Pressable', 'ScrollView', 'Text', 'TextInput', 'View'].map(name => [name, name]));
   native.StyleSheet = { create: styles => styles, absoluteFill: {} };
   let dimensions = { width: 400, height: 800 };
-  native.Platform = { OS: 'ios' }; native.useWindowDimensions = () => dimensions;
+  native.Platform = { OS: 'ios', select: options => options.ios ?? options.default }; native.useWindowDimensions = () => dimensions;
   const { load } = setup(async () => { throw Error('Navigation must not call an API'); }, {
     'react-native': native, 'expo-symbols': { SymbolView: 'Symbol' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
@@ -453,6 +455,7 @@ test('Friends sidebar opens the native panel, deep links reuse it, and Return to
     'react-native': native, 'expo-symbols': { SymbolView: 'Symbol' },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '../../services/auth': { useAuth: () => ({ session: { user: { id: 'owner' } } }) },
+    'expo-location': { Accuracy: { Lowest: 1 }, requestForegroundPermissionsAsync: async () => assert.fail('No location request while rendering') },
   });
   const staticPanel = statelessLoad('../../features/FeatureOverlay').FeatureOverlay(overlay.props);
   const staticContent = featureNodes(staticPanel).find(node => typeof node.type === 'function' && node.type.name === 'FeatureContent');
@@ -643,7 +646,7 @@ test('Settings exposes persisted Garden privacy, preserves failed saves and prev
 test('the existing Settings panel contains the account-scoped Garden privacy control', () => {
   const react = { ...hookHarness().react, useState: initial => [initial, () => {}], useEffect() {} };
   const { load } = setup(async () => assert.fail('Rendering the overlay does not read an API'), {
-    'react-native': { Modal: 'Modal', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
+    'react-native': { Modal: 'Modal', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios', select: options => options.ios ?? options.default },
       Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View',
       StyleSheet: { create: styles => styles }, useWindowDimensions: () => ({ width: 400, height: 800 }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
