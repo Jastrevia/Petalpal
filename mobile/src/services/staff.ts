@@ -65,3 +65,10 @@ export const sendStaffLetter = (id: string, letter: { template: StaffLetterTempl
 export const loadReports = () => apiRequest<StaffReport[]>('/moderation/reports');
 export const actOnReport = (id: string, action: ReportAction) =>
   apiRequest<{ success: true }>(`/moderation/reports/${encodeURIComponent(id)}`, 'POST', { action });
+
+// Rejected Anthropic key in the last 24 h (lib/ai-provider-health.js): counts and times only.
+export interface ProviderAuthHealth {
+  code: string; windowHours: number; count: number; readings: number; reportJobs: number;
+  firstAt: string | null; lastAt: string | null;
+}
+export const loadAiHealth = () => apiRequest<{ providerAuth: ProviderAuthHealth }>('/moderation/ai-health');

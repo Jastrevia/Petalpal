@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppLocale } from '../services/locale';
 import { usePanelTheme } from '../components/features/PanelTheme';
 import {
-  actOnReport, FeedbackStatus, isStaff, loadFeedback, loadReports, ReportAction, sendStaffLetter, STAFF_NOTE_CHARS, StaffFeedback,
+  actOnReport, FeedbackStatus, isStaff, loadAiHealth, loadFeedback, loadReports, ProviderAuthHealth, ReportAction, sendStaffLetter, STAFF_NOTE_CHARS, StaffFeedback,
   StaffLetterGift, StaffLetterState, StaffLetterTemplate, StaffReport, updateFeedback
 } from '../services/staff';
 
@@ -30,6 +30,8 @@ const COPY = {
     sent: (template: string, claimed: boolean) => `Letter sent: ${template} · ${claimed ? 'gift opened' : 'not opened yet'}`,
     sendFailed: 'The letter did not go out. Try again.',
     aiKinds: { event: 'Event', emotion: 'Emotion label', weekly: 'Weekly report', monthly: 'Monthly report', yearly: 'Yearly report' } as Record<string, string>,
+    keyRejected: (count: number, since: string) => `Anthropic key rejected ${count} ${count === 1 ? 'time' : 'times'} since ${since}: replace ANTHROPIC_API_KEY on Render`,
+    keyDetail: (readings: number, jobs: number, last: string) => `Tarot readings ${readings} · Weekly/Monthly jobs ${jobs} · latest ${last} (last 24 h)`,
   },
   'zh-Hans': {
     title: '员工页面', subtitle: '玩家的反馈和举报', close: '关闭', feedback: '反馈', reports: '举报',
@@ -49,6 +51,8 @@ const COPY = {
     sent: (template: string, claimed: boolean) => `已寄信：${template} · ${claimed ? '礼物已领取' : '还没领取'}`,
     sendFailed: '信没寄出去，再试一次。',
     aiKinds: { event: '事件', emotion: '情绪标签', weekly: '周报', monthly: '月报', yearly: '年报' } as Record<string, string>,
+    keyRejected: (count: number, since: string) => `自 ${since} 起 Anthropic 密钥被拒绝 ${count} 次：请在 Render 上更换 ANTHROPIC_API_KEY`,
+    keyDetail: (readings: number, jobs: number, last: string) => `塔罗解读 ${readings} 次 · 周报/月报任务 ${jobs} 个 · 最近一次 ${last}（过去 24 小时）`,
   },
 };
 type Copy = typeof COPY.en;
@@ -78,6 +82,7 @@ export default function StaffScreen() {
       {access === 'checking' ? <ActivityIndicator color={theme.gold} /> : null}
       {access === 'denied' ? <Text style={[styles.body, { color: theme.text }]}>{copy.denied}</Text> : null}
       {access === 'staff' ? <>
+        <KeyAlarm copy={copy} locale={locale} />
         <View style={styles.row}>
           <Chip label={copy.feedback} active={tab === 'feedback'} onPress={() => setTab('feedback')} theme={theme} />
           <Chip label={copy.reports} active={tab === 'reports'} onPress={() => setTab('reports')} theme={theme} />
@@ -256,6 +261,22 @@ function ReportList({ copy, theme, locale }: { copy: Copy; theme: Theme; locale:
   </View>;
 }
 
+// Red banner while the AI Gateway has had Anthropic auth failures in the last 24 h; nothing otherwise
+// (also nothing when the check itself fails: the feedback and report lists show their own errors).
+function KeyAlarm({ copy, locale }: { copy: Copy; locale: string }) {
+  const [health, setHealth] = useState<ProviderAuthHealth | null>(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadAiHealth().then(result => { if (active) setHealth(result.providerAuth); }).catch(() => {});
+    return () => { active = false; };
+  }, []));
+  if (!health?.count || !health.firstAt) return null;
+  return <View accessibilityRole="alert" style={styles.alarm}>
+    <Text style={styles.alarmTitle}>{copy.keyRejected(health.count, when(health.firstAt, locale))}</Text>
+    <Text style={styles.alarmMeta}>{copy.keyDetail(health.readings, health.reportJobs, when(health.lastAt ?? health.firstAt, locale))}</Text>
+  </View>;
+}
+
 function Retry({ copy, theme, onPress }: { copy: Copy; theme: Theme; onPress: () => void }) {
   return <View style={styles.row}>
     <Text style={[styles.body, { color: theme.text }]}>{copy.failed}</Text>
@@ -264,6 +285,9 @@ function Retry({ copy, theme, onPress }: { copy: Copy; theme: Theme; onPress: ()
 }
 
 const styles = StyleSheet.create({
+  alarm: { borderRadius: 14, padding: 14, gap: 4, backgroundColor: '#B3261E', borderWidth: 1, borderColor: '#7A1712' },
+  alarmTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 21 },
+  alarmMeta: { color: '#FFE9E6', fontSize: 12 },
   composer: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 18, gap: 12 },
   close: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

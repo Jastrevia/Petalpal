@@ -30,7 +30,7 @@ opens a `READ ONLY` transaction, runs `GROUP BY day` queries and writes four CSV
 | `ai_calls_daily.csv` | date, task, provider, calls, failures, avgLatencyMs, inputTokens, outputTokens |
 | `ai_jobs_daily.csv` | date, jobType, status, jobs, avgAttempts |
 | `ai_reservations_daily.csv` | date, action, provider, calls, users — every AI call reserved by the cost gate (`AI_COST_RESERVED`), Workers AI included. Claude calls also appear in `ai_gateway_daily.csv` with tokens and cost; Workers AI has call counts only |
-| `ops_totals.csv` | metric, value — lifetime users, users with Events, Events, Flowers, and owners with an Event in the 7 / 30 days before the export ran |
+| `ops_totals.csv` | metric, value — lifetime users, users with Events, Events, Flowers, and owners with an Event in the 7 / 30 days before the export ran, and `anthropicKeyRejected24h` (tarot attempts plus Weekly/Monthly jobs rejected with `AI_GATEWAY_PROVIDER_AUTH_FAILED` in the 24 h before the export; above 0 means replace `ANTHROPIC_API_KEY` on Render) |
 | `ai_job_failures_daily.csv` | date, jobType, code, jobs — FAILED jobs by the allowlisted code stored in `lastError`; jobs that failed before codes were stored read `UNRECORDED`. Load it directly in Power BI; the pandas step does not reshape it |
 
 `estCostUsd` = tokens × the reviewed rates in `lib/ai-gateway-config.js` (cache tokens counted as input).

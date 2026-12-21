@@ -15,7 +15,7 @@ async function fixture(t) {
     CREATE TABLE "AiInteractionMetadata" ("id" text PRIMARY KEY, "userId" text, "task" text, "provider" text, "latencyMs" int,
       "inputTokens" int, "outputTokens" int, "success" boolean, "createdAt" timestamp(3) NOT NULL);
     CREATE TABLE "AIJob" ("id" text PRIMARY KEY, "ownerId" text, "jobType" text, "status" text, "attemptCount" int, "createdAt" timestamp(3) NOT NULL,
-      "lastError" text);
+      "lastError" text, "updatedAt" timestamp(3));
     INSERT INTO "User" VALUES ('alice','alice@example.invalid','2026-10-01 08:00'), ('bob','bob@example.invalid','2026-10-02 23:59');
     INSERT INTO "Event" VALUES ('e1','alice','private journal text','2026-10-02 10:00'), ('e2','alice','more private text','2026-10-02 22:00'),
       ('e3','bob','bob private text','2026-10-02 23:30'), ('e4','alice','next day','2026-10-03 00:01');
@@ -46,7 +46,9 @@ async function fixture(t) {
       ('j5','bob','WEEKLY_REPORT','FAILED',1,'2026-10-03 10:00','AI job failed: REPORT_NARRATIVE_TIMEOUT'),
       ('j6','bob','WEEKLY_REPORT','FAILED',1,'2026-10-03 11:00','private provider detail for bob');
   `);
-  return async sql => (await pg.query(sql)).rows;
+  const query = async sql => (await pg.query(sql)).rows;
+  query.pg = pg;
+  return query;
 }
 
 test("exports per-UTC-day aggregates for activity, Claude cost, other AI calls and jobs", async t => {
@@ -68,7 +70,8 @@ test("exports per-UTC-day aggregates for activity, Claude cost, other AI calls a
     "2026-10-02,EVENT_EMOTION,CLOUDFLARE_WORKERS_AI,3,2", "2026-10-03,WEEKLY_REPORT,CLOUDFLARE_WORKERS_AI,2,1"]);
   const totals = Object.fromEntries(files["ops_totals.csv"].trim().split("\n").slice(1).map(line => line.split(",")));
   assert.deepEqual({ ...totals, activeUsers7d: undefined, activeUsers30d: undefined },
-    { users: "2", usersWithEvents: "2", events: "4", flowers: "2", activeUsers7d: undefined, activeUsers30d: undefined });
+    { users: "2", usersWithEvents: "2", events: "4", flowers: "2", activeUsers7d: undefined, activeUsers30d: undefined,
+      anthropicKeyRejected24h: "0" });
   // Stored codes are counted; legacy and free-text lastError values never leave the database.
   assert.deepEqual(files["ai_job_failures_daily.csv"].trim().split("\n"), ["date,jobType,code,jobs",
     "2026-10-02,EMBEDDING_GENERATION,UNRECORDED,1", "2026-10-03,WEEKLY_REPORT,REPORT_NARRATIVE_TIMEOUT,2", "2026-10-03,WEEKLY_REPORT,UNRECORDED,1"]);
@@ -77,6 +80,20 @@ test("exports per-UTC-day aggregates for activity, Claude cost, other AI calls a
     "2026-10-03,en,READY,1,1", "2026-10-03,zh-Hans,FAILED,1,2", "2026-10-04,zh-Hans,READY,1,1"]);
   assert.deepEqual(files["petal_reading_failures_daily.csv"].trim().split("\n"), ["date,code,attempts",
     "2026-10-03,AI_GATEWAY_PROVIDER_FAILED,2", "2026-10-03,UNRECORDED,1"]);
+});
+
+test("ops totals count Anthropic key rejections from the last 24 h: tarot attempts plus report jobs, nothing older", async t => {
+  const query = await fixture(t);
+  await query.pg.exec(`
+    INSERT INTO "AuditEvent" VALUES
+      ('k1',now() - interval '1 hour','PETAL_READING_FAILED',NULL,'PETAL_READING',NULL,'PETAL_READING','AI_GATEWAY_PROVIDER_AUTH_FAILED'),
+      ('k2',now() - interval '30 hours','PETAL_READING_FAILED',NULL,'PETAL_READING',NULL,'PETAL_READING','AI_GATEWAY_PROVIDER_AUTH_FAILED'),
+      ('k3',now() - interval '1 hour','PETAL_READING_FAILED',NULL,'PETAL_READING',NULL,'PETAL_READING','AI_GATEWAY_PROVIDER_FAILED');
+    INSERT INTO "AIJob" VALUES ('k4','alice','WEEKLY_REPORT','PENDING',1,now() - interval '2 days','AI job failed: AI_GATEWAY_PROVIDER_AUTH_FAILED',now() - interval '2 hours'),
+      ('k5','bob','MONTHLY_REPORT','FAILED',3,now() - interval '3 days','AI job failed: AI_GATEWAY_PROVIDER_AUTH_FAILED',now() - interval '3 days');
+  `);
+  const files = await exportOpsMetrics(query);
+  assert.match(files["ops_totals.csv"], /\nanthropicKeyRejected24h,2\n/);
 });
 
 test("no user ids, emails or written text reach any exported file", async t => {

@@ -85,6 +85,7 @@ import {
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
 import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
+import { providerAuthFailures } from "./lib/ai-provider-health.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { OnboardingTutorialError, onboardingTutorialState, updateOnboardingTutorial } from "./lib/onboarding-tutorial.js";
 import { monthFromLocalDate, normalizeProgress } from "./lib/fairy-progress.js";
@@ -223,6 +224,13 @@ const billingWebhookRateLimit = rateLimit({
 // the app's own admission and general limiters, in express-rate-limit so code scanning sees the routes are limited.
 const friendGardenReadRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 120, standardHeaders: false, legacyHeaders: false, validate: false,
+  keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
+  handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
+});
+// The Staff page's Anthropic-key alarm (GET /moderation/ai-health): per account, on top of the staff gate and the
+// app's own limiters, in express-rate-limit so code scanning sees the route is limited.
+const staffHealthRateLimit = rateLimit({
+  windowMs: 60 * 1000, limit: 30, standardHeaders: false, legacyHeaders: false, validate: false,
   keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
   handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
 });
@@ -3397,6 +3405,15 @@ app.post("/feedback", async (req, res) => {
 
 // Staff page (behind the /moderation gate in lib/social-safety.js: MODERATOR_FIREBASE_UIDS).
 app.get("/moderation/me", (req, res) => res.json({ staff: true }));
+// Rejected-Anthropic-key alarm for the Staff page banner (lib/ai-provider-health.js): counts and times only.
+app.get("/moderation/ai-health", staffHealthRateLimit, async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: "Invalid query" });
+  try { return res.json({ providerAuth: await providerAuthFailures(prisma) }); }
+  catch (error) {
+    logServerError("GET /moderation/ai-health error", { name: error?.name, code: error?.code });
+    return res.status(500).json({ error: "Failed to load AI health" });
+  }
+});
 app.get("/moderation/feedback", async (req, res) => {
   try {
     const page = await listFeedback(prisma, req.query);

@@ -13,6 +13,13 @@ import { GATEWAY_MODELS } from "../lib/ai-gateway-config.js";
 
 const day = column => `to_char(date_trunc('day', ${column}), 'YYYY-MM-DD')`;
 
+// Anthropic key rejections in the 24 h before the export ran, as on the Staff page banner
+// (lib/ai-provider-health.js): tarot attempts plus report jobs whose last attempt failed with the code.
+const keyRejected24h = `((SELECT count(*) FROM "AuditEvent" WHERE "eventType" = 'PETAL_READING_FAILED'
+      AND "reasonCode" = 'AI_GATEWAY_PROVIDER_AUTH_FAILED' AND "createdAt" >= now() - interval '24 hours')
+    + (SELECT count(*) FROM "AIJob" WHERE "lastError" = 'AI job failed: AI_GATEWAY_PROVIDER_AUTH_FAILED'
+      AND "updatedAt" >= now() - interval '24 hours'))::int`;
+
 export const QUERIES = {
   newUsers: `SELECT ${day('"createdAt"')} AS "date", count(*)::int AS "newUsers" FROM "User" GROUP BY 1`,
   events: `SELECT ${day('"occurredAt"')} AS "date", count(*)::int AS "events", count(DISTINCT "ownerId")::int AS "activeUsers"
@@ -40,7 +47,8 @@ export const QUERIES = {
     (SELECT count(DISTINCT "ownerId") FROM "Event")::int AS "usersWithEvents",
     (SELECT count(*) FROM "Event")::int AS "events", (SELECT count(*) FROM "Flower")::int AS "flowers",
     (SELECT count(DISTINCT "ownerId") FROM "Event" WHERE "occurredAt" >= now() - interval '7 days')::int AS "activeUsers7d",
-    (SELECT count(DISTINCT "ownerId") FROM "Event" WHERE "occurredAt" >= now() - interval '30 days')::int AS "activeUsers30d"`,
+    (SELECT count(DISTINCT "ownerId") FROM "Event" WHERE "occurredAt" >= now() - interval '30 days')::int AS "activeUsers30d",
+    ${keyRejected24h} AS "anthropicKeyRejected24h"`,
   // Failed jobs by the allowlisted code the worker stores in lastError ("AI job failed: CODE").
   // Only codes matching [A-Z0-9_] leave the database; rows from before codes were stored read UNRECORDED.
   aiJobFailures: `SELECT ${day('"createdAt"')} AS "date", "jobType"::text AS "jobType",
