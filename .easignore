@@ -7,8 +7,10 @@
 # except mobile/. That includes the shallow .git folder EAS would otherwise upload, which carries
 # every committed file (Resources/, experiments/ ...) a second time; no build step reads it.
 /*
+# No trailing slash: EAS CLI 28 does not bring a folder back with `!/mobile/`, and the archive came out empty
+# ("package.json does not exist in /Users/expo/workingdir/build/mobile", 2026-12-21).
+!/mobile
 .git
-!/mobile/
 
 # Inside mobile/: dependencies are installed on the build server; generated and local files stay out.
 node_modules
