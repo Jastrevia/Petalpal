@@ -87,6 +87,8 @@ export type OnboardingSignal =
   | { type: 'monthsShown' }
   | { type: 'bookhouseOpened' }
   | { type: 'bookOpened' }
+  /** The month's book could not be opened (a slow or failing connection) and the owner chose to go on without it. */
+  | { type: 'bookUnavailable' }
   | { type: 'gardenFocused' }
   | { type: 'finaleDone' };
 
@@ -156,6 +158,8 @@ export function onboardingTransition(step: OnboardingStep, signal: OnboardingSig
     case 'monthsShown': return step === 'plant.months' ? 'treehouse.enter' : null;
     case 'bookhouseOpened': return step === 'treehouse.enter' ? 'treehouse.shelf' : null;
     case 'bookOpened': return step === 'treehouse.books' ? 'treehouse.archive' : null;
+    // The pages it would have shown need the open book: the tour goes on at the way back to the Garden.
+    case 'bookUnavailable': return step === 'treehouse.books' ? 'treehouse.back' : null;
     case 'gardenFocused': return step === 'treehouse.back' ? 'mailbox' : null;
     case 'finaleDone': return step === 'finale' ? 'done' : null;
   }

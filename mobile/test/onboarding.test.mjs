@@ -770,3 +770,43 @@ test('per-user onboarding persistence: the server is the record, a new device re
   assert.equal(store.onboardingState().fairyName, null);
   store.endOnboardingSession();
 });
+
+test('a month book that cannot open never traps the tour: the owner can skip on to the way back', () => {
+  assert.equal(go('treehouse.books', { type: 'bookUnavailable' }), 'treehouse.back');
+  for (const step of ['treehouse.shelf', 'treehouse.archive', 'treehouse.journal', 'treehouse.back', 'mailbox']) {
+    assert.equal(go(step, { type: 'bookUnavailable' }), null, step);
+  }
+  const bookhouse = read('app/bookhouse.tsx');
+  // The note shows while the chosen book is not drawn yet, and its way out puts the book away and skips the step.
+  assert.match(bookhouse, /<BookLoadingNote loading=\{!!book && !nextBook && !shownMonths\.includes\(slotKey\(book\)\)\}/);
+  assert.match(bookhouse, /tour=\{tourRunning\(tour\) && tour\.step === 'treehouse\.books'\}/);
+  assert.match(bookhouse, /if \(touring\) bookSkipped\.current = true;\s*bookClosed\('shelf'\);\s*if \(touring\) dispatchOnboarding\(\{ type: 'bookUnavailable' \}\);/);
+  // The later Treehouse steps never open the skipped book again by themselves.
+  assert.match(bookhouse, /&& !book && bookNodes\.current && !bookSkipped\.current\)/);
+});
+
+test('the loading note waits a moment, then says the book is opening, then offers a way out', () => {
+  const rn = { Platform: { select: options => options.web }, StyleSheet: { create: styles => styles }, Text: 'Text', View: 'View' };
+  const note = loadPlantingModules(undefined, undefined, undefined, true, {
+    react: { useEffect() {}, useState: value => [value, () => {}] }, 'react-native': rn, './TreehouseArt': { ParchmentButton: () => null },
+  })('../../bookhouse/BookLoadingNote');
+  assert.equal(note.bookLoadingPhase(0), 'hidden');
+  assert.equal(note.bookLoadingPhase(note.BOOK_NOTE_AFTER_MS - 1), 'hidden');
+  assert.equal(note.bookLoadingPhase(note.BOOK_NOTE_AFTER_MS), 'opening');
+  assert.equal(note.bookLoadingPhase(note.BOOK_SLOW_AFTER_MS - 1), 'opening');
+  assert.equal(note.bookLoadingPhase(note.BOOK_SLOW_AFTER_MS), 'slow');
+  assert.ok(note.BOOK_SLOW_AFTER_MS <= 15_000, 'the way out comes within 15 s');
+  const copy = read('services/treehouseCopy.ts');
+  for (const line of ['Opening your book…', 'The connection is slow. Your book is still on its way…', 'Back to the shelf', 'Skip this step for now']) {
+    assert.ok(copy.includes(`'${line}':`), line);
+  }
+});
+
+test('book pictures and fonts that fail to load are tried again instead of leaving the book closed for good', () => {
+  const assets = read('components/bookhouse/book3d/assets.ts');
+  assert.match(assets, /export const RETRY_DELAYS_MS = \[1_500, 3_000, 6_000, 10_000\];/);
+  // useBookImage: a null decode schedules another try; the fonts do the same.
+  assert.match(assets, /if \(value\) setImage\(value\);\s*else timer = setTimeout\(\(\) => attempt\(n \+ 1\), retryDelay\(n\)\);/);
+  assert.match(assets, /else timers\.push\(setTimeout\(\(\) => garamond\(n \+ 1\), retryDelay\(n\)\)\);/);
+  assert.match(assets, /else timers\.push\(setTimeout\(\(\) => chinese\(n \+ 1\), retryDelay\(n\)\)\);/);
+});

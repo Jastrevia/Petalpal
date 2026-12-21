@@ -77,15 +77,24 @@ function decode(source: Source) {
   }
   return job;
 }
+/** Waits before each new try at a file or font that could not be loaded (a dropped or slow connection): a few quick
+ *  tries, then every 10 s for as long as the book wants it. */
+export const RETRY_DELAYS_MS = [1_500, 3_000, 6_000, 10_000];
+export const retryDelay = (attempt: number) => RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
 function useBookImage(source: Source) {
   const [image, setImage] = useState<SkImage | null>(() => decoded.get(source) ?? null);
   useEffect(() => {
-    let alive = true;
+    let alive = true, timer: ReturnType<typeof setTimeout> | null = null;
+    const attempt = (n: number) => void decode(source).then(value => {
+      if (!alive) return;
+      if (value) setImage(value);
+      else timer = setTimeout(() => attempt(n + 1), retryDelay(n));
+    });
     const hit = decoded.get(source);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- an image already in the shared decode cache is taken at once
     if (hit) setImage(hit);
-    else void decode(source).then(value => { if (alive) setImage(value); });
-    return () => { alive = false; };
+    else attempt(0);
+    return () => { alive = false; if (timer) clearTimeout(timer); };
   }, [source]);
   return image;
 }
@@ -184,10 +193,22 @@ export function useJournalFonts(cjk = false) {
     let alive = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fonts already in the shared cache are taken at once
     if (cjk && sharedCjkFonts) { setFonts(sharedCjkFonts); return; }
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    // Fonts that could not be loaded are tried again (retryDelay), as the pictures are.
+    const garamond = (n: number) => void loadJournalFonts().then(value => {
+      if (!alive) return;
+      if (value) setFonts(current => current ?? value);
+      else timers.push(setTimeout(() => garamond(n + 1), retryDelay(n)));
+    });
+    const chinese = (n: number) => void loadCjkFonts().then(value => {
+      if (!alive) return;
+      if (value) setFonts(value);
+      else timers.push(setTimeout(() => chinese(n + 1), retryDelay(n)));
+    });
     if (sharedFonts) setFonts(sharedFonts);
-    else void loadJournalFonts().then(value => { if (alive && value) setFonts(current => current ?? value); });
-    if (cjk) void loadCjkFonts().then(value => { if (alive && value) setFonts(value); });
-    return () => { alive = false; };
+    else garamond(0);
+    if (cjk) chinese(0);
+    return () => { alive = false; timers.forEach(clearTimeout); };
   }, [cjk]);
   return fonts;
 }
