@@ -137,6 +137,73 @@ test('after a restart an unplanted Event flower is found on the server; a plante
   assert.equal(state.draftPrompt, null, 'A planted flower is not unfinished');
 });
 
+// Asked once: after Continue or Discard the same unfinished Events are never asked about again, also
+// after a restart (their flower ids are kept on the device); a later unfinished Event is asked about once.
+const deviceStorage = () => { const items = new Map();
+  return { items, getItem: async key => items.get(key) ?? null, setItem: async (key, value) => { items.set(key, value); } }; };
+const draftModuleOn = storage => loadPlantingModules(undefined, undefined, storage)('../../../services/eventDraft');
+
+test('asked once: after Continue, several unplanted Events are not asked about again, also after a restart', async () => {
+  const server = backend(), storage = deviceStorage();
+  let app = opener(server, draftModuleOn(storage));
+  let { hooks, state } = await app.open();
+  for (const text of ['First, not planted', 'Second, not planted']) {
+    state.setContent(text); state.setMood('SUNNY_BLOOM'); state = await hooks.flush();
+    await state.saveEvent(); state = await hooks.flush();
+    state.reset(); state = await hooks.flush();
+  }
+  assert.equal(server.flowers.length, 2); assert.ok(server.flowers.every(flower => flower.worldX === null));
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt.step, 'review', 'asked the first time');
+  await state.continueDraft(); state = await hooks.flush();
+  assert.equal(state.draftPrompt, null);
+  // Left again without planting either flower: neither is asked about again.
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt, null, 'not asked a second time');
+  app = opener(server, draftModuleOn(storage)); // restart: memory gone, device storage kept
+  await new Promise(resolve => setImmediate(resolve));
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt, null, 'not asked again after a restart');
+  assert.equal(server.flowers.length, 2, 'both flowers are still there to plant from the Garden');
+  // A new unfinished Event later is asked about once.
+  state.setContent('Third, not planted'); state.setMood('QUIET_BLOOM'); state = await hooks.flush();
+  await state.saveEvent(); state = await hooks.flush();
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt?.eventId, server.flowers[2].sourceEventId, 'a new unfinished Event is asked about');
+  assert.equal(await state.discardDraft(), true); state = await hooks.flush();
+  ({ state } = await app.open());
+  assert.equal(state.draftPrompt, null);
+});
+
+test('asked once: unsaved text the owner chose to continue comes back without asking again', async () => {
+  const server = backend(); const app = opener(server);
+  let { hooks, state } = await app.open();
+  state.setContent('Half a thought'); state.setMood('GENTLE_BLOOM'); state = await hooks.flush();
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt.step, 'editing');
+  await state.continueDraft(); state = await hooks.flush();
+  state.setContent('Half a thought, a bit longer'); state = await hooks.flush();
+  ({ hooks, state } = await app.open());
+  assert.equal(state.draftPrompt, null, 'not asked a second time');
+  assert.equal(state.content, 'Half a thought, a bit longer'); assert.equal(state.mood, 'GENTLE_BLOOM');
+  // Saved: the next unsaved text is a new draft and is asked about once.
+  await state.saveEvent(); state = await hooks.flush();
+  state.reset(); state = await hooks.flush();
+  state.setContent('Another one'); state.setMood('SUNNY_BLOOM'); state = await hooks.flush();
+  ({ state } = await app.open());
+  assert.equal(state.draftPrompt?.step, 'editing');
+});
+
+test('asked once: Discard of unsaved text does not ask again', async () => {
+  const server = backend(); const app = opener(server);
+  let { hooks, state } = await app.open();
+  state.setContent('Never mind'); state.setMood('QUIET_BLOOM'); state = await hooks.flush();
+  ({ hooks, state } = await app.open());
+  assert.equal(await state.discardDraft(), true); state = await hooks.flush();
+  ({ state } = await app.open());
+  assert.equal(state.draftPrompt, null); assert.equal(state.content, '');
+});
+
 test('analysis that stays pending ends in an explicit timed-out state; Check again only re-reads the Event', async () => {
   const server = backend();
   const originalFetch = server.fetch;
