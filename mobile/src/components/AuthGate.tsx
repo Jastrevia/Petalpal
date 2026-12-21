@@ -117,7 +117,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         setInvitationSignIn(true);
         try { await auth.login(login, secret); } finally { setInvitationSignIn(false); }
       }}
-      onForgotPassword={auth.resetPassword}
+      // Forgot password opens its own page with an email field; an email typed on the sign-in page is carried over.
+      onForgotPassword={(login) => { if (/^[^\s@]+@[^\s@]+$/.test(login)) setEmail(login); go('forgotPassword'); }}
       authError={auth.error} authMessage={auth.message} footer={<><PrivacyLinks />{devVariant ? <DeviceResetButton /> : null}</>} />
       {backToGarden ? <View style={[styles.signInBack, { top: insets.top + 12, left: insets.left + 12 }]}>{backToGarden}</View> : null}
       <View style={[styles.signInLanguage, { top: insets.top + 12, right: insets.right + 12 }]}><LanguageSwitch value={chosenLocale} onChange={chooseLocale} /></View></View>);

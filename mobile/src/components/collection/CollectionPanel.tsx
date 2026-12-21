@@ -9,6 +9,8 @@ import { KeepsakeBook } from '../bond/KeepsakeBook';
 import { keepsakeArt } from '../bond/keepsakeArt';
 import type { BondLocale } from '../bond/bondCopy';
 import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
+import { ALBUM_COPY, HolidayAlbum, useHolidayCollection } from './HolidayAlbum';
+import { HOLIDAYS, STAMP_ART } from '../mailbox/holidayArt';
 import { PET_IMAGES, PetWardrobeCollection, usePetsSummary, WARDROBE_COPY, wardrobeCount } from './PetWardrobeCollection';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 
@@ -16,7 +18,7 @@ import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 // and the avatar collection, moved here from Our Bond (owner, 2026-11-06). Today's new keepsakes
 // read "New" until the owner has opened the keepsake book; an avatar reward that can be chosen
 // shows "!", and the three avatars given at sign-up read "New", until the owner has looked at the
-// avatars (choosing is not required).
+// avatars (choosing is not required). Last, the Holiday album: the holiday letters' stamps and pieces.
 const CASKET = require('@/assets/garden-dock/collection-casket.webp');
 const KEEPSAKE_THUMBS = ['crocus-brooch', 'acorn-teacup', 'dewdrop'];
 const AVATAR_THUMBS = ['fairy-1', 'l1-02', 'l1-05'];
@@ -35,6 +37,10 @@ export function CollectionPanel({ visible, locale, alerts, onClose }: { visible:
   const [bookOpen, setBookOpen] = useState(false);
   const [avatarsOpen, setAvatarsOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const holidays = useHolidayCollection(), albumWords = ALBUM_COPY[locale];
+  // The album's thumbnails: the latest stamps collected, else the next holidays' stamps.
+  const albumThumbs = holidays.stamps.size ? [...holidays.stamps.keys()].slice(-3) : (['spring-festival', 'mid-autumn', 'christmas'] as const);
   const { pets } = usePetsSummary(visible);
   const wardrobe = wardrobeCount(pets, locale), wardrobeWords = WARDROBE_COPY[locale];
   const { summary } = useClosenessSummary(visible);
@@ -95,6 +101,21 @@ export function CollectionPanel({ visible, locale, alerts, onClose }: { visible:
           </View>
           <Text style={styles.chevron}>›</Text>
         </Pressable> : null}
+
+        {/* The Holiday album: the stamps and holiday pieces the holiday letters brought. */}
+        <Pressable testID="collection-holiday-album" accessibilityRole="button"
+          accessibilityLabel={`${albumWords.tile}, ${copy.count(holidays.stamps.size, HOLIDAYS.length)}`}
+          onPress={() => setAlbumOpen(true)} style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+          <View style={styles.thumbs}>
+            {albumThumbs.map((id, index) => <Image key={id} source={STAMP_ART[id]}
+              style={[styles.stampThumb, index > 0 && styles.overlap, !holidays.stamps.size && styles.faint]} resizeMode="contain" accessible={false} />)}
+          </View>
+          <View style={styles.tileText}>
+            <Text style={styles.tileTitle}>{albumWords.tile}</Text>
+            <Text style={styles.small}>{copy.count(holidays.stamps.size, HOLIDAYS.length)}</Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
         </ScrollView>
 
         <Pressable accessibilityRole="button" accessibilityLabel={copy.close} onPress={onClose} style={styles.close}>
@@ -105,6 +126,7 @@ export function CollectionPanel({ visible, locale, alerts, onClose }: { visible:
     <KeepsakeBook visible={bookOpen} locale={locale} newIds={alerts.keepsakes ? alerts.newKeepsakes : []}
       onClose={() => { setBookOpen(false); markKeepsakesSeen(); }} />
     <PetWardrobeCollection visible={wardrobeOpen} locale={locale} onClose={() => setWardrobeOpen(false)} />
+    <HolidayAlbum visible={albumOpen} locale={locale} onClose={() => setAlbumOpen(false)} />
     <AvatarCollection visible={avatarsOpen} locale={locale} onClose={() => setAvatarsOpen(false)} />
   </Modal>;
 }
@@ -124,6 +146,8 @@ function makeStyles(theme: PanelTheme) {
     thumb: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: theme.gold, backgroundColor: MEDALLION },
     overlap: { marginLeft: -11 },
     petThumb: { padding: 2 },
+    stampThumb: { width: 36, height: 36 },
+    faint: { opacity: 0.45 },
     tileText: { flex: 1 },
     tileTitle: { fontFamily: 'serif', fontSize: 18, color: theme.text },
     small: { fontSize: 12, color: theme.muted, marginTop: 2 },

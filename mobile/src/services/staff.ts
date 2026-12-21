@@ -10,7 +10,15 @@ export interface StaffFeedback {
   appVersion: string | null; platform: string | null; status: FeedbackStatus; staffNote: string | null;
   createdAt: string; reviewedAt: string | null; user: { name: string | null; accountId: string | null } | null;
 }
-export interface FeedbackPage { items: StaffFeedback[]; counts: Record<FeedbackStatus, number>; nextBefore: string | null }
+// A letter with a gift to the person behind a feedback item (lib/mail-letters.js: one per item).
+export type StaffLetterTemplate = 'sorry' | 'thanks';
+export type StaffLetterGift = 'treats-5' | 'treats-10' | 'treats-20' | 'bloom-avatar';
+export interface StaffLetterState { template: StaffLetterTemplate | null; claimed: boolean }
+export const STAFF_NOTE_CHARS = 300;
+export interface FeedbackPage {
+  items: StaffFeedback[]; counts: Record<FeedbackStatus, number>; nextBefore: string | null;
+  letters?: Record<string, StaffLetterState>;
+}
 
 export interface StaffReport {
   id: string; category: string; status: string; createdAt: string;
@@ -51,6 +59,16 @@ export function loadFeedback(status?: FeedbackStatus, before?: string) {
 export const updateFeedback = (id: string, change: { status?: FeedbackStatus; staffNote?: string | null }) =>
   apiRequest<{ success: true }>(`/moderation/feedback/${encodeURIComponent(id)}`, 'POST', change);
 
+export const sendStaffLetter = (id: string, letter: { template: StaffLetterTemplate; gift: StaffLetterGift; note?: string }) =>
+  apiRequest<{ letterId: string; sent: true }>(`/moderation/feedback/${encodeURIComponent(id)}/letter`, 'POST', letter);
+
 export const loadReports = () => apiRequest<StaffReport[]>('/moderation/reports');
 export const actOnReport = (id: string, action: ReportAction) =>
   apiRequest<{ success: true }>(`/moderation/reports/${encodeURIComponent(id)}`, 'POST', { action });
+
+// Rejected Anthropic key in the last 24 h (lib/ai-provider-health.js): counts and times only.
+export interface ProviderAuthHealth {
+  code: string; windowHours: number; count: number; readings: number; reportJobs: number;
+  firstAt: string | null; lastAt: string | null;
+}
+export const loadAiHealth = () => apiRequest<{ providerAuth: ProviderAuthHealth }>('/moderation/ai-health');

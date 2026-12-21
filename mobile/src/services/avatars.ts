@@ -19,7 +19,8 @@ export type AvatarCollectionResult = AvatarCollection & { created: boolean };
 
 const listeners = new Set<() => void>();
 export function onAvatarsChanged(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
-const avatarsChanged = () => listeners.forEach(listener => listener());
+// Anything that changes which avatars the owner holds (a claim, a letter's gift) calls this.
+export const avatarsChanged = () => listeners.forEach(listener => listener());
 
 export const loadAvatarCollection = () => apiRequest<AvatarCollection>('/api/avatars');
 export async function receiveWelcomeAvatars(avatar: string) {

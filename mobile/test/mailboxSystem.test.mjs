@@ -704,7 +704,10 @@ test('FloatingLetterStack and MailboxPage coordinate deterministic read state ma
   );
   const pageSource = fs.readFileSync(pageFile, 'utf8');
   assert.ok(pageSource.includes('markLetterAsRead'), 'MailboxPage defines markLetterAsRead callback');
-  assert.ok(pageSource.includes('markLetterRead(id)') && pageSource.includes('isLetterRead('), 'MailboxPage reads and records read state through mailboxReadState');
+  // Read state is applied in mailboxReadState.mailboxLetters(locale), which also adds the personal letters.
+  const readStateSource = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/components/mailbox/mailboxReadState.ts'), 'utf8');
+  assert.ok(pageSource.includes('markLetterRead(id)') && pageSource.includes('mailboxLetters(locale)') && readStateSource.includes('readIds.has(item.id)'),
+    'MailboxPage reads and records read state through mailboxReadState');
   assert.ok(pageSource.includes('setLetters'), 'MailboxPage has dynamic state setter for letters');
 });
 

@@ -5,12 +5,15 @@ import { loadPlantingModules } from './loadPlantingModules.mjs';
 
 // Mailbox: a letter can be deleted only once the server has it as read; a deleted letter is gone
 // from this owner's mailbox and never counts as unread. Letters and Help & Feedback are untouched.
+// The mailbox holds only the team's own letters (mailLetters.ts): here five welcome letters, gifts opened.
+const DELIVERIES = [1, 2, 3, 4, 5].map(n => ({ id: `mail-welcome-${n}`, localDate: `2026-12-1${n}`, gift: { foods: 5 }, claimed: true, granted: { foods: ['berry-tart'], avatar: null } }));
 const reply = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
 function server() {
   const state = {}; const calls = []; let fail = null;
   const fetch = async (url, init = {}) => {
     const method = init.method || 'GET'; calls.push(`${method} ${url}`);
     if (fail === method) return reply({ error: 'Mailbox is unavailable right now' }, 500);
+    if (url === '/mailbox/mail') return reply({ letters: DELIVERIES });
     if (url === '/mailbox/letters/state') return reply({ read: Object.keys(state).filter(id => state[id] === 'read'), deleted: Object.keys(state).filter(id => state[id] === 'deleted') });
     const id = url.split('/')[3];
     if (method === 'PUT') { state[id] = 'read'; return reply({ letterId: id, read: true }); }
@@ -35,8 +38,8 @@ test('Delete is available only after the server records the read; deleting remov
   const backend = server();
   const { mailbox, view } = app(backend);
   await tick();
-  assert.equal(await mailbox.syncMailbox(), true);
-  const id = 'letter-garden-1';
+  assert.equal(await mailbox.syncMailbox(), true); await tick();
+  const id = 'mail-welcome-1';
   assert.equal(view.mailboxLetters().length, 5);
   assert.equal(mailbox.isLetterReadConfirmed(id), false, 'unread: no Delete');
   // An unread letter cannot be deleted, even if asked directly.
@@ -51,11 +54,11 @@ test('Delete is available only after the server records the read; deleting remov
   assert.equal(backend.calls.filter(call => call.startsWith('PUT')).length, 1);
   assert.equal(view.isLetterRead(id), true, 'and it no longer counts as unread');
   await mailbox.deleteReadLetter(id);
-  assert.deepEqual([...view.mailboxLetters().map(letter => letter.id)], ['letter-meadow-2', 'letter-moonbed-3', 'letter-friend-4', 'letter-news-5']);
+  assert.deepEqual([...view.mailboxLetters().map(letter => letter.id)], ['mail-welcome-5', 'mail-welcome-4', 'mail-welcome-3', 'mail-welcome-2']);
   assert.equal(mailbox.isLetterReadConfirmed(id), false);
   // "Refresh": a fresh app against the same server still has it deleted.
   const again = app(backend);
-  await again.mailbox.syncMailbox();
+  await again.mailbox.syncMailbox(); await tick();
   assert.equal(again.view.mailboxLetters().some(letter => letter.id === id), false);
   assert.equal(again.view.mailboxLetters().length, 4);
 });
@@ -63,22 +66,22 @@ test('Delete is available only after the server records the read; deleting remov
 test('a failed read keeps Delete unavailable; a failed delete keeps the letter', async () => {
   const backend = server();
   const { mailbox, view } = app(backend);
-  await mailbox.syncMailbox();
+  await mailbox.syncMailbox(); await tick();
   backend.failOn('PUT');
-  assert.equal(await mailbox.confirmLetterRead('letter-news-5'), false);
-  assert.equal(mailbox.isLetterReadConfirmed('letter-news-5'), false);
+  assert.equal(await mailbox.confirmLetterRead('mail-welcome-5'), false);
+  assert.equal(mailbox.isLetterReadConfirmed('mail-welcome-5'), false);
   backend.failOn(null);
-  assert.equal(await mailbox.confirmLetterRead('letter-news-5'), true);
+  assert.equal(await mailbox.confirmLetterRead('mail-welcome-5'), true);
   backend.failOn('DELETE');
-  await assert.rejects(mailbox.deleteReadLetter('letter-news-5'));
-  assert.equal(view.mailboxLetters().some(letter => letter.id === 'letter-news-5'), true, 'still in the mailbox');
-  assert.equal(mailbox.isLetterReadConfirmed('letter-news-5'), true, 'and can be tried again');
+  await assert.rejects(mailbox.deleteReadLetter('mail-welcome-5'));
+  assert.equal(view.mailboxLetters().some(letter => letter.id === 'mail-welcome-5'), true, 'still in the mailbox');
+  assert.equal(mailbox.isLetterReadConfirmed('mail-welcome-5'), true, 'and can be tried again');
 });
 
 test('the unread glow follows read and deleted letters, and another account starts clean', async () => {
   const backend = server();
   const { mailbox, view } = app(backend);
-  await tick(); await mailbox.syncMailbox();
+  await tick(); await mailbox.syncMailbox(); await tick();
   const unreadIds = () => view.mailboxLetters().filter(letter => !view.isLetterRead(letter.id)).map(letter => letter.id);
   const before = unreadIds();
   assert.ok(before.length >= 2);
@@ -89,7 +92,7 @@ test('the unread glow follows read and deleted letters, and another account star
   assert.equal(view.useUnreadMail(), false);
   // Another account on this device: nothing of the first owner's deletions carries over.
   mailbox.scopeMailbox('someone-else');
-  assert.equal(view.mailboxLetters().length, 5);
+  assert.equal(view.mailboxLetters().length, 0, 'the first owner\'s letters are not shown to another account');
   assert.equal(mailbox.isLetterReadConfirmed(before.at(-1)), false);
 });
 

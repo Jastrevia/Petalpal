@@ -23,7 +23,7 @@ export function useSprite(element: ReactElement | null, width: number, height: n
 
 /** A coarse water/land grid (1 = water) read once from the water field's own surface mask. */
 export function useWaterGrid() {
-  const mask = useImage(require('../water/assets/water-surface-mask.png'));
+  const mask = useImage(require('../water/assets/water-surface-mask.webp'));
   const small = useSprite(mask ? createElement(Image, { image: mask, x: 0, y: 0, width: MASK_W, height: MASK_H, fit: 'fill' }) : null, MASK_W, MASK_H);
   return useMemo(() => {
     if (!small) return null;

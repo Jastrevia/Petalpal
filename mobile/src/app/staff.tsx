@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppLocale } from '../services/locale';
 import { usePanelTheme } from '../components/features/PanelTheme';
 import {
-  actOnReport, FeedbackStatus, isStaff, loadFeedback, loadReports, ReportAction, StaffFeedback, StaffReport, updateFeedback
+  actOnReport, FeedbackStatus, isStaff, loadAiHealth, loadFeedback, loadReports, ProviderAuthHealth, ReportAction, sendStaffLetter, STAFF_NOTE_CHARS, StaffFeedback,
+  StaffLetterGift, StaffLetterState, StaffLetterTemplate, StaffReport, updateFeedback
 } from '../services/staff';
 
 // Staff page: user feedback and the report queue, for the team only (MODERATOR_FIREBASE_UIDS on the
@@ -22,7 +23,15 @@ const COPY = {
     kinds: { BUG: 'Bug', FEATURE: 'Idea', GENERAL: 'General', AI_CONCERN: 'AI concern', OTHER: 'Other' } as Record<string, string>,
     categories: { HARASSMENT: 'Harassment', HATE_SPEECH: 'Hate speech', SELF_HARM: 'Self-harm', SPAM: 'Spam', PRIVACY: 'Privacy', OTHER: 'Other' } as Record<string, string>,
     confirm: 'Tap again to confirm',
+    letter: 'Send a letter', letterHint: 'A letter with a gift goes to this player\'s Mailbox. One per feedback item.',
+    templates: { sorry: 'We fixed it', thanks: 'Thanks for your note' } as Record<StaffLetterTemplate, string>,
+    gifts: { 'treats-5': '5 treats', 'treats-10': '10 treats', 'treats-20': '20 treats', 'bloom-avatar': 'Bloom avatar + 5 treats' } as Record<StaffLetterGift, string>,
+    letterNote: 'A line from the team (optional, shown as P.S.)', send: 'Send', cancel: 'Cancel', sending: 'Sending…',
+    sent: (template: string, claimed: boolean) => `Letter sent: ${template} · ${claimed ? 'gift opened' : 'not opened yet'}`,
+    sendFailed: 'The letter did not go out. Try again.',
     aiKinds: { event: 'Event', emotion: 'Emotion label', weekly: 'Weekly report', monthly: 'Monthly report', yearly: 'Yearly report' } as Record<string, string>,
+    keyRejected: (count: number, since: string) => `Anthropic key rejected ${count} ${count === 1 ? 'time' : 'times'} since ${since}: replace ANTHROPIC_API_KEY on Render`,
+    keyDetail: (readings: number, jobs: number, last: string) => `Tarot readings ${readings} · Weekly/Monthly jobs ${jobs} · latest ${last} (last 24 h)`,
   },
   'zh-Hans': {
     title: '员工页面', subtitle: '玩家的反馈和举报', close: '关闭', feedback: '反馈', reports: '举报',
@@ -35,7 +44,15 @@ const COPY = {
     kinds: { BUG: '问题', FEATURE: '建议', GENERAL: '一般', AI_CONCERN: 'AI 问题', OTHER: '其他' } as Record<string, string>,
     categories: { HARASSMENT: '骚扰', HATE_SPEECH: '仇恨言论', SELF_HARM: '自我伤害', SPAM: '垃圾信息', PRIVACY: '隐私', OTHER: '其他' } as Record<string, string>,
     confirm: '再点一次确认',
+    letter: '寄一封信', letterHint: '给这位玩家的信箱寄一封带礼物的信，每条反馈只能寄一次。',
+    templates: { sorry: '我们修好了', thanks: '谢谢你的反馈' } as Record<StaffLetterTemplate, string>,
+    gifts: { 'treats-5': '5 份点心', 'treats-10': '10 份点心', 'treats-20': '20 份点心', 'bloom-avatar': '花开头像 + 5 份点心' } as Record<StaffLetterGift, string>,
+    letterNote: '团队想说的一句话（可不写，信里显示为附言）', send: '寄出', cancel: '取消', sending: '正在寄出…',
+    sent: (template: string, claimed: boolean) => `已寄信：${template} · ${claimed ? '礼物已领取' : '还没领取'}`,
+    sendFailed: '信没寄出去，再试一次。',
     aiKinds: { event: '事件', emotion: '情绪标签', weekly: '周报', monthly: '月报', yearly: '年报' } as Record<string, string>,
+    keyRejected: (count: number, since: string) => `自 ${since} 起 Anthropic 密钥被拒绝 ${count} 次：请在 Render 上更换 ANTHROPIC_API_KEY`,
+    keyDetail: (readings: number, jobs: number, last: string) => `塔罗解读 ${readings} 次 · 周报/月报任务 ${jobs} 个 · 最近一次 ${last}（过去 24 小时）`,
   },
 };
 type Copy = typeof COPY.en;
@@ -65,6 +82,7 @@ export default function StaffScreen() {
       {access === 'checking' ? <ActivityIndicator color={theme.gold} /> : null}
       {access === 'denied' ? <Text style={[styles.body, { color: theme.text }]}>{copy.denied}</Text> : null}
       {access === 'staff' ? <>
+        <KeyAlarm copy={copy} locale={locale} />
         <View style={styles.row}>
           <Chip label={copy.feedback} active={tab === 'feedback'} onPress={() => setTab('feedback')} theme={theme} />
           <Chip label={copy.reports} active={tab === 'reports'} onPress={() => setTab('reports')} theme={theme} />
@@ -94,11 +112,13 @@ function FeedbackList({ copy, theme, locale }: { copy: Copy; theme: Theme; local
   const [counts, setCounts] = useState<Record<FeedbackStatus, number> | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [letters, setLetters] = useState<Record<string, StaffLetterState>>({});
   const load = useCallback(async (status: FeedbackStatus | undefined, before?: string) => {
     setFailed(false);
     try {
       const page = await loadFeedback(status, before);
       setItems(current => before && current ? [...current, ...page.items] : page.items);
+      setLetters(current => ({ ...(before ? current : {}), ...(page.letters ?? {}) }));
       setCounts(page.counts); setNext(page.nextBefore);
     } catch { setFailed(true); }
   }, []);
@@ -120,13 +140,15 @@ function FeedbackList({ copy, theme, locale }: { copy: Copy; theme: Theme; local
     {failed ? <Retry copy={copy} theme={theme} onPress={() => void load(filter)} /> : null}
     {items === null && !failed ? <ActivityIndicator color={theme.gold} /> : null}
     {items?.length === 0 ? <Text style={[styles.body, { color: theme.muted }]}>{copy.empty}</Text> : null}
-    {items?.map(item => <FeedbackCard key={item.id} item={item} copy={copy} theme={theme} locale={locale} onChange={update => void change(item, update)} />)}
+    {items?.map(item => <FeedbackCard key={item.id} item={item} copy={copy} theme={theme} locale={locale} onChange={update => void change(item, update)}
+      letter={letters[item.id]} onLetterSent={state => setLetters(current => ({ ...current, [item.id]: state }))} />)}
     {next ? <Chip label={copy.more} onPress={() => void load(filter, next)} theme={theme} /> : null}
   </View>;
 }
 
-function FeedbackCard({ item, copy, theme, locale, onChange }: { item: StaffFeedback; copy: Copy; theme: Theme; locale: string;
-  onChange: (update: { status?: FeedbackStatus; staffNote?: string | null }) => void }) {
+function FeedbackCard({ item, copy, theme, locale, onChange, letter, onLetterSent }: { item: StaffFeedback; copy: Copy; theme: Theme; locale: string;
+  onChange: (update: { status?: FeedbackStatus; staffNote?: string | null }) => void;
+  letter?: StaffLetterState; onLetterSent: (state: StaffLetterState) => void }) {
   const [note, setNote] = useState(item.staffNote ?? '');
   const meta = [item.user ? `${copy.from} ${item.user.name ?? '—'} · ${item.user.accountId ?? ''}` : null,
     item.route ? `${copy.page} ${item.route}` : null,
@@ -144,6 +166,49 @@ function FeedbackCard({ item, copy, theme, locale, onChange }: { item: StaffFeed
       {item.status !== 'DONE' ? <Chip label={copy.markDone} onPress={() => onChange({ status: 'DONE' })} theme={theme} />
         : <Chip label={copy.reopen} onPress={() => onChange({ status: 'READ' })} theme={theme} />}
       <Chip label={copy.saveNote} disabled={note === (item.staffNote ?? '')} onPress={() => onChange({ staffNote: note.trim() || null })} theme={theme} />
+    </View>
+    {letter
+      ? <Text style={[styles.meta, { color: theme.muted }]}>{copy.sent(letter.template ? copy.templates[letter.template] : '—', letter.claimed)}</Text>
+      : <LetterComposer feedbackId={item.id} defaultTemplate={item.kind === 'BUG' ? 'sorry' : 'thanks'} copy={copy} theme={theme} onSent={onLetterSent} />}
+  </View>;
+}
+
+// Writes a staff letter for one feedback item: template, gift, an optional note; sending takes a second tap.
+function LetterComposer({ feedbackId, defaultTemplate, copy, theme, onSent }: { feedbackId: string; defaultTemplate: StaffLetterTemplate;
+  copy: Copy; theme: Theme; onSent: (state: StaffLetterState) => void }) {
+  const [open, setOpen] = useState(false);
+  const [template, setTemplate] = useState<StaffLetterTemplate>(defaultTemplate);
+  const [gift, setGift] = useState<StaffLetterGift>('treats-10');
+  const [note, setNote] = useState('');
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!open) return <View style={styles.row}><Chip label={copy.letter} onPress={() => setOpen(true)} theme={theme} /></View>;
+  const send = async () => {
+    if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); return; }
+    setArmed(false); setBusy(true); setFailed(false);
+    try {
+      await sendStaffLetter(feedbackId, { template, gift, ...(note.trim() ? { note: note.trim() } : {}) });
+      onSent({ template, claimed: false });
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  };
+  return <View style={[styles.composer, { borderColor: theme.border }]}>
+    <Text style={[styles.meta, { color: theme.muted }]}>{copy.letterHint}</Text>
+    <View style={styles.row}>
+      {(['sorry', 'thanks'] as StaffLetterTemplate[]).map(id =>
+        <Chip key={id} label={copy.templates[id]} active={template === id} onPress={() => setTemplate(id)} theme={theme} />)}
+    </View>
+    <View style={styles.row}>
+      {(['treats-5', 'treats-10', 'treats-20', 'bloom-avatar'] as StaffLetterGift[]).map(id =>
+        <Chip key={id} label={copy.gifts[id]} active={gift === id} onPress={() => setGift(id)} theme={theme} />)}
+    </View>
+    <TextInput value={note} onChangeText={setNote} placeholder={copy.letterNote} placeholderTextColor={theme.muted} multiline maxLength={STAFF_NOTE_CHARS}
+      style={[styles.input, { color: theme.text, backgroundColor: theme.input, borderColor: theme.border }]} />
+    {failed ? <Text accessibilityRole="alert" style={[styles.meta, { color: theme.text }]}>{copy.sendFailed}</Text> : null}
+    <View style={styles.row}>
+      <Chip label={busy ? copy.sending : armed ? copy.confirm : copy.send} active={armed} disabled={busy} onPress={() => void send()} theme={theme} />
+      <Chip label={copy.cancel} disabled={busy} onPress={() => { setOpen(false); setArmed(false); }} theme={theme} />
     </View>
   </View>;
 }
@@ -196,6 +261,22 @@ function ReportList({ copy, theme, locale }: { copy: Copy; theme: Theme; locale:
   </View>;
 }
 
+// Red banner while the AI Gateway has had Anthropic auth failures in the last 24 h; nothing otherwise
+// (also nothing when the check itself fails: the feedback and report lists show their own errors).
+function KeyAlarm({ copy, locale }: { copy: Copy; locale: string }) {
+  const [health, setHealth] = useState<ProviderAuthHealth | null>(null);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadAiHealth().then(result => { if (active) setHealth(result.providerAuth); }).catch(() => {});
+    return () => { active = false; };
+  }, []));
+  if (!health?.count || !health.firstAt) return null;
+  return <View accessibilityRole="alert" style={styles.alarm}>
+    <Text style={styles.alarmTitle}>{copy.keyRejected(health.count, when(health.firstAt, locale))}</Text>
+    <Text style={styles.alarmMeta}>{copy.keyDetail(health.readings, health.reportJobs, when(health.lastAt ?? health.firstAt, locale))}</Text>
+  </View>;
+}
+
 function Retry({ copy, theme, onPress }: { copy: Copy; theme: Theme; onPress: () => void }) {
   return <View style={styles.row}>
     <Text style={[styles.body, { color: theme.text }]}>{copy.failed}</Text>
@@ -204,6 +285,10 @@ function Retry({ copy, theme, onPress }: { copy: Copy; theme: Theme; onPress: ()
 }
 
 const styles = StyleSheet.create({
+  alarm: { borderRadius: 14, padding: 14, gap: 4, backgroundColor: '#B3261E', borderWidth: 1, borderColor: '#7A1712' },
+  alarmTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 21 },
+  alarmMeta: { color: '#FFE9E6', fontSize: 12 },
+  composer: { gap: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   content: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 18, gap: 12 },
   close: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 20 },

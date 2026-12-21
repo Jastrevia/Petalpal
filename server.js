@@ -74,7 +74,7 @@ import {
 import { ACCESSORY_ROWS, GARDEN_PETS, isPetFood } from "./lib/garden-pets.js";
 import { petalCardsEnabledFor } from "./lib/petal-cards.js";
 import { drawPetalCard, heavyCardsOn, PETAL_TOPIC_IDS, petalDrawsForMonth, todaysPetalDraw } from "./lib/petal-card-draw.js";
-import { petalReadingFor, requestPetalReading } from "./lib/petal-reading.js";
+import { petalReadingFor, petalWriteEventHint, requestPetalReading } from "./lib/petal-reading.js";
 import { listRedemptions, redeemCode, RedeemError } from "./lib/redeem-codes.js";
 import { fairyMomentCaptionsEnabled, fillFairyMomentCaptions } from "./lib/haiku-fairy-moment.js";
 import {
@@ -84,6 +84,8 @@ import {
   nextUnlockableFairy
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
+import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
+import { providerAuthFailures } from "./lib/ai-provider-health.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { OnboardingTutorialError, onboardingTutorialState, updateOnboardingTutorial } from "./lib/onboarding-tutorial.js";
 import { monthFromLocalDate, normalizeProgress } from "./lib/fairy-progress.js";
@@ -229,6 +231,13 @@ const billingWebhookRateLimit = rateLimit({
 // the app's own admission and general limiters, in express-rate-limit so code scanning sees the routes are limited.
 const friendGardenReadRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 120, standardHeaders: false, legacyHeaders: false, validate: false,
+  keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
+  handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
+});
+// The Staff page's Anthropic-key alarm (GET /moderation/ai-health): per account, on top of the staff gate and the
+// app's own limiters, in express-rate-limit so code scanning sees the route is limited.
+const staffHealthRateLimit = rateLimit({
+  windowMs: 60 * 1000, limit: 30, standardHeaders: false, legacyHeaders: false, validate: false,
   keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
   handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
 });
@@ -2362,10 +2371,18 @@ async function withPetalReading(userId, result) {
   if (result?.drawn) result.drawn.reading = await petalReadingState(userId, result.drawn.id);
   return result;
 }
+// Before today's draw, writeEventHint says the deeper reading has no Event from the last seven days to draw on
+// (the app suggests writing one). Extra like the reading: if it cannot be worked out, it is left off.
+async function withWriteEventHint(userId, result) {
+  if (!result || result.drawn) return result;
+  try { if (await petalWriteEventHint(prisma, { userId, now: new Date() })) result.writeEventHint = true; }
+  catch (error) { logServerError("petal write-event hint error", error); }
+  return result;
+}
 app.get("/api/petal-cards/today", petalDrawRoute("GET /api/petal-cards/today",
   // ?deck=full: an app that sends a topic and has art for all 78; an older app keeps its 69-card deck.
-  async req => withPetalReading(req.auth.userId, await todaysPetalDraw(prisma,
-    { userId: req.auth.userId, now: new Date(), heavy: req.query.deck === "full" && heavyCardsOn() }))));
+  async req => withWriteEventHint(req.auth.userId, await withPetalReading(req.auth.userId, await todaysPetalDraw(prisma,
+    { userId: req.auth.userId, now: new Date(), heavy: req.query.deck === "full" && heavyCardsOn() })))));
 
 app.post("/api/petal-cards/draw", allowBodyFields(["position", "topic"]), (req, res, next) => {
   const { position, topic } = req.body ?? {};
@@ -3416,9 +3433,20 @@ app.post("/feedback", async (req, res) => {
 
 // Staff page (behind the /moderation gate in lib/social-safety.js: MODERATOR_FIREBASE_UIDS).
 app.get("/moderation/me", (req, res) => res.json({ staff: true }));
+// Rejected-Anthropic-key alarm for the Staff page banner (lib/ai-provider-health.js): counts and times only.
+app.get("/moderation/ai-health", staffHealthRateLimit, async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: "Invalid query" });
+  try { return res.json({ providerAuth: await providerAuthFailures(prisma) }); }
+  catch (error) {
+    logServerError("GET /moderation/ai-health error", { name: error?.name, code: error?.code });
+    return res.status(500).json({ error: "Failed to load AI health" });
+  }
+});
 app.get("/moderation/feedback", async (req, res) => {
   try {
-    return res.json(await listFeedback(prisma, req.query));
+    const page = await listFeedback(prisma, req.query);
+    // Whether each item's staff letter (lib/mail-letters.js) went out and was opened.
+    return res.json({ ...page, letters: await staffLetterStates(prisma, page.items.map(item => item.id)) });
   } catch (error) {
     if (error instanceof FeedbackError) return res.status(error.status).json({ error: error.message });
     logServerError("GET /moderation/feedback error", { name: error?.name, code: error?.code });
@@ -3432,6 +3460,16 @@ app.post("/moderation/feedback/:feedbackId", async (req, res) => {
     if (error instanceof FeedbackError) return res.status(error.status).json({ error: error.message });
     logServerError("POST /moderation/feedback error", { name: error?.name, code: error?.code });
     return res.status(500).json({ error: "Failed to update feedback" });
+  }
+});
+// A letter with a gift to the person behind one feedback item (one per item; lib/mail-letters.js).
+app.post("/moderation/feedback/:feedbackId/letter", allowBodyFields(["template", "gift", "note"]), async (req, res) => {
+  try {
+    return res.json(await sendStaffLetter(prisma, { feedbackId: req.params.feedbackId, body: req.body }));
+  } catch (error) {
+    if (error instanceof MailError) return res.status(error.status).json({ error: error.message, code: error.code });
+    logServerError("POST /moderation/feedback letter error", { name: error?.name, code: error?.code });
+    return res.status(500).json({ error: "Failed to send the letter" });
   }
 });
 

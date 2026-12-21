@@ -6,8 +6,8 @@ import { apiRequest, type ApiError } from '../services/api';
 import { useAuth } from '../services/auth';
 import { createEvent, deleteEvent, eventFlowers, loadFlowersToday, plantingRecord, readEvent,
   type BackendFlower, type EventResponse, type FlowersToday, type PrimaryMood } from '../services/events';
-import { clearEventDraft, loadEventDraft, saveEventDraft, settleDraftFlower, unfinishedEventFlower,
-  type EventDraft, type EventDraftStep } from '../services/eventDraft';
+import { clearEventDraft, draftAnswered, loadAnsweredDrafts, loadEventDraft, markDraftsAnswered, saveEventDraft, settleDraftFlower,
+  unfinishedEventFlower, unplantedEventFlowers, type EventDraft, type EventDraftStep } from '../services/eventDraft';
 import { answerQuestion } from '../services/reflections';
 import { takeAnswer } from '../services/questionAnswer';
 
@@ -45,7 +45,7 @@ export function useEventJournal(onGardenChanged?: () => void) {
   }, [session]);
 
   // An unfinished Event (services/eventDraft.ts): asked about once, when the Event flow opens,
-  // before a new Event starts. A draft is never a planted flower.
+  // before a new Event starts. Once answered it is never asked about again. A draft is never a planted flower.
   const [draftPrompt, setDraftPrompt] = useState<EventDraft | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
   // Until the unfinished Event has been looked up, the empty new form must not overwrite it.
@@ -55,8 +55,9 @@ export function useEventJournal(onGardenChanged?: () => void) {
     const memory = loadEventDraft(ownerId);
     if (memory) {
       const flower = memory.flowerId ? remote.find(item => item.id === memory.flowerId) : undefined;
-      if (memory.flowerId ? flower && flower.worldX == null : memory.content.trim() || memory.mood) return memory;
-      clearEventDraft(ownerId); // Planted, deleted or empty since: nothing is unfinished.
+      if (memory.flowerId ? flower && flower.worldX == null : memory.content.trim() || memory.mood) {
+        if (!draftAnswered(ownerId, memory)) return memory; // Answered already: never asked again.
+      } else clearEventDraft(ownerId); // Planted, deleted or empty since: nothing is unfinished.
     }
     const unfinished = unfinishedEventFlower(remote);
     return unfinished?.sourceEventId ? { step: 'review', content: '', mood: null,
@@ -64,12 +65,19 @@ export function useEventJournal(onGardenChanged?: () => void) {
   }, [ownerId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first refresh on mount; refresh() is shared with the screen's own reloads
-    void refresh().then(remote => {
+    void Promise.all([refresh(), loadAnsweredDrafts(ownerId)]).then(([remote]) => {
       if (!mounted.current || draftChecked.current) return;
       draftChecked.current = true;
       // The first-time tour runs its own Event; it is never interrupted by this question.
-      // Offline, only this session's own draft can be offered.
-      if (!onboardingActive()) setDraftPrompt(remote ? resolveDraft(remote) : loadEventDraft(ownerId));
+      if (!onboardingActive()) {
+        // Text the owner already chose to continue comes back as it was, without asking again.
+        const memory = loadEventDraft(ownerId);
+        if (memory?.step === 'editing' && draftAnswered(ownerId, memory) && (memory.content.trim() || memory.mood)) {
+          setContent(memory.content); setMood(memory.mood);
+        }
+        // Offline, only this session's own draft can be offered.
+        setDraftPrompt(remote ? resolveDraft(remote) : memory && !draftAnswered(ownerId, memory) ? memory : null);
+      }
       setDraftReady(true);
     });
   }, [refresh, resolveDraft, ownerId]);
@@ -165,6 +173,7 @@ export function useEventJournal(onGardenChanged?: () => void) {
   async function continueDraft(): Promise<{ step: EventDraftStep; flower?: BackendFlower } | null> {
     const draft = draftPrompt;
     if (!draft || draftBusy) return null;
+    markDraftsAnswered(ownerId, draft, unplantedEventFlowers(flowers).map(flower => flower.id));
     if (draft.step === 'editing' || !draft.eventId) {
       setContent(draft.content); setMood(draft.mood); setDraftPrompt(null);
       return { step: 'editing' };
@@ -186,6 +195,7 @@ export function useEventJournal(onGardenChanged?: () => void) {
   async function discardDraft(): Promise<boolean> {
     const draft = draftPrompt;
     if (!draft || draftBusy || !ownerId) return false;
+    markDraftsAnswered(ownerId, draft, unplantedEventFlowers(flowers).map(flower => flower.id));
     setDraftBusy(true); setError('');
     try {
       if (draft.eventId) {

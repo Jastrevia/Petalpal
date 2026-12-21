@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { dailyDeck, drawPetalCard, reversedAt } from "../../lib/petal-card-draw.js";
-import { PETAL_READING_MODEL_ID, petalReadingFor, requestPetalReading, validPetalReading } from "../../lib/petal-reading.js";
+import { PETAL_READING_MODEL_ID, petalReadingFor, petalWriteEventHint, requestPetalReading, validPetalReading } from "../../lib/petal-reading.js";
 
 const ZH = ["死神正位说的是结束与转变：骑着白马的身影慢慢走过，远处的太阳正在升起，一段旧的故事走到尽头，空出来的地方正好留给新的东西。",
   "放在今天的运势里，它像是在提醒你，可以轻轻放下一件拖了很久的小事。这几天你常常选「安静」，也许心里已经在为改变腾出地方了。",
@@ -80,7 +80,9 @@ async function fixture(t, { personalization = true, aiProcessing = true, locale 
     subscriptionEntitlement: { findUnique: ({ where }) => one(db, `SELECT * FROM "SubscriptionEntitlement" WHERE "userId"=$1`, [where.userId]) },
     event: { findMany: async ({ where }) => (await db.query(`SELECT "primaryGardenMood" FROM "Event" WHERE "ownerId"=$1
       AND "localDate">=$2 AND "localDate"<=$3 AND "primaryGardenMood" = ANY($4)`,
-      [where.ownerId, where.localDate.gte, where.localDate.lte, where.primaryGardenMood.in])).rows },
+      [where.ownerId, where.localDate.gte, where.localDate.lte, where.primaryGardenMood.in])).rows,
+      count: async ({ where }) => Number((await db.query(`SELECT count(*)::int AS n FROM "Event" WHERE "ownerId"=$1
+        AND "localDate">=$2 AND "localDate"<=$3`, [where.ownerId, where.localDate.gte, where.localDate.lte])).rows[0].n) },
     petalCardDraw: {
       findMany: async ({ where, take }) => (await db.query(`SELECT * FROM "PetalCardDraw" WHERE "userId"=$1 AND "localDate"<$2
         ORDER BY "localDate" DESC LIMIT $3`, [where.userId, where.localDate.lt, take])).rows,
@@ -278,9 +280,12 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
     INSERT INTO "Event" VALUES ('b1','bob','2026-10-29','QUIET_BLOOM','private'), ('b2','bob','2026-10-28','SUNNY_BLOOM','private');`);
   const env = { ...enabled, AI_PETAL_READING_AGENT: "true", AI_PETAL_READING_DAILY_LIMIT: "10", AI_TAROT_PLAN_DAILY_LIMIT: "10", AI_PETAL_READING_DEEP_DAILY_LIMIT: "10" };
   const searches = [];
-  const retrieval = { retrieve: async args => { searches.push(args); return [
+  // Honors dateFrom like the real search (Event.occurredAt on or after it).
+  const stored = [
     { id: "mem-1", ownerId: "bob", summary: "Finished the poster for the club fair after two late nights.", eventDate: new Date("2026-10-28T19:00:00Z") },
-    { id: "mem-x", ownerId: "alice", summary: "SOMEONE ELSE", eventDate: new Date("2026-10-27T19:00:00Z") }]; } };
+    { id: "mem-x", ownerId: "alice", summary: "SOMEONE ELSE", eventDate: new Date("2026-10-27T19:00:00Z") },
+    { id: "mem-old", ownerId: "bob", summary: "Moved into the new flat near campus.", eventDate: new Date("2026-09-15T19:00:00Z") }];
+  const retrieval = { retrieve: async args => { searches.push(args); return stored.filter(m => !args.dateFrom || m.eventDate >= args.dateFrom); } };
   let cite = ["m1"];
   f.respond(() => {
     const body = f.calls.at(-1);
@@ -300,9 +305,13 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
   const [plan, write] = f.calls.map(call => JSON.parse(call.messages[0].content));
   assert.deepEqual(Object.keys(plan).sort(), ["c", "l", "q", "tools"], "the plan sees only the card, topic and tool list");
   assert.doesNotMatch(JSON.stringify(f.calls[0]), /poster|private/);
-  assert.deepEqual(searches, [{ identity: { userId: "bob" }, query: "work and study", take: 3 }]);
+  // The last seven Vancouver dates first (from 24 Oct 00:00 local = 07:00 UTC), then older moments fill the rest.
+  assert.deepEqual(searches, [{ identity: { userId: "bob" }, query: "work and study", take: 3, dateFrom: new Date("2026-10-24T07:00:00Z") },
+    { identity: { userId: "bob" }, query: "work and study", take: 3 }]);
   const tools = Object.fromEntries(write.t.map(item => [item.tool, item]));
-  assert.deepEqual(tools.memory_search.memories, [{ id: "m1", s: "Finished the poster for the club fair after two late nights." }], "another owner's memory is dropped");
+  assert.deepEqual(tools.memory_search.memories, [{ id: "m1", s: "Finished the poster for the club fair after two late nights.", recent: true },
+    { id: "m2", s: "Moved into the new flat near campus.", recent: false }], "recent first and marked; another owner's memory is dropped");
+  assert.match(f.calls[1].system?.[0]?.text ?? JSON.stringify(f.calls[1].system ?? ""), /Prefer recent memories/);
   assert.equal(tools.past_readings.past.length, 1);
   assert.equal(Object.values(tools.mood_stats.moods).reduce((a, b) => a + b, 0), 2);
   assert.doesNotMatch(JSON.stringify(write), /mem-1|SOMEONE ELSE/, "memory ids and other owners never reach the model");
@@ -316,6 +325,12 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
   assert.equal(fallback.status, "READY");
   assert.deepEqual(fallback.sources, []);
   assert.deepEqual(f.calls.map(call => call.model), ["claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-5"]);
+  const fallbacks = (await f.pg.query(`SELECT "outcome", "actorUserId", "targetSafeId", "reasonCode" FROM "AuditEvent"
+    WHERE "eventType"='TAROT_AGENT_FALLBACK'`)).rows;
+  assert.deepEqual(fallbacks, [{ outcome: "FALLBACK", actorUserId: null, targetSafeId: null, reasonCode: "WRITE_AI_GATEWAY_GROUNDING_FAILED" }],
+    "why the deeper reading fell back is kept, with no owner or draw id");
+  assert.equal((await f.pg.query(`SELECT 1 FROM "AuditEvent" WHERE "eventType"='PETAL_READING_FAILED'`)).rows.length, 0,
+    "a fallback is not a failed reading");
 
   // Agent off, or no memory consent: the plain reading only.
   await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=false WHERE "userId"='bob'`);
@@ -323,4 +338,46 @@ test("VIP agent reading: plan, owner-scoped tools, grounded citations; a bad cit
   f.calls.length = 0;
   await ask(f, env, "bob", day(2), retrieval);
   assert.deepEqual(f.calls.map(call => call.model), ["claude-opus-5-5"]);
+});
+
+// Before VIP is on sale, the team can try the deeper reading with their own accounts: listed in
+// AI_PETAL_READING_AGENT_OWNER_IDS, with full memory consent. Anyone not listed and not VIP gets the plain reading.
+test("listed test accounts get the deeper reading without VIP", async (t) => {
+  const f = await fixture(t);
+  await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=true WHERE "userId"='alice'`);
+  const retrieval = { retrieve: async () => [{ id: "mem-a", ownerId: "alice", summary: "Walked home slowly after the exam.", eventDate: new Date("2026-10-28T19:00:00Z") }] };
+  f.respond(() => {
+    const body = f.calls.at(-1);
+    const reply = data => Response.json({ model: body.model, type: "message", role: "assistant", stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(data) }], usage: { input_tokens: 500, output_tokens: 200 } });
+    if (body.model === "claude-haiku-5-5") return reply({ calls: [{ tool: "memory_search", days: 7, query: "exam", count: 1 }] });
+    return body.output_config.format.schema.required.includes("s") ? reply({ p: ZH, s: ["m1"] }) : reply({ p: ZH });
+  });
+  const base = { ...enabled, AI_PETAL_READING_AGENT: "true", AI_PETAL_READING_DAILY_LIMIT: "10", AI_TAROT_PLAN_DAILY_LIMIT: "10", AI_PETAL_READING_DEEP_DAILY_LIMIT: "10" };
+  await f.draw("alice", 1, "WORK");
+  const plain = await ask(f, base, "alice", NOW, retrieval);
+  assert.deepEqual(f.calls.map(call => call.model), ["claude-opus-5-5"], "not listed, not VIP: plain reading");
+  assert.deepEqual(plain.sources, []);
+  f.calls.length = 0;
+  await f.draw("alice", 2, "WORK", day(1));
+  const deep = await ask(f, { ...base, AI_PETAL_READING_AGENT_OWNER_IDS: "someone,alice" }, "alice", day(1), retrieval);
+  assert.deepEqual(f.calls.map(call => call.model), ["claude-haiku-5-5", "claude-opus-5-5"]);
+  assert.deepEqual(deep.sources, [{ kind: "MEMORY", eventDate: "2026-10-28" }]);
+});
+
+// Before the draw: a deeper-reading owner with no Event in the last seven local dates is told so, once the app asks.
+test("write-an-Event hint: only for the deeper reading, only with no Event in the last seven local days", async (t) => {
+  const f = await fixture(t);
+  await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=true WHERE "userId"='alice'`);
+  const env = { ...enabled, AI_PETAL_READING_AGENT: "true", AI_PETAL_READING_AGENT_OWNER_IDS: "alice" };
+  const hint = (e = env, now = NOW, userId = "alice") => petalWriteEventHint(f.prisma, { userId, env: e, now });
+  assert.equal(await hint(), false, "an Event on 29 Oct is inside 24-30 Oct");
+  // 5 Nov in Vancouver: the window is 30 Oct - 5 Nov, with no Event.
+  assert.equal(await hint(env, day(6)), true);
+  // 4 Nov: the window opens on 29 Oct, the day of the last Event.
+  assert.equal(await hint(env, day(5)), false);
+  assert.equal(await hint({ ...env, AI_PETAL_READING_AGENT: undefined }, day(6)), false, "agent off");
+  assert.equal(await hint({ ...env, AI_PETAL_READING_AGENT_OWNER_IDS: "" }, day(6)), false, "not listed and not VIP");
+  await f.pg.exec(`UPDATE "AiConsent" SET "memoryEnabled"=false WHERE "userId"='alice'`);
+  assert.equal(await hint(env, day(6)), false, "no Long-term Memory: the plain reading, no hint");
 });

@@ -190,13 +190,11 @@ function GoogleIcon({ size = 17 }: { size?: number }) {
 
 // In the language of the English | 中文 switch on the create-account page (services/signedOutLocale).
 const LOGIN_COPIES = {
-  zh: { label: '用户名 / PP 号', placeholder: '你的名字或 PP 号', missing: '请输入用户名或 PP 号',
-    forgot: '密码只能通过已连接的邮箱重置：请在上面输入你的邮箱，再点“忘记密码”。',
+  zh: { label: '用户名 / PP 号 / 邮箱', placeholder: '你的名字、PP 号或邮箱', missing: '请输入用户名、PP 号或邮箱',
     welcome: '这里永远欢迎你。', password: '密码', passwordPlaceholder: '输入你的密码', passwordMissing: '请输入密码',
     showPassword: '显示密码', hidePassword: '隐藏密码', opening: '正在打开…', logIn: '登录', or: '或',
     apple: '使用 Apple 继续', google: '使用 Google 继续', forgotPassword: '忘记密码？', createAccount: '创建账号' },
-  en: { label: 'Username / PP number', placeholder: 'Your name or PP number', missing: 'Please enter your username or PP number',
-    forgot: 'A password can only be reset through a connected email: enter that email above, then tap Forgot password.',
+  en: { label: 'Username, PP number or email', placeholder: 'Your name, PP number or email', missing: 'Please enter your username, PP number or email',
     welcome: 'You’re always welcome here.', password: 'Password', passwordPlaceholder: 'Enter your password',
     passwordMissing: 'Please enter your password', showPassword: 'Show password', hidePassword: 'Hide password',
     opening: 'Opening…', logIn: 'Log In', or: 'or', apple: 'Continue with Apple', google: 'Continue with Google',
@@ -212,8 +210,8 @@ export interface LoginPreviewPageProps {
   /** Real sign-in from AuthGate (name, PP number or connected email, with the password). Without it the page stays the DEV-only simulation. */
   onSignIn?: (email: string, password: string) => Promise<void>;
   onCreateAccount?: () => void;
-  /** Real Firebase password-reset email for the address in the field. */
-  onForgotPassword?: (email: string) => Promise<void>;
+  /** Opens the real forgot-password page (its own email field), with what was typed in the login field. */
+  onForgotPassword?: (login: string) => void;
   authError?: string;
   authMessage?: string;
   /** Shown at the end of the invitation card (Terms, Privacy and support links). */
@@ -403,24 +401,16 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
     setBannerNotice({type:'info',title:'Preview only',message:'Authentication is not connected. No credentials were sent. Use the explicitly labeled DEV control to preview the entrance.'});
   }, [validateForm, onSignIn, signingIn, email, password]);
 
-  // Forgot password: a real reset email when AuthGate provides it, otherwise the preview notice.
-  const [sendingReset, setSendingReset] = useState(false);
-  const handleForgotPassword = useCallback(async () => {
-    if (onForgotPassword) {
-      if (sendingReset) return;
-      // A password can only be reset through a connected email: there is nowhere else to send the link.
-      if (!/^[^\s@]+@[^\s@]+$/.test(email.trim())) { setEmailError(LOGIN_COPY.forgot); return; }
-      setEmailError(null); setBannerNotice(null); setDismissedAuth(null); setSendingReset(true);
-      try { await onForgotPassword(email.trim()); } finally { setSendingReset(false); }
-      return;
-    }
+  // Forgot password: AuthGate's own page, with an email field and what happens next; otherwise the preview notice.
+  const handleForgotPassword = useCallback(() => {
+    if (onForgotPassword) { onForgotPassword(email.trim()); return; }
     setBannerNotice({
       type: 'info',
       title: 'Password Whispers',
       message:
         'Password recovery instructions will be softly delivered to your garden email once connected to the mail service.',
     });
-  }, [onForgotPassword, sendingReset, email]);
+  }, [onForgotPassword, email]);
 
   // Social login handlers
   const handleAppleSignIn = useCallback(() => {
@@ -788,8 +778,8 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                   {(!live || onForgotPassword) && <Pressable
                     hitSlop={8}
                     accessibilityRole="button"
-                    disabled={isSubmitting || sendingReset}
-                    onPress={() => void handleForgotPassword()}
+                    disabled={isSubmitting}
+                    onPress={handleForgotPassword}
                     style={({ pressed }) => [
                       styles.linkPressable,
                       pressed && styles.linkPressed,

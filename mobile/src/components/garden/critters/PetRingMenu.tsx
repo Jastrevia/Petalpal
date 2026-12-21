@@ -27,13 +27,13 @@ const COPY = {
   en: { feed: 'Feed', pat: 'Pat', dress: 'Dress up', back: 'Back', close: 'Close the menu', closeShort: 'Close', loading: 'Opening…',
     shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants' } as Record<Shelf, string>,
     noFood: 'No food yet: check-ins and new Bond levels bring some.', noneLeft: 'None left',
-    locked: 'Opens at a higher Bond level', takeOff: 'Tap a worn piece again to take it off',
+    locked: 'Opens at a higher Bond level', opensAt: (level: number) => `Opens at Bond Lv ${level}`, takeOff: 'Tap a worn piece again to take it off',
     hidden: 'not shown', failed: "That didn't go through. Try again.", off: 'Pets are not open for this account yet.',
     up: 'Scroll up', down: 'Scroll down', worn: 'worn', lockedShort: 'locked', notYet: 'Almost ready. Check back soon.' },
   'zh-Hans': { feed: '喂食', pat: '摸头', dress: '换装', back: '返回', close: '关闭菜单', closeShort: '关闭', loading: '正在打开…',
     shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰' } as Record<Shelf, string>,
     noFood: '还没有食物：每天签到、亲密度升级都会得到。', noneLeft: '吃完了',
-    locked: '亲密度升级后打开', takeOff: '再点一次穿着的那件就脱下',
+    locked: '亲密度升级后打开', opensAt: (level: number) => `亲密度 Lv ${level} 开放`, takeOff: '再点一次穿着的那件就脱下',
     hidden: '暂不显示', failed: '没有成功，再试一次。', off: '这个账号还没有开放宠物。',
     up: '向上翻', down: '向下翻', worn: '穿着', lockedShort: '未打开', notYet: '这里马上就准备好了，稍后再来看看。' },
 };
@@ -143,7 +143,7 @@ export default memo(function PetRingMenu({ petId, pet, viewport, locale, onClose
     if (busy || !pets) return;
     if (!(petId in pets.outfits)) { setNote(copy.notYet); return; }
     const next = outfitWith(pets.outfits[petId] ?? null, piece);
-    if (!next) { setNote(copy.locked); return; }
+    if (!next) { setNote(piece.opensAtLevel ? copy.opensAt(piece.opensAtLevel) : copy.locked); return; }
     setBusy(true); setNote(null);
     try {
       const { outfit } = await dressPet(petId, next);
@@ -279,7 +279,8 @@ function Panel({ layout, viewport, copy, locale, mode, pets, petId, busy, note, 
     : petShelf(forPet(pets, petId), shelf, petId, locale).map(piece => {
       const worn = isWorn(outfit, piece);
       return { key: piece.id, label: piece.name, icon: OWN_PIECE_ICONS[petId]?.[piece.id] ?? ACCESSORY_ICONS[piece.id], locked: !piece.unlocked, worn,
-        sub: worn && hidden.has(piece.id) ? copy.hidden : undefined, dim: !piece.unlocked,
+        // A locked piece says the level it opens at.
+        sub: worn && hidden.has(piece.id) ? copy.hidden : !piece.unlocked && piece.opensAtLevel ? `Lv ${piece.opensAtLevel}` : undefined, dim: !piece.unlocked,
         a11y: `${piece.name}${worn ? `, ${copy.worn}` : ''}${piece.unlocked ? '' : `, ${copy.lockedShort}`}`, onPress: known ? () => onDress(piece) : undefined };
     });
   const empty = pets && mode === 'feed' && pets.foods.every(food => food.count === 0) ? copy.noFood : null;

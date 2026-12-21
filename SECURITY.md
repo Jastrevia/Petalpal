@@ -13,7 +13,7 @@ Local branch `feat/w27-backend`; not deployed.
 Local branch `feat/w27-backend`; not deployed.
 
 - `POST /feedback` stores feedback for the signed-in account only (field allowlist, 2,000 characters, 5 per account per day). A reply email is stored only when the person typed one. Rows are deleted with the account (cascade).
-- Staff routes (`GET /moderation/me`, `GET /moderation/feedback`, `POST /moderation/feedback/:id`) sit behind the existing `/moderation` gate (`MODERATOR_FIREBASE_UIDS`, empty denies everyone). The staff list shows display name and PP number, never account email.
+- Staff routes (`GET /moderation/me`, `GET /moderation/feedback`, `POST /moderation/feedback/:id`, `POST /moderation/feedback/:id/letter`) sit behind the existing `/moderation` gate (`MODERATOR_FIREBASE_UIDS`, empty denies everyone). The staff list shows display name and PP number, never account email. A staff letter goes only to the account that sent that feedback item, at most one per item; its note is plain text (at most 300 characters, no control characters) shown as text in the app, and its gift is one of the fixed `STAFF_GIFTS` presets (treats, or a Bloom avatar), never AI uses or paid features.
 - Team-channel pings (`STAFF_NOTIFY_WEBHOOK_URL`, https only) carry only the kind and category; no user text, identity or ids leave the backend. Failures never fail the user's request.
 - **Open:** the privacy policy should say feedback is stored and read by the team.
 - **Evidence.** `test/back/app-feedback.test.js`; mobile `routePolicy`, `globalFeedbackSystem` tests. Not verified in a running app with a real staff account.
@@ -1767,6 +1767,15 @@ Scope: Security closure `2a4eb0b` (2026-09-16) → `8cf1a6e69f9f96bbbee8310c947b
 
 
 AI cost gate defaults (UTC-day windows, server-only): `AI_USER_DAILY_CALL_LIMIT=300`, `AI_GLOBAL_DAILY_CALL_LIMIT=10000`, `AI_PROVIDER_DAILY_CALL_LIMIT=10000`; `AI_WEEKLY_REPORT_DAILY_LIMIT=4`, `AI_MONTHLY_REPORT_DAILY_LIMIT=2`, `AI_EMBEDDING_GENERATION_DAILY_LIMIT=200`, `AI_EVENT_EMOTION_DAILY_LIMIT=100`, `AI_SPEECH_TRANSCRIPTION_DAILY_LIMIT=20`. Action limits count logical reservations; user/global/provider limits count reserved maximum external calls (reports 2, other actions 1). Nonnegative integers up to 1000000 only; zero disables that allowance and malformed configuration fails closed. Rejected reservations do not consume quota; attempted/ambiguous reservations remain charged. No input text, audio, model result, secret or provider credential is stored in this ledger.
+
+**Credential-rejection release (2026-12-16, `fix/ai-auth-reject-refund`, local):** the one exception to "no refund".
+When the provider answers a Gateway call with HTTP 401/403, no model ran and nothing is billed, so
+`PrismaAiCostGate.releaseRejectedReservation` sets that call's `AI_COST_RESERVED` and `AI_GATEWAY_USD_RESERVED` rows to
+`outcome='RELEASED'`, `reasonCode='0'`, and the per-action daily count skips released rows. It releases only a still-RESERVED
+row of the same owner with no `:usage` row, at most once; the rows stay, so the key can never be reserved again. Timeouts,
+transport errors, 429, 5xx, invalid output and a report's retrieval reservation are never released. Why: production
+petal readings failed on Opus with 401/403 from 2026-11-18, and the failed call used up the owner's daily try, so a
+retry returned `AI_QUOTA_EXCEEDED`. Tests: `test/back/ai-gateway.test.js`.
 
 ### Reconciled history and limits of evidence
 

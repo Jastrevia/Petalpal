@@ -14,7 +14,7 @@ import { renameGardenPet,
   dressGardenPet, fairyClosenessEnabledFor, fairyMomentsLockedByBond, feedGardenPet, gardenPets, listCheckIns, listKeepsakes, nextStreak, planKeepsakes,
   pointsToNextLevel, rewardFirstWeekPlanting
 } from "../../lib/fairy-closeness.js";
-import { DRESS_PIECES, PET_ACCESSORIES, PET_FOODS, unlockedPetPieces } from "../../lib/garden-pets.js";
+import { DRESS_FROM_LEVEL, DRESS_PIECES, LEVEL_UP_FOODS, PET_ACCESSORIES, PET_FOODS, petLevelRewards, unlockedPetPieces } from "../../lib/garden-pets.js";
 import { app } from "../../server.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -481,4 +481,34 @@ test("closeness routes", async (t) => {
     assert.equal((await call("/api/fairy/pets/rabbit/name", "PUT", { name: "Bun" })).status, 404);
     assert.equal((await call("/api/fairy/pets")).body.petNames.puppy.name, "Honey");
   });
+});
+
+test("Our Bond previews each level's pet rewards: the treats, and exactly the piece that level will open", () => {
+  for (const userId of ["user_1", "user_2", "user_long_id_3"]) {
+    const rewards = petLevelRewards(userId, 20, "zh-Hans");
+    assert.deepEqual(rewards.map(item => item.level), Array.from({ length: 19 }, (_, i) => i + 2));
+    assert.ok(rewards.every(item => item.foods === LEVEL_UP_FOODS));
+    const opened = unlockedPetPieces(userId, 20);
+    for (const item of rewards) {
+      if (item.level < DRESS_FROM_LEVEL || item.level >= DRESS_FROM_LEVEL + DRESS_PIECES.length) { assert.equal(item.piece, null); continue; }
+      const key = `${item.piece.petId}:${item.piece.id}`;
+      assert.equal(opened.get(key), item.level, "the preview names the piece the level really opens");
+      assert.equal(item.piece.name, PET_ACCESSORIES.find(piece => piece.id === item.piece.id).name["zh-Hans"]);
+    }
+    assert.equal(rewards.filter(item => item.piece).length, DRESS_PIECES.length);
+  }
+});
+
+test("the pets summary says the level every piece of each dog opens at, matching what the levels give", async () => {
+  const { petsSummary } = await import("../../lib/garden-pets.js");
+  const tx = { gardenPetFood: { findMany: async () => [] }, gardenPetOutfit: { findMany: async () => [] } };
+  const summary = await petsSummary(tx, { userId: "user_1", level: 5, locale: "en" });
+  const planned = unlockedPetPieces("user_1", 20);
+  for (const [petId, levels] of Object.entries(summary.pieceLevels)) {
+    assert.equal(Object.keys(levels).length, 6, petId);
+    for (const [id, level] of Object.entries(levels)) {
+      assert.equal(planned.get(`${petId}:${id}`), level);
+      assert.equal(summary.petPieces[petId][id], level <= 5 ? level : null, "opened exactly when its level is reached");
+    }
+  }
 });

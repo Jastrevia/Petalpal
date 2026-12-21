@@ -75,7 +75,12 @@
   // Synthetic staff data for the Staff page preview.
   const staffFeedback = [{ id: 'fbpreview0000', kind: 'BUG', subject: 'Swing stops', message: 'The swing stopped moving after I opened the mailbox twice.', replyEmail: null,
     route: '/', appVersion: '1.0.0', platform: 'ios', status: 'NEW', staffNote: null, createdAt: '2026-11-17T18:20:00.000Z', reviewedAt: null,
-    user: { name: 'Lily', accountId: 'PP20481024' } }];
+    user: { name: 'Lily', accountId: 'PP20481024' } },
+    { id: 'fbpreview0001', kind: 'FEATURE', subject: 'Calendar view', message: 'Could the garden calendar show which days I wrote an event?', replyEmail: null,
+      route: '/', appVersion: '1.0.0', platform: 'android', status: 'NEW', staffNote: null, createdAt: '2026-12-02T09:10:00.000Z', reviewedAt: null,
+      user: { name: 'Mo', accountId: 'PP30517733' } }];
+  // Staff letters already sent (lib/mail-letters.js staffLetterStates): the swing bug got a "sorry" letter.
+  const staffLetters = { fbpreview0000: { template: 'sorry', claimed: false } };
   let staffReports = [{ id: 'rpreview01', category: 'HARASSMENT', status: 'PENDING', createdAt: '2026-11-17T21:05:00.000Z', aiOutputKind: null, aiOutputId: null,
     reportedUserId: 'user_preview_mallory', messageId: 'mpreview01', message: { id: 'mpreview01', text: 'A rude synthetic garden message', author: 'Mallory' },
     reportedUser: { id: 'user_preview_mallory', name: 'Mallory', accountId: 'PP99990001' } },
@@ -391,10 +396,13 @@
           reading: { available: true, needsConsent: false, locked: false, freeLeft: 3, status: 'NONE' } };
         return json({ created: true, locale: preferredLocale, localDate, ...petalDrawn });
       }
-      // The reading: a canned one after a short wait (the real one is written by the model on the server).
+      // The reading: a canned one after a short wait (the real one is written by the model on the server). It looks like
+      // a VIP's deeper reading: the days of the saved moments it drew on and this week's count (docs/ai/TAROT_AGENT.md).
       if (p === '/api/petal-cards/reading' && method === 'POST') {
         if (!petalDrawn) return json({ error: 'Not found' }, 404);
-        petalDrawn.reading = { available: true, needsConsent: false, locked: false, freeLeft: 2, status: 'READY', paragraphs: petalZh ? [
+        const daysAgo = n => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+        petalDrawn.reading = { available: true, needsConsent: false, locked: false, freeLeft: null, weeklyLeft: 2, status: 'READY',
+          sources: [{ kind: 'MEMORY', eventDate: daysAgo(3) }, { kind: 'MEMORY', eventDate: daysAgo(9) }], paragraphs: petalZh ? [
           `逆位魔术师放在${petalDrawn.topicLabel}上，意思是你手上的条件其实够用，但力气用得比较散。想做的事不少，每一件都只推进了一点。`,
           '你现在可能同时开着好几件事，哪一件都放不下，也容易怀疑自己是不是准备得还不够。需要留意的是，问题多半不在能力，而在注意力被分得太细。',
           '可以试着今天只选一件已经开了头的事，把它做到一个能停下来的地方。也可以试着把其余的事写在纸上，先放到明天。'] : [
@@ -444,10 +452,39 @@
       // Mailbox state like lib/mailbox.js: read, then delete (only once read), for this owner only.
       // Kept for this browser tab (sessionStorage), so a reload shows what a real server would keep.
       if (p === '/mailbox/letters/state') return json({ read: Object.keys(mailbox).filter(id => mailbox[id] === 'read'), deleted: Object.keys(mailbox).filter(id => mailbox[id] === 'deleted') });
+      // Personal letters like lib/mail-letters.js, all five delivered at once so each can be looked at;
+      // a gift opens once and a letter with an unopened gift cannot be put away.
+      const series = [['mail-welcome-1', { foods: 10 }, 6], ['mail-welcome-2', { foods: 5 }, 5], ['mail-welcome-3', { avatarTier: 1 }, 4],
+        ['mail-welcome-4', { foods: 5 }, 2], ['mail-welcome-5', { avatarTier: 2 }, 0],
+        // Holiday letters (lib/holidays.js): last Mid-Autumn's, already opened, and a Christmas one to open.
+        ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }, 82, 'mid-autumn', 2026],
+        ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
+        // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
+        ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
+        [`mail-back-${day(2)}`, { foods: 5 }, 2],
+        ['mail-beta-beta-gift-2026-10', { avatarTier: 3, foods: 10 }, 1],
+        ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '你说的秋千问题，原因是打开两次信箱以后，秋千的动画没有重新开始。现在打开几次都会接着荡了。' }]];
+      if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
+        pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }; saveMailbox(); }
+      const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
+        const granted = mailbox[`gift:${id}`] ?? null;
+        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
+          ...(item[5] ? { details: item[5] } : {}) }; };
+      if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
+      const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
+      if (claim && method === 'POST') {
+        const letter = delivered(claim[1]);
+        if (!letter) return json({ error: 'Unsupported request' }, 400);
+        if (letter.claimed) return json({ created: false, letter });
+        mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
+          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.gift.pieces ?? [] } : {}) };
+        saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
+      }
       const mail = p.match(/^\/mailbox\/letters\/([^/]+)(\/read)?$/);
       if (mail && (method === 'PUT' || method === 'DELETE')) {
         const id = mail[1];
-        if (!/^letter-(garden-1|meadow-2|moonbed-3|friend-4|news-5)$/.test(id)) return json({ error: 'Unsupported request' }, 400);
+        if (!/^letter-(garden-1|meadow-2|moonbed-3|friend-4|news-5)$/.test(id) && !delivered(id)) return json({ error: 'Unsupported request' }, 400);
+        if (method === 'DELETE' && delivered(id) && !delivered(id).claimed) return json({ error: 'Open the gift before putting this letter away', code: 'GIFT_UNCLAIMED' }, 409);
         if (mail[2] && method === 'PUT') {
           if (mailbox[id] === 'deleted') return json({ error: 'Letter not found', code: 'LETTER_DELETED' }, 404);
           mailbox[id] = 'read'; saveMailbox(); return json({ letterId: id, read: true }, 200, 600);
@@ -577,7 +614,14 @@
       if (p === '/moderation/feedback') {
         const status = url.searchParams.get('status');
         const counts = { NEW: 0, READ: 0, DONE: 0 }; staffFeedback.forEach(item => { counts[item.status] += 1; });
-        return json({ items: staffFeedback.filter(item => !status || item.status === status), counts, nextBefore: null });
+        return json({ items: staffFeedback.filter(item => !status || item.status === status), counts, nextBefore: null, letters: staffLetters });
+      }
+      const staffLetter = p.match(/^\/moderation\/feedback\/([^/]+)\/letter$/);
+      if (staffLetter && method === 'POST') {
+        if (!staffFeedback.some(row => row.id === staffLetter[1])) return json({ error: 'Feedback not found', code: 'NOT_FOUND' }, 404);
+        if (staffLetters[staffLetter[1]]) return json({ error: 'A letter about this feedback was already sent', code: 'ALREADY_SENT' }, 409);
+        staffLetters[staffLetter[1]] = { template: request.template, claimed: false };
+        return json({ letterId: `mail-staff-${staffLetter[1]}`, sent: true }, 200, 600);
       }
       const feedbackItem = p.match(/^\/moderation\/feedback\/([^/]+)$/);
       if (feedbackItem && method === 'POST') {
@@ -640,11 +684,18 @@
         outfits: Object.fromEntries(['puppy', 'hedgehog', 'butterfly', 'rabbit', 'bluebird', 'maltese'].map(id => [id, petOutfits[id] || { hat: null, collar: null, pendant: null }])),
         // As the server (lib/garden-pets.js unlockedPetPieces): each pet's six pieces open one per level from Lv 4; a fixed sample here.
         accessories: petPieces.map(([id, row, en, zh]) => { const own = ['flower-sprig', 'golden-circlet', 'crystal-drop', 'crystal-spire', 'petal-capelet', 'midnight-cape'].includes(id);
-          return { id, row, collection: 'light', name: user.preferredLocale === 'zh-Hans' ? zh : en, unlocked: own, unlockedAtLevel: own ? 4 : null }; }),
+          const noble = ['starlit-plume-cap', 'midnight-hood', 'golden-circlet', 'voyager-goggles', 'laurel-crown', 'star-capelet', 'midnight-cape', 'gilded-wing-collar', 'star-mantle',
+            'compass-star', 'crescent-crystal', 'gilded-tome', 'noble-lantern', 'hourglass', 'crystal-spire', 'gilded-feather'].includes(id);
+          return { id, row, collection: noble ? 'noble' : 'light', name: user.preferredLocale === 'zh-Hans' ? zh : en, unlocked: own, unlockedAtLevel: own ? 4 : null }; }),
         petPieces: { puppy: { 'flower-sprig': 4, 'golden-circlet': 9, 'crystal-drop': 5, 'crystal-spire': 11, 'petal-capelet': 14, 'midnight-cape': null },
           maltese: { 'flower-sprig': 7, 'golden-circlet': null, 'crystal-drop': 6, 'crystal-spire': 13, 'petal-capelet': 10, 'midnight-cape': 15 } },
+        // The level each piece opens at (lib/garden-pets.js pieceLevels), so a locked one can say when.
+        pieceLevels: { puppy: { 'flower-sprig': 4, 'golden-circlet': 9, 'crystal-drop': 5, 'crystal-spire': 11, 'petal-capelet': 14, 'midnight-cape': 12 },
+          maltese: { 'flower-sprig': 7, 'golden-circlet': 8, 'crystal-drop': 6, 'crystal-spire': 13, 'petal-capelet': 10, 'midnight-cape': 15 } },
         petNames: Object.fromEntries(['puppy', 'maltese'].map(id => [id, petNames[id] || { name: null, nextRenameAt: null }])) });
-      if (p === '/api/petal-cards/today') return json({ locale: preferredLocale, localDate, deckSize: url.searchParams.get('deck') === 'full' ? 78 : 69, back: 'lilac', topics: petalTopics, drawn: petalDrawn });
+      // Before the draw the preview owner counts as a deeper-reading owner with no Event this week (the write-an-Event hint).
+      if (p === '/api/petal-cards/today') return json({ locale: preferredLocale, localDate, deckSize: url.searchParams.get('deck') === 'full' ? 78 : 69, back: 'lilac', topics: petalTopics, drawn: petalDrawn,
+        ...(petalDrawn ? {} : { writeEventHint: true }) });
       if (p === `/users/${friend}/garden-access`) return json({ canVisit: true });
       if (p === `/users/${friend}/garden`) return json({ owner: { id: friend }, flowers: [friendFlower] });
       if (p === `/users/${friend}/flowers/ff1`) return json(friendFlower);

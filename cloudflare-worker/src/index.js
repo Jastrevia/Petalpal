@@ -10,7 +10,7 @@ import {
   REPORT_NARRATIVE_LIMITS,
   REPORT_NARRATIVE_SECTION_KINDS
 } from "../../lib/report-narrative.js";
-import { REPORT_EVIDENCE_LIMITS } from "../../lib/report-foundation.js";
+import { REPORT_EVIDENCE_LIMITS } from "../../lib/report-evidence-limits.js";
 
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 const AI_JOB_ID = /^[A-Za-z0-9_-]{8,191}$/;
@@ -323,30 +323,42 @@ async function generateEventEmotions(request, env) {
   return json({ e: output.e });
 }
 
+// The models /v1/embedding may run. A request without `model` gets the English default, exactly as before.
+// bge-m3 (en + zh, for the deeper petal card reading) takes no pooling option; its dense vector is the CLS one.
+export const MULTILINGUAL_EMBEDDING_MODEL = "@cf/baai/bge-m3";
+const EMBEDDING_MODELS = Object.freeze({
+  [EMBEDDING_MODEL]: Object.freeze({ dimensions: 384, pooling: "mean", input: (text) => ({ text: [text], pooling: "mean" }) }),
+  [MULTILINGUAL_EMBEDDING_MODEL]: Object.freeze({ dimensions: 1024, pooling: "cls", input: (text) => ({ text: [text] }) })
+});
+
 async function generateEmbedding(request, env) {
   const body = await request.json().catch(() => null);
-  if (!body || Object.keys(body).some((key) => key !== "text") ||
-      typeof body.text !== "string" || !body.text.trim() || body.text.length > 8_500) {
+  if (!body || Object.keys(body).some((key) => key !== "text" && key !== "model") ||
+      typeof body.text !== "string" || !body.text.trim() || body.text.length > 8_500 ||
+      (body.model !== undefined && !Object.hasOwn(EMBEDDING_MODELS, body.model))) {
     return json({ error: "A bounded text input is required" }, 400);
   }
+  const model = body.model ?? EMBEDDING_MODEL;
+  const spec = EMBEDDING_MODELS[model];
   let result;
   try {
-    result = await env.AI.run(EMBEDDING_MODEL, { text: [body.text], pooling: "mean" });
+    result = await env.AI.run(model, spec.input(body.text));
   } catch (error) {
     console.error({ event: "embedding_inference_failed", code: "AI_RUN_FAILED",
       errorName: error instanceof Error ? error.name : "UnknownError" });
     return json({ error: "Embedding inference failed", code: "AI_RUN_FAILED" }, 502);
   }
-  const vector = result?.data?.[0];
-  if (!Array.isArray(result?.data) || result.data.length !== 1 ||
-      !Array.isArray(vector) || vector.length !== 384 ||
+  const rows = Array.isArray(result?.data) ? result.data : result?.response;
+  const vector = rows?.[0];
+  if (!Array.isArray(rows) || rows.length !== 1 ||
+      !Array.isArray(vector) || vector.length !== spec.dimensions ||
       vector.some((value) => typeof value !== "number" || !Number.isFinite(value)) ||
-      (result.shape && (result.shape[0] !== 1 || result.shape[1] !== 384)) ||
-      (result.pooling && result.pooling !== "mean")) {
+      (result.shape && (result.shape[0] !== 1 || result.shape[1] !== spec.dimensions)) ||
+      (result.pooling && result.pooling !== spec.pooling)) {
     console.error({ event: "embedding_inference_failed", code: "INVALID_OUTPUT" });
     return json({ error: "Embedding inference failed", code: "INVALID_OUTPUT" }, 502);
   }
-  return json({ vector, model: EMBEDDING_MODEL, pooling: "mean", dimensions: 384 });
+  return json({ vector, model, pooling: spec.pooling, dimensions: spec.dimensions });
 }
 
 async function transcribeSpeech(request, env) {
@@ -465,15 +477,20 @@ export default {
   },
   async scheduled(_event, env) {
     // Weekly reports the server writes from Sunday 23:59 local (off unless the backend's owner list is set).
-    const schedule = await fetch(executorUrl(env, "/internal/ai-jobs/schedule-weekly"), {
-      method: "POST", headers: { Authorization: `Bearer ${env.AI_JOB_EXECUTOR_TOKEN}`, "Content-Type": "application/json" },
-      body: "{}", signal: AbortSignal.timeout(120_000)
-    });
-    if (schedule.ok) {
-      const scheduled = await schedule.json();
-      if (Array.isArray(scheduled?.jobs) && scheduled.jobs.length <= 25 && scheduled.jobs.every(job => validJobEnvelope(job))) {
-        for (const job of scheduled.jobs) await env.AI_JOB_QUEUE.send({ jobId: job.jobId });
+    // Any failure here (network, timeout, a malformed answer) is logged and never stops the reconciliation below.
+    try {
+      const schedule = await fetch(executorUrl(env, "/internal/ai-jobs/schedule-weekly"), {
+        method: "POST", headers: { Authorization: `Bearer ${env.AI_JOB_EXECUTOR_TOKEN}`, "Content-Type": "application/json" },
+        body: "{}", signal: AbortSignal.timeout(120_000)
+      });
+      if (schedule.ok) {
+        const scheduled = await schedule.json();
+        if (Array.isArray(scheduled?.jobs) && scheduled.jobs.length <= 25 && scheduled.jobs.every(job => validJobEnvelope(job))) {
+          for (const job of scheduled.jobs) await env.AI_JOB_QUEUE.send({ jobId: job.jobId });
+        }
       }
+    } catch (error) {
+      console.error({ event: "weekly_schedule_failed", errorName: error instanceof Error ? error.name : "UnknownError" });
     }
     const response = await fetch(executorUrl(env, "/internal/ai-jobs/dispatchable"), {
       headers: { Authorization: `Bearer ${env.AI_JOB_EXECUTOR_TOKEN}` },

@@ -148,7 +148,9 @@ test("Cloudflare Cron enqueues only bounded opaque IDs from the authenticated re
     await cloudflareWorker.scheduled({}, env);
     assert.deepEqual(sent, [{ jobId: weeklyJob }, { jobId }], "server-written Weekly jobs first, then reconciliation");
     // The Weekly schedule failing, or answering with anything but bounded ids, never stops reconciliation.
-    for (const schedule of [() => new Response(null, { status: 503 }), () => Response.json({ jobs: [{ jobId, text: "private" }] })]) {
+    // Including a network error or timeout (fetch throws) and a body that is not JSON.
+    for (const schedule of [() => new Response(null, { status: 503 }), () => Response.json({ jobs: [{ jobId, text: "private" }] }),
+      () => { throw new TypeError("fetch failed"); }, () => new Response("not json", { status: 200 })]) {
       sent.length = 0;
       globalThis.fetch = async url => String(url).endsWith("/schedule-weekly") ? schedule() : Response.json({ jobs: [{ jobId }] });
       await cloudflareWorker.scheduled({}, env);

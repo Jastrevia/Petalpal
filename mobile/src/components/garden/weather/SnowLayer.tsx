@@ -60,7 +60,7 @@ function useDrifts(look: SharedValue<WeatherLook>, tint: number[], landOnly: boo
 
 /** Snow lying on everything painted before it (land, roads, the treehouse, swing and moon bed). */
 export function SnowGroundCover({ look, cameraTransform }: { look: SharedValue<WeatherLook>; cameraTransform: SharedValue<Transforms3d> }) {
-  const mask = useImage(require('../water/assets/water-surface-mask.png'));
+  const mask = useImage(require('../water/assets/water-surface-mask.webp'));
   const grey = useDrifts(look, SNOW_GREY, true), lift = useDrifts(look, SNOW_LIFT, true);
   if (!DRIFTS || !mask) return null;
   const water = <ImageShader image={mask} fit="fill" rect={rect(0, 0, 2400, 1800)} />;
@@ -86,7 +86,7 @@ export function Snowy({ children, cap = 9 }: { children: ReactNode; cap?: number
 }
 
 function SnowyCopy({ look, cap, children }: { look: SharedValue<WeatherLook>; cap: number; children: ReactNode }) {
-  const mask = useImage(require('../water/assets/water-surface-mask.png'));
+  const mask = useImage(require('../water/assets/water-surface-mask.webp'));
   const frost = useDrifts(look, [0.5, 0.5, 0.5, 0.5], false);
   const caps = useDrifts(look, [1, 1, 1, 1], false, 0.22);
   if (!DRIFTS || !mask) return <>{children}</>;

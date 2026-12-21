@@ -107,7 +107,7 @@ export function CloudShadowLayer({ look, seconds, travel, cameraTransform, day }
 
 /** Mist in the air over the Garden. */
 export function MistLayer({ look, seconds, travel, cameraTransform, night }: Omit<SkyProps, 'day'> & { night: SharedValue<number> }) {
-  const mask = useImage(require('../water/assets/water-surface-mask.png'));
+  const mask = useImage(require('../water/assets/water-surface-mask.webp'));
   const uniforms = useDerivedValue(() => ({
     drift: [travel.value * WIND_DIR.x, travel.value * WIND_DIR.y],
     density: look.value.fog,
