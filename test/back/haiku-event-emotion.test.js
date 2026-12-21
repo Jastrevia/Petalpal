@@ -333,7 +333,7 @@ test("final fence blocks deleted/changed/finalized Events and rolls back failed 
   assert.equal((await f.ledger()).length, 12);
 });
 
-test("two Flowers a day are taken by planting, not writing; four Events a day", async t => {
+test("two Flowers a day are taken by planting, not writing; as many Events a day as Flowers", async t => {
   const f = await fixture(t);
   await f.pg.exec(`CREATE TABLE "DailyFlowerQuota" ("userId" text,"localDate" varchar(10),"planted" integer NOT NULL DEFAULT 0,
     "updatedAt" timestamp(3) NOT NULL, PRIMARY KEY ("userId","localDate"))`);
@@ -363,25 +363,24 @@ test("two Flowers a day are taken by planting, not writing; four Events a day", 
     });
     return { status: response.status, data: await response.json() };
   };
-  const first = await save("quota-1"), second = await save("quota-2");
-  assert.ok(first.data.flower); assert.ok(second.data.flower);
-  assert.deepEqual(second.data.dailyFlowers, { limit: 2, planted: 0, limitReached: false }, "writing an Event takes no flower");
-  const replay = await save("quota-2");
-  assert.equal(replay.status, 200); assert.equal(replay.data.flower.id, second.data.flower.id);
-  const third = await save("quota-3");
-  assert.equal(third.status, 201);
-  assert.ok(third.data.flower, "a third Event's flower can wait to be planted");
+  const first = await save("quota-1");
+  assert.equal(first.status, 201); assert.ok(first.data.flower);
+  assert.deepEqual(first.data.dailyFlowers, { limit: 2, planted: 0, limitReached: false }, "writing an Event takes no flower");
+  const replay = await save("quota-1");
+  assert.equal(replay.status, 200); assert.equal(replay.data.flower.id, first.data.flower.id);
   assert.equal((await f.pg.query('SELECT * FROM "DailyFlowerQuota"')).rows.length, 0);
-  // With the day's plantings used, an Event is still saved but grows no flower.
+  // With the day's plantings used (flowers of earlier days' Events), an Event is still saved but grows no flower.
   await f.pg.query(`INSERT INTO "DailyFlowerQuota" VALUES ('alice',$1,2,CURRENT_TIMESTAMP)`, [first.data.event.localDate]);
-  const full = await save("quota-4");
+  const full = await save("quota-2");
   assert.equal(full.status, 201, "the Event itself is still saved");
   assert.equal(full.data.flower, null);
   assert.deepEqual(full.data.dailyFlowers, { limit: 2, planted: 2, limitReached: true });
-  // four Events a day: the fifth is refused before anything is written, and a replay is never counted.
-  const beyond = await save("quota-5");
+  // As many Events a day as flowers (2 without VIP): the third is refused before anything is
+  // written, and a replay is never counted.
+  const beyond = await save("quota-3");
   assert.equal(beyond.status, 429); assert.equal(beyond.data.code, "DAILY_EVENT_LIMIT");
-  assert.equal((await f.pg.query('SELECT count(*)::int AS n FROM "Event"')).rows[0].n, 4);
+  assert.match(beyond.data.error, /today's 2 Events/);
+  assert.equal((await f.pg.query('SELECT count(*)::int AS n FROM "Event"')).rows[0].n, 2);
   assert.equal((await save("quota-2")).status, 200);
 });
 

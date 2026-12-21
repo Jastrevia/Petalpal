@@ -172,7 +172,7 @@ import { apiDocsEnabled, assertAllowedOrigin, isAllowedOrigin, trustProxySetting
 import { assertIntegrationEnvironment } from "./lib/integration-environment.js";
 import { httpSecurity, securityHeaders, privateResponse } from "./lib/http-security.js";
 import { historyFlowerSelect, historyFlowerMetadata, sessionMetadata } from "./lib/history-metadata.js";
-import { DAILY_EVENT_LIMIT, flowerLimitEnabled, flowerPlantingOpen, flowerQuotaToday, reserveFlowerPlanting } from "./lib/flower-quota.js";
+import { flowerLimitEnabled, flowerPlantingOpen, flowerQuotaToday, reserveFlowerPlanting } from "./lib/flower-quota.js";
 import { catalogFor, ITEM_TYPES, itemContext } from "./lib/items.js";
 import { deleteLook, outfitFor, saveLook, WardrobeError, wardrobeFor, wearLook, wearPieces } from "./lib/fairy-wardrobe.js";
 import { LayoutError, layoutFor, saveLayout } from "./lib/garden-layout.js";
@@ -2353,8 +2353,9 @@ app.get("/api/flowers/today", async (req, res) => {
     const localDate = getLocalDate(normalizeTimezone(user.timezone) || "UTC");
     const flowers = await flowerQuotaToday(prisma, { userId: user.id, localDate, limit: await dailyFlowerLimitFor(prisma, user.id) });
     if (!flowerLimitEnabled()) return res.json(flowers);
+    // As many Events a day as flowers (2, VIP 3): lib/flower-quota.js.
     const written = await prisma.event.count({ where: { ownerId: user.id, localDate } });
-    res.json({ ...flowers, events: { limit: DAILY_EVENT_LIMIT, written, remaining: Math.max(0, DAILY_EVENT_LIMIT - written) } });
+    res.json({ ...flowers, events: { limit: flowers.limit, written, remaining: Math.max(0, flowers.limit - written) } });
   } catch (err) {
     logServerError("GET /api/flowers/today error", err);
     res.status(500).json({ error: "Failed to load today's flowers" });
@@ -2711,7 +2712,8 @@ app.post("/events", aiRateLimit, async (req, res) => {
       enrichmentPending: Boolean(primaryGardenMood),
       occurredAt: new Date(),
       idempotencyKey: req.get("idempotency-key"),
-      dailyEventLimit: flowerLimitEnabled() ? DAILY_EVENT_LIMIT : null
+      // As many Events a day as flowers (2, VIP 3): lib/flower-quota.js.
+      dailyEventLimit: flowerLimitEnabled() ? await dailyFlowerLimitFor(prisma, req.auth.userId) : null
     });
     transactionElapsedMs = Date.now() - transactionStartedAt;
     if (result.created) await rewardCloseness(req.auth.userId, "EVENT", result.event.id);

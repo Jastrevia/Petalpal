@@ -17,7 +17,7 @@ once 1.0 is through review (plan A, 2026-11-27).
 | Phone | Pinch zoom on phones (no −/+ under 600 pt); smaller butterfly, fairy bubble, treehouse hint; voice errors in Chinese; calendar opens today's petal card when closeness is off | `GardenScene.tsx`, `services/voiceErrors.ts` |
 | Reading | Reading fairy moves continuously | `fairy/reading/*` |
 | VIP | Me → PetalPal VIP and the membership sheet: Founding Member (US$10 once, limited) beside Monthly (US$3), store prices, restore, manage, Apple's terms | `features/VipMembership.tsx`, `services/billing.ts`, `services/purchases*.ts`, `lib/billing.js` (on main) |
-| Limits | A flower uses up the day only when planted; at most 4 Events a day (each is read by the AI); VIP keeps 3 flowers | `lib/flower-quota.js`, `lib/flower-placement.js`, `lib/ai-jobs.js` |
+| Limits | A flower uses up the day only when planted; as many Events a day as flowers, 2 (VIP 3) (was 4 until 2026-12-21); VIP keeps 3 flowers | `lib/flower-quota.js`, `lib/flower-placement.js`, `lib/ai-jobs.js` |
 | Launch safety | OTA hotfixes (EAS Update, `npm run hotfix`), crash reports (Sentry, app + backend, off without a DSN), live switches (`GET /app-config`: maintenance notice, minimum version, pause tarot), incident runbook | `services/otaUpdates.ts`, `services/monitoring*.ts`, `lib/app-config.js`, `lib/monitoring.js`, `docs/operations/INCIDENT_RUNBOOK.md` |
 | Security | Responses no longer name Express; 2026-11-08 review recorded | `server.js`, `SECURITY.md` |
 | Build | Xcode 27.2 EAS image, version 1.0.1, `.easignore` allowlist (~0.7 GB upload), ESLint installed and clean | `mobile/eas.json`, `.easignore` |
