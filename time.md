@@ -382,10 +382,10 @@ of [test/back/weekly-short.test.js](test/back/weekly-short.test.js).
   a third planting is refused) and the `two Flowers a day` test in
   [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js) (unplanted Events take
   nothing).
-- **Daily Event limit** (`DAILY_EVENT_LIMIT` in [lib/flower-quota.js](lib/flower-quota.js), same
-  switch): at most 4 Events per `Event.localDate`, because each is read by the AI. The next is refused
-  with 429 `DAILY_EVENT_LIMIT` before anything is written; an idempotent replay is never counted.
-  Journals are not limited. **VERIFIED:** `four Events a day` in
+- **Daily Event limit** (same switch; [lib/flower-quota.js](lib/flower-quota.js)): as many Events per
+  `Event.localDate` as the owner's daily flowers, 2 (VIP 3) (owner's decision 2026-12-21; was 4). The
+  next is refused with 429 `DAILY_EVENT_LIMIT` before anything is written; an idempotent replay is
+  never counted. Journals are not limited. **VERIFIED:** `as many Events a day as Flowers` in
   [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js).
 - **Flower land = month** ([lib/flower-placement.js](lib/flower-placement.js)): Garden lands 1–12
   are the months. `POST /users/:userId/flowers/:flowerId/placement` accepts only the land of the
