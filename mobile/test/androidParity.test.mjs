@@ -37,3 +37,14 @@ test('Android release manifest keeps backups off and template permissions blocke
   assert.deepEqual(android.blockedPermissions, ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_EXTERNAL_STORAGE',
     'android.permission.ACCESS_FINE_LOCATION']);
 });
+
+test('the Android test APK is the store app: production settings and checks, installable without a store', () => {
+  const { build } = JSON.parse(fs.readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
+  const apk = build['android-test'];
+  assert.equal(apk.android.buildType, 'apk');
+  assert.equal(apk.distribution, 'internal');
+  assert.equal(apk.environment, build.production.environment);
+  // Its own update channel, so a hotfix for released apps never reaches it by accident, or the other way round.
+  assert.notEqual(apk.channel, build.production.channel);
+  assert.match(fs.readFileSync(new URL('../app.config.js', import.meta.url), 'utf8'), /EAS_BUILD_PROFILE==='android-test'\|\|[^\n]*validateStoreEnvironment/);
+});

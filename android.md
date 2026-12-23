@@ -78,6 +78,20 @@ current `main`.
    that works after uninstall, UGC and AI-content reporting declarations — see
    `docs/release/STORE_SUBMISSION_CHECKLIST.md` "Google Play — additional gates".
 
+## Test APK for real phones (2026-12-23, branch `feat/android-test-apk`)
+`eas.json` profile `android-test`: the store app (production variables, the same store checks) as an
+installable APK on its own update channel. The `preview` profile cannot be used: its EAS environment is
+empty, so the app would have no API or Firebase. It talks to the PRODUCTION backend: use a test account.
+
+1. Owner approves the cloud build, then from `mobile/`:
+   `npx eas-cli build --platform android --profile android-test`. The first run asks to create an
+   Android keystore: let EAS create and keep it (do not delete it later).
+2. Download the APK from the build page.
+3. Samsung Remote Test Lab (free, real Galaxy phones in the browser, Samsung account needed):
+   https://developer.samsung.com/remotetestlab/devices . Start a phone, install the APK, go through the
+   list below. Heat cannot be judged there, and frame rate only roughly, because the picture is streamed.
+4. Remove the test account's sign-in from the remote phone (sign out, uninstall) before ending.
+
 ## Device acceptance (to do on Android, never by lowering quality)
 - [ ] Garden at full quality: frame rate at rest and while panning, phone temperature after
       10 minutes, memory; compare with and without the Skia budget patch (keep it only if it
@@ -97,6 +111,10 @@ current `main`.
 - [ ] Cold start time and the Garden loading screen on a mid-range phone.
 
 ## Log
+- 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config
+  (permissions and package checked in the generated manifest); `expo export --platform android` PASS,
+  362 MB in all, almost all pictures. Check Google Play's download size limit before a store release:
+  the pictures may need Play Asset Delivery. This does not stop the test APK. Still no Gradle build or device test.
 - 2026-12-16 — Branch `feat/android-release-v2` from `main` 8d392128: re-applied the 11-08 changes, Redeem a code
   web only, template monochrome icon removed, PetalPal splash (native + JS overlay), parity test.
   TypeScript 0 errors; androidParity + usabilityTesting tests pass; `expo export --platform android`
