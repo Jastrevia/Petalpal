@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
-import { Group, Image, Rect, useImage } from '@shopify/react-native-skia';
+import { Group, Image, Rect } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import type { SkImage } from '@shopify/react-native-skia';
 import GardenStaticPicture from './GardenStaticPicture';
@@ -12,13 +13,13 @@ import GardenShoreContact, { makeShoreCoverage } from './water/GardenShoreContac
 export const LandImages = createContext<ReadonlyMap<unknown, SkImage | null> | null>(null);
 export function GardenLandResources({ children, loadStore }: { children: ReactNode; loadStore: GardenLoadStore }) {
   const errors = useMemo(() => GARDEN_LANDS.slice(0, 7).map(land => () => loadStore.reportFailure(`island ${land.id}`)), [loadStore]);
-  const central = useImage(GARDEN_LANDS[0].source, errors[0]);
-  const upper = useImage(GARDEN_LANDS[1].source, errors[1]);
-  const june = useImage(GARDEN_LANDS[2].source, errors[2]);
-  const july = useImage(GARDEN_LANDS[3].source, errors[3]);
-  const august = useImage(GARDEN_LANDS[4].source, errors[4]);
-  const september = useImage(GARDEN_LANDS[5].source, errors[5]);
-  const autumn = useImage(GARDEN_LANDS[6].source, errors[6]);
+  const central = useGardenArt(GARDEN_LANDS[0].source, errors[0]);
+  const upper = useGardenArt(GARDEN_LANDS[1].source, errors[1]);
+  const june = useGardenArt(GARDEN_LANDS[2].source, errors[2]);
+  const july = useGardenArt(GARDEN_LANDS[3].source, errors[3]);
+  const august = useGardenArt(GARDEN_LANDS[4].source, errors[4]);
+  const september = useGardenArt(GARDEN_LANDS[5].source, errors[5]);
+  const autumn = useGardenArt(GARDEN_LANDS[6].source, errors[6]);
   const images = useMemo(() => new Map(GARDEN_LANDS.slice(0, 7).map((land, index) =>
     [land.source, [central, upper, june, july, august, september, autumn][index]])),
   [central, upper, june, july, august, september, autumn]);
@@ -30,7 +31,7 @@ export function GardenLandResources({ children, loadStore }: { children: ReactNo
 
 function Land({ land, selected, renderPass }: { land: GardenLand; selected: boolean; renderPass: 'shore' | 'land' }) {
   const shared = useContext(LandImages);
-  const fallback = useImage(shared?.has(land.source) ? null : land.source);
+  const fallback = useGardenArt(shared?.has(land.source) ? null : land.source);
   const image = shared?.has(land.source) ? shared.get(land.source) : fallback;
   const coverage = useMemo(() => renderPass === 'shore' && Platform.OS === 'web' && image ? makeShoreCoverage(image,land.width) : null, [image,land.width,renderPass]);
   const images = useMemo(() => image ? coverage ? [image,coverage] : [image] : [], [image,coverage]);

@@ -1,4 +1,5 @@
-import { Circle, Group, ImageShader, RadialGradient, Rect, Shader, Skia, useImage, vec, type SkImage } from '@shopify/react-native-skia';
+import { Circle, Group, ImageShader, RadialGradient, Rect, Shader, Skia, vec, type SkImage } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import type { SharedValue } from 'react-native-reanimated';
 import { TREEHOUSE_WIDTH, TREEHOUSE_HEIGHT, WINDOW_INTERIOR, LIBRARY_INTERIOR } from '../TreehouseEntity';
 import { SWING_WIDTH, SWING_HEIGHT, SWING_LAYER_REGISTRATION, LEFT_LANTERN_GLASS, RIGHT_LANTERN_GLASS } from '../SwingEntity';
@@ -68,9 +69,9 @@ export default function ExistingWindowLights({ light, treehouse, swing }: {
   light: SharedValue<number>; treehouse: { x: number; y: number; scale: number };
   swing: { x: number; y: number; scale: number; rotation: number };
 }) {
-  const tree = useImage(require('@/assets/garden/landmarks/treehouse/tree-base.webp'));
-  const lamps = useImage(require('@/assets/garden/landmarks/swing/lanterns.webp'));
-  const frame = useImage(require('@/assets/garden/landmarks/swing/frame-static.webp'));
+  const tree = useGardenArt(require('@/assets/garden/landmarks/treehouse/tree-base.webp'));
+  const lamps = useGardenArt(require('@/assets/garden/landmarks/swing/lanterns.webp'));
+  const frame = useGardenArt(require('@/assets/garden/landmarks/swing/frame-static.webp'));
   const registration = SWING_LAYER_REGISTRATION.lanterns;
   const frameRegistration = SWING_LAYER_REGISTRATION['frame-static'];
   const treeRect = { x: 0, y: 0, width: TREEHOUSE_WIDTH, height: TREEHOUSE_HEIGHT };

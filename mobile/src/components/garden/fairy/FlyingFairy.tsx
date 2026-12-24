@@ -1,4 +1,5 @@
-import { Group, useImage } from '@shopify/react-native-skia';
+import { Group } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import SheetFrame from '../SheetFrame';
 
@@ -10,7 +11,7 @@ const FLY = { columns: 6, count: 12, fps: 12, w: 225, h: 300 };
 const TRANSFORM = [{ translateX: -78 }, { translateY: -135 }, { scaleX: 112 / FLY.w }, { scaleY: 150 / FLY.h }];
 
 export default function FlyingFairy({seconds,blend}:{seconds:SharedValue<number>;blend:SharedValue<number>}){
-  const sheet=useImage(require('@/assets/garden/fairy/fly-video-v1/fly.webp'));
+  const sheet=useGardenArt(require('@/assets/garden/fairy/fly-video-v1/fly.webp'));
   const reducedMotion=useReducedMotion();
   const frame=useDerivedValue(()=>(reducedMotion?0:Math.floor(seconds.value*FLY.fps)%FLY.count),[reducedMotion]);
   if(!sheet)return null;

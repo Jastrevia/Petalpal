@@ -1,4 +1,5 @@
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { memo } from 'react';
 import { registeredArtwork } from './registeredArtwork';
 
@@ -10,8 +11,8 @@ const foregroundArtwork = registeredArtwork(require('@/assets/garden/roads/compl
     require('@/assets/garden/runtime/roads/complete/R01_existing_foreground.png'), 0, 0, 1, 1);
 const artwork = [roadArtwork, foregroundArtwork];
 function GardenRoadApproachLayer() {
-  const road = useImage(roadArtwork.source);
-  const foreground = useImage(foregroundArtwork.source);
+  const road = useGardenArt(roadArtwork.source);
+  const foreground = useGardenArt(foregroundArtwork.source);
   if (!road || !foreground) return null;
   return <Group>{[road, foreground].map((image, index) => <Group key={index} clip={artwork[index].clip}><Image
     image={image} x={artwork[index].x} y={artwork[index].y} width={artwork[index].width}

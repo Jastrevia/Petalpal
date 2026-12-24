@@ -69,3 +69,14 @@ test('drawing a released image skips that draw instead of crashing the page', ()
   assert.equal(new Image('gone', true).height(), 1);
   assert.equal(scope.__gardenSkippedImages, 5);
 });
+
+test('a picture freed twice, by its closing Garden and then by its owner, is freed once and harms nothing', () => {
+  const api = { exports: {} };
+  vm.runInNewContext(code, { exports: api.exports, Symbol, WeakSet, FinalizationRegistry });
+  class Base { constructor(ref) { this.ref = ref; } dispose() { this[Symbol.dispose](); } [Symbol.dispose]() { this.ref.delete(); } }
+  api.exports.configureGardenWebDispose([Base.prototype]);
+  let deleted = 0;
+  const image = new Base({ delete() { if (deleted++) throw Error('Image instance already deleted'); }, isDeleted: () => deleted > 0 });
+  image.dispose(); image.dispose();
+  assert.equal(deleted, 1);
+});

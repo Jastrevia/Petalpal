@@ -119,6 +119,8 @@ export function configureGardenWebDispose(prototypes: readonly object[]) {
     configured.add(target);
     target.dispose = function (this: object) {
       const owner = this as Record<PropertyKey, unknown> & { ref?: Partial<NativeHandle> | null };
+      // A closing Garden frees every picture it drew, so its own owner may come second: nothing is left to free.
+      if (owner.ref?.isDeleted?.()) return;
       for (const key of [Symbol.dispose, 'undefined'] as PropertyKey[]) {
         const method = key === undefined ? undefined : owner[key];
         if (typeof method === 'function') { method.call(owner); return; }

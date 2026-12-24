@@ -1,4 +1,5 @@
-import { Blur, Group, Image, Path, Skia, useImage } from '@shopify/react-native-skia';
+import { Blur, Group, Image, Path, Skia } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useMemo } from 'react';
 
 export const GARDEN_ARCH_WIDTH = 1312;
@@ -9,14 +10,14 @@ export const PAVILION_HEIGHT = 1295;
 type Props = { x: number; y: number; scale: number };
 
 export function GardenArchEntity({ x, y, scale }: Props) {
-  const image = useImage(require('@/assets/garden/landmarks/garden-arch.webp'));
+  const image = useGardenArt(require('@/assets/garden/landmarks/garden-arch.webp'));
   if (!image) return null;
   return <Image image={image} x={x} y={y}
     width={GARDEN_ARCH_WIDTH * scale} height={GARDEN_ARCH_HEIGHT * scale} fit="fill" />;
 }
 
 export function PavilionEntity({ x, y, scale }: Props) {
-  const image = useImage(require('@/assets/garden/landmarks/pavilion.webp'));
+  const image = useGardenArt(require('@/assets/garden/landmarks/pavilion.webp'));
   if (!image) return null;
   return <Image image={image} x={x} y={y}
     width={PAVILION_WIDTH * scale} height={PAVILION_HEIGHT * scale} fit="fill" />;
@@ -43,7 +44,7 @@ function footprint(x: number, y: number, w: number, h: number, dx = 0, dy = 0, g
 
 /** The dogs' shared house, grounded by its own contact and cast shadows (the painting has none). */
 export function DogHouseEntity({ x, y, scale }: Props) {
-  const image = useImage(require('@/assets/garden/landmarks/dog-house/dog-house.webp'));
+  const image = useGardenArt(require('@/assets/garden/landmarks/dog-house/dog-house.webp'));
   const w = DOG_HOUSE_WIDTH * scale, h = DOG_HOUSE_HEIGHT * scale;
   const shadows = useMemo(() => ({
     // The house's shadow thrown well out to the lower right (light from the upper left), so it shows

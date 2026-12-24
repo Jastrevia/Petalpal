@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react';
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useCallback, useEffect, useState } from 'react';
 import {
   cancelAnimation, Easing, useDerivedValue, useReducedMotion, useSharedValue,
@@ -50,7 +51,7 @@ const SOURCE_DIMENSIONS: Record<MoonBedLayerName, { width: number; height: numbe
   'hanging-decor': { width: 1402, height: 1122 },
 };
 
-type LoadedImage = ReturnType<typeof useImage>;
+type LoadedImage = ReturnType<typeof useGardenArt>;
 
 function useMoonBedWind(
   enabled: boolean,
@@ -88,7 +89,7 @@ function useProductionImage(source: number) {
   const onError = useCallback((reason: Error) => {
     if (__DEV__) setError(reason.message);
   }, []);
-  const image = useImage(source, onError);
+  const image = useGardenArt(source, onError);
   return { image, error };
 }
 

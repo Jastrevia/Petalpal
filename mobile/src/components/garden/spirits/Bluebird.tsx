@@ -1,4 +1,5 @@
-import { Group, useImage } from '@shopify/react-native-skia';
+import { Group } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import SheetFrame from '../SheetFrame';
@@ -39,7 +40,7 @@ export default memo(function Bluebird({ clock, active }: { clock: SharedValue<nu
     schedule((20 + Math.random() * 20) * 1000);
     return () => clearTimeout(timer);
   }, [active, reduced, clock]);
-  const sheet = useImage(ART);
+  const sheet = useGardenArt(ART);
   const frame = useDerivedValue(() => hopPose(hop, clock.value).cell, [hop]);
   const transform = useDerivedValue(() => {
     const pose = hopPose(hop, clock.value);

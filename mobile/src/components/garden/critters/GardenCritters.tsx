@@ -1,4 +1,5 @@
-import { BlurMask, Circle, Group, Image, Oval, Path, RadialGradient, Skia, useImage, vec, type SkImage } from '@shopify/react-native-skia';
+import { BlurMask, Circle, Group, Image, Oval, Path, RadialGradient, Skia, vec, type SkImage } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useDerivedValue, useReducedMotion, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 import { usePetOutfits } from '@/services/gardenPets';
@@ -597,7 +598,7 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
 
 export function Critter({ visit, clock, zoom = 1, look = 'bare', malteseLook }: { visit: Visit; clock: SharedValue<number>; zoom?: number; look?: PuppyLook; malteseLook?: MalteseLook }) {
   const art = ART[visit.id];
-  const image = useImage(visit.id === 'puppy' || visit.id === 'maltese' ? null : art.source);
+  const image = useGardenArt(visit.id === 'puppy' || visit.id === 'maltese' ? null : art.source);
   if (visit.id === 'puppy') return <Group transform={zoom === 1 ? undefined : [{ scale: zoom }]}><Puppy visit={visit} clock={clock} look={look} /></Group>;
   // The Maltese dresses like its friend (malteseLookOf).
   if (visit.id === 'maltese') return <Group transform={zoom === 1 ? undefined : [{ scale: zoom }]}>
@@ -648,7 +649,7 @@ function Maltese({ visit, clock, look }: { visit: Visit; clock: SharedValue<numb
 }
 
 function MalteseLookWalker({ visit, clock, look, fade, onReady }: { visit: Visit; clock: SharedValue<number>; look: MalteseLook; fade?: DerivedValue<number>; onReady?: () => void }) {
-  const sheet = useImage(MALTESE_LOOKS[look].source);
+  const sheet = useGardenArt(MALTESE_LOOKS[look].source);
   if (!sheet) return null;
   return <FrameWalker visit={visit} clock={clock} sheet={sheet} frames={MALTESE_LOOKS[look]} w={ART.maltese.w} h={ART.maltese.h} fade={fade} onReady={onReady}
     actions={MALTESE_ACTIONS[look]} />;
@@ -697,7 +698,7 @@ function Puppy({ visit, clock, look }: { visit: Visit; clock: SharedValue<number
 }
 
 function PuppyLookWalker({ visit, clock, look, phase, fade, onReady }: { visit: Visit; clock: SharedValue<number>; look: PuppyLook; phase: number; fade?: DerivedValue<number>; onReady?: () => void }) {
-  const sheet = useImage(PUPPY_LOOKS[look].source);
+  const sheet = useGardenArt(PUPPY_LOOKS[look].source);
   if (!sheet) return null;
   return <FrameWalker visit={visit} clock={clock} sheet={sheet} frames={PUPPY_LOOKS[look]} w={ART.puppy.w} h={ART.puppy.h} phase={phase} fade={fade} onReady={onReady}
     actions={PUPPY_ACTIONS[look]} />;
@@ -766,11 +767,11 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
       { translateX: -w / 2 }, { translateY: -frames.ground }];
   }, [visit, scale, w, frames]);
   const { running, frame, arriveFrame, restFrame, actionShown } = useWalkerCells(visit, clock, frames, { phase, reduced: !!reduced, actions });
-  const runSheet = useImage(frames.run?.source ?? null);
+  const runSheet = useGardenArt(frames.run?.source ?? null);
   // Resting between legs (with a rest sheet): settling down, sitting, then getting up again; or,
   // getting up only (`rising`, before a chase).
-  const restSheet = useImage(frames.rest?.source ?? null);
-  const arriveSheet = useImage(frames.arrive?.source ?? null);
+  const restSheet = useGardenArt(frames.rest?.source ?? null);
+  const arriveSheet = useGardenArt(frames.arrive?.source ?? null);
   const loaded = (!frames.run || !!runSheet) && (!frames.rest || !!restSheet) && (!frames.arrive || !!arriveSheet);
   useEffect(() => { if (loaded) onReady?.(); }, [loaded, onReady]);
   const walkOpacity = useDerivedValue(() => (restFrame.value < 0 && arriveFrame.value < 0 ? 1 : 0), [restFrame, arriveFrame]);
@@ -861,7 +862,7 @@ const PAIR_SCENES: Record<SceneKind, { source: number; columns: number; count: n
 const SCENE_FPS = 12;
 export function PairSceneClip({ scene, clock }: { scene: Scene; clock: SharedValue<number> }) {
   const spec = PAIR_SCENES[scene.kind];
-  const sheet = useImage(spec.source);
+  const sheet = useGardenArt(spec.source);
   const frame = useDerivedValue(() => Math.max(0, Math.min(spec.count - 1, Math.floor((clock.value - scene.start) * SCENE_FPS))), [scene, spec]);
   const opacity = useDerivedValue(() => sceneShown(scene, clock.value), [scene]);
   const transform = useMemo(() => [{ translateX: scene.x }, { translateY: scene.y }, { scaleX: scene.dir * spec.k }, { scaleY: spec.k },
@@ -876,7 +877,7 @@ const ACTION_FADE = 0.2;
 function ActionClip({ kind, spec, visit, clock, shown, w, ground }: { kind: PuppyAction; spec: ActionFrames; visit: Visit; clock: SharedValue<number>; shown: DerivedValue<number>; w: number; ground: number }) {
   const playing = visit.action?.kind === kind;
   // Loaded once the ring menu is open (the puppy held), so the clip is in when Feed or Pat is chosen.
-  const sheet = useImage(visit.held ? spec.source : null);
+  const sheet = useGardenArt(visit.held ? spec.source : null);
   const frame = useDerivedValue(() => {
     const start = visit.action?.start ?? 0;
     return Math.max(0, Math.min(spec.count - 1, Math.floor((clock.value - start) * ACTION_FPS)));
@@ -893,7 +894,7 @@ function ActionClip({ kind, spec, visit, clock, shown, w, ground }: { kind: Pupp
 // passed that spot (its pace is steady), so petals keep drifting and fading after it stops.
 const PETALS = 18, SPACING = 20, PETAL_LIFE = 1.8, PETAL_SIZE = 15;
 function PetalTrail({ visit, clock, source, reduced }: { visit: Visit; clock: SharedValue<number>; source: number; reduced: boolean }) {
-  const petal = useImage(source);
+  const petal = useGardenArt(source);
   if (!petal || reduced) return null;
   return <>{Array.from({ length: PETALS }, (_, i) => <Petal key={i} index={i} visit={visit} clock={clock} petal={petal} />)}</>;
 }

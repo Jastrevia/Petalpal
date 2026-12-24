@@ -1,4 +1,5 @@
-import { Group, useImage } from '@shopify/react-native-skia';
+import { Group } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { useEffect, useMemo, useState } from 'react';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import SheetFrame from '../SheetFrame';
@@ -34,7 +35,7 @@ export default function DogHouseOccupants({ clock }: { clock: SharedValue<number
     return () => clearTimeout(timer);
   }, [leaving]);
   const shown = house.phase !== 'out' || leaving;
-  const sheet = useImage(shown || house.phase === 'out' ? CLIP.source : null);
+  const sheet = useGardenArt(shown || house.phase === 'out' ? CLIP.source : null);
   const { phase, since } = house;
   const frame = useDerivedValue(() => {
     if (phase !== 'entering' || reduced) return CLIP.count - 1;

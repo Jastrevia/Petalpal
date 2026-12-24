@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react';
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useCallback, useEffect, useState } from 'react';
 
 export const TEA_SET_WIDTH = 1536;
@@ -42,14 +43,14 @@ const SOURCE_DIMENSIONS: Record<TeaSetLayerName, { width: number; height: number
   'right-overlay': { width: 1536, height: 1024 },
 };
 
-type LoadedImage = ReturnType<typeof useImage>;
+type LoadedImage = ReturnType<typeof useGardenArt>;
 
 function useProductionImage(source: number) {
   const [error, setError] = useState<string | null>(null);
   const onError = useCallback((reason: Error) => {
     if (__DEV__) setError(reason.message);
   }, []);
-  return { image: useImage(source, onError), error };
+  return { image: useGardenArt(source, onError), error };
 }
 
 function RegisteredLayer({ image, name, mode, registration }: {

@@ -1,4 +1,5 @@
-import { Group, Image, ImageShader, Rect, Shader, Skia, useImage } from '@shopify/react-native-skia';
+import { Group, Image, ImageShader, Rect, Shader, Skia } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useDerivedValue } from 'react-native-reanimated';
 import { useWaterTopFlow } from './water/WaterTopAssembly';
 import WaterfallV2Spray from './water/WaterfallV2Spray';
@@ -132,7 +133,7 @@ half4 main(float2 position) {
 export default function WaterfallV2Entity({ active = true, animated = true, proportions = 'short-r1' }: {
   active?: boolean; animated?: boolean; proportions?: 'short-r1' | 'original';
 }) {
-  const image = useImage(WATERFALL_V2_ASSET);
+  const image = useGardenArt(WATERFALL_V2_ASSET);
   const flow = useWaterTopFlow(active, animated);
   const enabled = flow.enabled ? 1 : 0;
   const uniforms = useDerivedValue(() => ({seconds: flow.seconds.value, enabled}), [enabled]);

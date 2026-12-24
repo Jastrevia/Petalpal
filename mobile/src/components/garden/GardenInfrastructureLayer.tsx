@@ -1,4 +1,5 @@
-import { ClipOp, createPicture, FilterMode, Group, Image, MipmapMode, Picture, Skia, useImage } from '@shopify/react-native-skia';
+import { ClipOp, createPicture, FilterMode, Group, Image, MipmapMode, Picture, Skia } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { memo, useMemo } from 'react';
 import { Platform } from 'react-native';
 import { registeredArtwork } from './registeredArtwork';
@@ -42,20 +43,20 @@ const artwork = [sources[1], sources[9], sources[8], sources[0], sources[15], so
   sources[4], sources[7], sources[12], sources[14], sources[13], sources[3], sources[5]];
 
 function GardenInfrastructureLayer() {
-  const stones = useImage(sources[0].source);
-  const road = useImage(sources[1].source);
-  const b02 = useImage(sources[2].source);
-  const b01 = useImage(sources[3].source);
-  const b02Foreground = useImage(sources[4].source);
-  const b01Foreground = useImage(sources[5].source);
-  const st01 = useImage(sources[6].source);
-  const st01Foreground = useImage(sources[7].source);
-  const roadForeground = useImage(sources[8].source);
-  const groundJunctions = useImage(sources[9].source);
-  const land09Transition = useImage(sources[12].source);
-  const b01FootLanding = useImage(sources[13].source);
-  const land09InterfaceForeground = useImage(sources[14].source);
-  const land06Approach = useImage(sources[15].source);
+  const stones = useGardenArt(sources[0].source);
+  const road = useGardenArt(sources[1].source);
+  const b02 = useGardenArt(sources[2].source);
+  const b01 = useGardenArt(sources[3].source);
+  const b02Foreground = useGardenArt(sources[4].source);
+  const b01Foreground = useGardenArt(sources[5].source);
+  const st01 = useGardenArt(sources[6].source);
+  const st01Foreground = useGardenArt(sources[7].source);
+  const roadForeground = useGardenArt(sources[8].source);
+  const groundJunctions = useGardenArt(sources[9].source);
+  const land09Transition = useGardenArt(sources[12].source);
+  const b01FootLanding = useGardenArt(sources[13].source);
+  const land09InterfaceForeground = useGardenArt(sources[14].source);
+  const land06Approach = useGardenArt(sources[15].source);
   // The connected B01 paving replaces the two legacy foot patches. Draw the
   // unchanged bridge above it; GardenScene draws the entrance arch afterward.
   const images = useMemo(() => [road, groundJunctions, roadForeground, stones, land06Approach, b02, st01,

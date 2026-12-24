@@ -1,4 +1,5 @@
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { useEffect, useState } from 'react';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { DOG_HOUSE_HEIGHT, DOG_HOUSE_WIDTH } from '../StaticLandmarkEntities';
@@ -29,7 +30,7 @@ export default function DogHouseBubble({ clock }: { clock: SharedValue<number> }
     const timer = setTimeout(() => setKept(false), FADE_SECONDS * 1000 + 100);
     return () => clearTimeout(timer);
   }, [inside, kept]);
-  const picture = useImage(kept ? PICTURE.source : null);
+  const picture = useGardenArt(kept ? PICTURE.source : null);
   const box = dogBubbleBox();
   const opacity = useDerivedValue(() => {
     const t = Math.max(0, Math.min(1, (clock.value - since) / FADE_SECONDS));

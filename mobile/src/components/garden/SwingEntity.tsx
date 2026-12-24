@@ -1,6 +1,5 @@
-import {
-  Blur, Circle, ColorMatrix, Group, Image, RadialGradient, useImage,
-} from '@shopify/react-native-skia';
+import { Blur, Circle, ColorMatrix, Group, Image, RadialGradient } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { LOOKS, gardenWind } from './weather/gardenWeather';
 import {
@@ -78,14 +77,14 @@ export type SwingSeatCalibration = {
   movingGroup: { xOffset: number; yOffset: number };
 };
 
-type LoadedImage = ReturnType<typeof useImage>;
+type LoadedImage = ReturnType<typeof useGardenArt>;
 
 function useProductionImage(source: number) {
   const [error, setError] = useState<string | null>(null);
   const onError = useCallback((reason: Error) => {
     if (__DEV__) setError(reason.message);
   }, []);
-  const image = useImage(source, onError);
+  const image = useGardenArt(source, onError);
   return { image, error };
 }
 

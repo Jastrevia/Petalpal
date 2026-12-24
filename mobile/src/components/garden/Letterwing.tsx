@@ -1,4 +1,5 @@
-import { Group, useImage } from '@shopify/react-native-skia';
+import { Group } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import SheetFrame from './SheetFrame';
 import type { TreehousePlacement } from './TreehouseCalibrationEditor';
@@ -53,7 +54,7 @@ function circuit(seconds: number) {
 export default function Letterwing({ placement, clock, unread }: {
   placement: TreehousePlacement; clock: SharedValue<number>; unread: boolean;
 }) {
-  const sheet = useImage(ART);
+  const sheet = useGardenArt(ART);
   const reduced = useReducedMotion();
   const k = placement.scale;
   // The mailbox in treehouse-local units (its hit area is around 988, 802).
