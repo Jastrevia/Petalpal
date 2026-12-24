@@ -8,6 +8,7 @@ import { forPet, isWorn, petShelf, pieceSetName, SHELVES, type Piece, type Shelf
 import { CREAM, GOLD, RING_ICONS, TONES } from '../garden/critters/PetRingMenu';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useBarClearance } from '../../hooks/useBarClearance';
 
 // Pet dress-up in Collection (owner, 2026-11-06): the golden puppy's and Xiaobai's wardrobes, two
 // pieces per part (hats, capes, pendants), each worn, owned or opening at a later Bond level, drawn
@@ -69,6 +70,7 @@ export function usePetsSummary(enabled: boolean) {
 }
 
 export function PetWardrobeCollection({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
+  const clear = useBarClearance(12);
   const copy = WARDROBE_COPY[locale];
   const { width } = useWindowDimensions();
   const [pet, setPet] = useState<'puppy' | 'maltese'>('puppy');
@@ -111,7 +113,7 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
   const circle = Math.max(76, Math.min(104, (plate - 96) / 2.6));
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, clear]}>
       <View accessibilityViewIsModal accessibilityLabel={copy.title} testID="pet-wardrobe"
         style={[styles.plate, { width: plate, backgroundColor: ground, boxShadow: `0 10px 30px ${tone.shadow}AA` }]}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.plateTint, { backgroundColor: tone.fill }]} />

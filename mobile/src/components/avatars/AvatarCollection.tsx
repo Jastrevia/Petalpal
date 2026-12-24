@@ -8,6 +8,7 @@ import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
 import { AVATAR_ART, AVATAR_TIERS, avatarTier, type AvatarTier } from './avatarArt';
 import { avatarCopy } from './avatarCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useBarClearance } from '../../hooks/useBarClearance';
 
 type TileState = 'equipped' | 'owned' | 'available' | 'locked';
 export function tileState(id: string, collection: Collection, equipped: string | undefined): TileState {
@@ -42,6 +43,7 @@ export function sortTierAvatars(ids: string[], collection: Collection | null, eq
 // Opened from Collection, Me or Our Bond alike: the avatars given at sign-up read New, and closing it
 // counts as having seen them and any reward waiting (Collection's red dot goes out).
 export function AvatarCollection({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
+  const clear = useBarClearance(12);
   const newIds = useCollectionAlertsSnapshot().newAvatars;
   const wasVisible = useRef(false);
   useEffect(() => { if (wasVisible.current && !visible) markAvatarsSeen(); wasVisible.current = visible; }, [visible]);
@@ -99,7 +101,7 @@ export function AvatarCollection({ visible, locale, onClose }: { visible: boolea
   }
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, clear]}>
       <View accessibilityViewIsModal accessibilityLabel={copy.title} style={styles.sheet}>
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
