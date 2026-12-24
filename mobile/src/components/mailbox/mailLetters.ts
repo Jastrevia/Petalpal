@@ -4,8 +4,8 @@ import type { Letter } from './types';
 // letter, when, and what gift it holds). Written as the PetalPal team, never pushy: no streaks, no
 // "don't miss out". Chinese copy calls the fairy 小花仙 PPL.
 export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern' | 'dragon-boat' | 'qixi' | 'mid-autumn' | 'christmas';
-export type HolidayTask = 'check-in' | 'feed' | 'tea' | 'event';
-export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'tea', 'event'];
+export type HolidayTask = 'check-in' | 'feed' | 'journal' | 'event';
+export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'journal', 'event'];
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
 export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[] };
 /** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
@@ -318,7 +318,7 @@ export const MAIL_GIFT_COPY = {
     wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday',
     tasksTitle: (done: number, needed: number, until: string) => `For the outfits: any ${needed} by ${until} (${done} / ${needed})`,
     tasksReady: 'All done. The outfits are ready.', tasksOver: "This week is over. The outfits come again with next year's letter.", claimOutfits: 'Claim outfits', taskDone: 'done',
-    tasks: { 'check-in': 'Check in with PPL', feed: 'Feed a dog', tea: 'Have tea with PPL', event: 'Save an Event' },
+    tasks: { 'check-in': 'Check in with PPL', feed: 'Feed a dog', journal: 'Write a journal page', event: 'Save an Event' },
     day: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
@@ -328,7 +328,7 @@ export const MAIL_GIFT_COPY = {
     wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上',
     tasksTitle: (done: number, needed: number, until: string) => `领新衣：到${until}为止，任选 ${needed} 件（${done} / ${needed}）`,
     tasksReady: '都做好了，新衣可以领了。', tasksOver: '这一周过去了，明年的信会再带新衣来。', claimOutfits: '领取新衣', taskDone: '已完成',
-    tasks: { 'check-in': '和 PPL 签到', feed: '喂一次狗狗', tea: '和 PPL 喝杯茶', event: '记一件事' },
+    tasks: { 'check-in': '和 PPL 签到', feed: '喂一次狗狗', journal: '写一页日记', event: '记一件事' },
     day: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 

@@ -11,4 +11,5 @@ export const GARDEN_FEATURES = [
   { id: 'monthly', label: 'Monthly', status: 'COMING SOON', route: '/feature/monthly', backend: 'Not connected', icon: { ios: 'calendar.circle.fill', android: 'calendar_month', web: 'calendar_month' } },
   { id: 'settings', label: 'Settings', status: 'PREVIEW', route: '/feature/settings', backend: 'Hydrated GET /session; real Firebase logout', icon: { ios: 'gearshape.fill', android: 'settings', web: 'settings' } },
 ] as const;
-export function gardenFeature(id: string | undefined) { return GARDEN_FEATURES.find(feature => feature.id === id); }
+// A feature that is not built yet opens nothing, so an old link or address never shows an unfinished page.
+export function gardenFeature(id: string | undefined) { return GARDEN_FEATURES.find(feature => feature.id === id && feature.status !== 'COMING SOON'); }

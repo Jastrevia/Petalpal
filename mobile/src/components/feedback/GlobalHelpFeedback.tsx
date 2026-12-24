@@ -32,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FONT_BODY, FONT_TITLE } from '../mailbox/ExpandedLetter';
 import { ENVELOPE_PAPER_BACKGROUND } from '../mailbox/paperTextures';
 import { useFeedbackDraft } from './FeedbackDraftContext';
-import { HelpFeedbackView, SupportTopicItem } from './feedbackTypes';
+import { HelpFeedbackView } from './feedbackTypes';
 import { SendFeedbackForm } from './SendFeedbackForm';
 
 const TOP_LAVENDER_SPRIG = require('../../../assets/mailbox/help_lavender_top.png');
@@ -67,10 +67,9 @@ export const GlobalHelpFeedback = memo(function GlobalHelpFeedback() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [currentView, setCurrentView] = useState<HelpFeedbackView>('menu');
-  const [comingSoonNotice, setComingSoonNotice] = useState<string | null>(null);
   const draft = useRef(hasDraft); draft.current = hasDraft;
   useEffect(() => {
-    const open = () => { setIsOpen(true); setCurrentView('feedback_form'); setComingSoonNotice(null); };
+    const open = () => { setIsOpen(true); setCurrentView('feedback_form'); };
     return onOpenHelpFeedback(open);
   }, []);
 
@@ -80,58 +79,10 @@ export const GlobalHelpFeedback = memo(function GlobalHelpFeedback() {
 
   const isSmallScreen = windowWidth < 460;
 
-  const handleToggle = () => {
-    setIsOpen((prev) => {
-      const next = !prev;
-      // If opening with an active draft, go straight to feedback form
-      if (next && hasDraft) {
-        setCurrentView('feedback_form');
-      } else if (!next) {
-        // Reset view to menu when closing
-        setCurrentView('menu');
-        setComingSoonNotice(null);
-      }
-      return next;
-    });
-  };
-
   const handleClose = () => {
     setIsOpen(false);
     setCurrentView('menu');
-    setComingSoonNotice(null);
-  };
-
-  const handleSelectMenuItem = (item: SupportTopicItem) => {
-    if (item.id === 'feedback') {
-      setCurrentView('feedback_form');
-      setComingSoonNotice(null);
-    } else {
-      // Modest in-world coming soon notice for other categories
-      const notices: Record<string, string> = {
-        help_center:
-          'Help Center articles are blossoming soon in the garden companion journal.',
-        privacy:
-          'Privacy & Safety guidelines and AI fairy guardrails will be available in the upcoming release.',
-        support:
-          'Direct fairy post support will be available in an upcoming release.',
-      };
-      setComingSoonNotice(
-        notices[item.id] || `${item.title} will be available in a future update.`
-      );
-      setTimeout(() => setComingSoonNotice(null), 3600);
-    }
-  };
-
-  const handlePrimaryCta = () => {
-    setCurrentView('feedback_form');
-    setComingSoonNotice(null);
-  };
-
-  const handleViewFaqs = () => {
-    setComingSoonNotice(
-      'Garden FAQ articles will be available soon in the upcoming update.'
-    );
-    setTimeout(() => setComingSoonNotice(null), 3200);
+   
   };
 
   // Safe area offsets — anchored to the player-visible viewport

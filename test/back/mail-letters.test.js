@@ -38,7 +38,7 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
     flower: { count: async ({ where }) => flowers[where.userId] ?? 0 },
     event: { count: async ({ where }) => events[where.ownerId] ?? 0, findFirst: first("event") },
     fairyCheckIn: { findFirst: first("check-in") },
-    fairyTeaSession: { findFirst: first("tea", (where, row) => where.status === (row.status ?? "FINISHED")) },
+    journal: { findFirst: async ({ where }) => did.find(row => row.task === "journal" && row.userId === where.userId && row.at >= where.createdAt.gte && row.at < where.createdAt.lt) ?? null },
     appFeedback: { findUnique: async ({ where }) => feedback[where.id] ?? null },
     mailDelivery: {
       findMany: async ({ where }) => mail.filter(row => (where.letterId?.in ? where.letterId.in.includes(row.letterId) : row.userId === where.userId)
@@ -261,8 +261,8 @@ test("earned pieces: the stamp and treats come at once, the pieces after any thr
   assert.deepEqual(first.letter.tasks.done, []);
   await api.read("alice", id);
   assert.equal((await api.remove("alice", id)).status, 409, "kept while its pieces can still be earned");
-  // An unfinished tea does not count; two done are not enough and give nothing twice.
-  api.did.push({ userId: "alice", task: "check-in", localDate: "2027-02-07" }, { userId: "alice", task: "feed", localDate: "2027-02-09" }, { userId: "alice", task: "tea", localDate: "2027-02-09", status: "STARTED" });
+  // A page written on the evening before (already the 6th in UTC) does not count; two done are not enough and give nothing twice.
+  api.did.push({ userId: "alice", task: "check-in", localDate: "2027-02-07" }, { userId: "alice", task: "feed", localDate: "2027-02-09" }, { userId: "alice", task: "journal", at: new Date("2027-02-06T07:59:00Z") });
   const early = await (await api.claim("alice", id)).json();
   assert.equal(early.created, false); assert.deepEqual(early.letter.tasks.done, ["check-in", "feed"]); assert.deepEqual(early.letter.granted.pieces, []);
   assert.equal(api.foods.filter(row => row.userId === "alice").length, HOLIDAY_FOODS);
@@ -284,7 +284,7 @@ test("earned pieces: all in one claim when the tasks are done first; a missed we
   const api = await client(t, { alice: { timezone: "UTC" }, bob: { timezone: "UTC" } }), id = "mail-holiday-valentines-2027";
   api.setNow(at("2027-02-14"));
   await api.mail("alice"); await api.mail("bob");
-  for (const task of ["check-in", "tea", "feed"]) api.did.push({ userId: "alice", task, localDate: "2027-02-14" });
+  for (const task of ["check-in", "journal", "feed"]) api.did.push({ userId: "alice", task, localDate: "2027-02-14", at: at("2027-02-14") });
   const all = (await (await api.claim("alice", id)).json()).letter;
   assert.equal(all.granted.pieces.length, 2); assert.equal(all.tasks, undefined);
   await api.claim("bob", id); await api.read("bob", id);
