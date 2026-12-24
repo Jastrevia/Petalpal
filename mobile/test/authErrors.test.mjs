@@ -51,6 +51,10 @@ test('Firebase refusals read the same in both languages and never echo provider 
   assert.doesNotMatch(authErrorMessage(coded('auth/unknown'), true), /diagnostic/);
 });
 
+test('a name the server refuses is explained in the page’s language', () => {
+  assert.match(errors.authErrorMessage(coded('USERNAME_INVALID'), true), /服务器没有接受这个账号名/);
+});
+
 test('a refused account name says which part of the rule it missed, and long suggested passwords pass', () => {
   const { accountNameError, passwordError } = errors;
   assert.equal(accountNameError('petal_fan'), '');

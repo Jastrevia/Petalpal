@@ -109,6 +109,7 @@ export function authErrorMessage(error: unknown, chinese = deviceChinese()): str
       '账号名/PP 号和密码对不上。请注意大小写和空格。忘了的话，点“忘记密码？”或“忘记用户名？”（需要已验证的邮箱）。');
   }
   if (code === 'USERNAME_TAKEN') return say('That name is taken. Try another one.', '这个名字已经被用了，换一个试试。');
+  if (code === 'USERNAME_INVALID') return say('The server didn’t accept that account name. Go back and use 4–20 letters, numbers or underscores.', '服务器没有接受这个账号名。请点“返回”，换成 4–20 位字母、数字或下划线。');
   if (code === 'ACCOUNT_DELETED') return say('This account has been deleted, or its deletion is in progress.', '这个账号已经删除，或正在删除中。');
   // PetalPal's own server could not be reached at all (the request never got an answer).
   // (Chrome: “Failed to fetch”, Safari: “Load failed”, React Native: “Network request failed”.)
