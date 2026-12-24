@@ -123,6 +123,16 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
   - Also wrong on iPhone and web: the signed-out Garden had no fairy, and taps on treehouse, mailbox and swing did nothing.
   - `plugins/withOptionalHardware.js` (needs a new cloud build): stores offer the app to devices without a microphone,
     a position or a touchscreen.
+  - Taps waited for seconds: each redraw read over a hundred animated values one at a time, each waiting for a frame.
+    They are read in one go now, and the walkable ground is baked. 16 taps in a row: longest wait 3.1 s -> 0.5-0.7 s;
+    opening the Garden: about 14-20 s of waits in all -> 2-3 s. Tapping a puppy: none.
+  - A resting Garden works out its animations 30 times a second, not 60 (`useGardenFrame.ts`).
+  - An Event with a mood only was refused (migration `202612240001_mood_only_events`); sign-in without Google.
+  - Letters, locked Moments, and panels under the status bar: see the commits of this date.
+  - Opened on the phone signed in, all without a crash: Events, Friends, Fairy, Me, tarot, letters, Collection,
+    calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
+  - Open: about 300-400 MB more after each return to the Garden from another page (needs Skia's cache ceiling
+    lowered in a new cloud build); rotation, voice entry, photos and friend visits not tried on the phone.
   - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
 - 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config
   (permissions and package checked in the generated manifest); `expo export --platform android` PASS,
