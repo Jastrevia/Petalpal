@@ -9,16 +9,16 @@ import { useBarClearance } from '../../hooks/useBarClearance';
 
 // The Holiday album (节日纪念册), in Collection: the stamp each holiday letter brought (with the years
 // it came) and the dogs' holiday pieces. A holiday not collected yet shows faintly with the day its
-// next letter comes. The pieces cannot be worn yet; the album says so plainly.
+// next letter comes. Only the Christmas pieces can be worn so far; the album says so plainly.
 const MEDALLION = '#EAE8D7';
 export const ALBUM_COPY = {
   en: { title: 'Holiday album', close: 'Close', stamps: 'Stamps', outfits: 'Holiday outfits', count: (owned: number, total: number) => `${owned} / ${total}`,
-    arrives: (date: string) => `Letter on ${date}`, kept: 'Kept', pets: { puppy: 'Golden puppy', maltese: 'Maltese' },
-    note: 'Each holiday sends a letter with its stamp. The dogs cannot wear their holiday pieces yet: we are still painting how they look dressed.',
+    arrives: (date: string) => `Letter on ${date}`, kept: 'Kept', wear: 'Ready to wear', pets: { puppy: 'Golden puppy', maltese: 'Maltese' },
+    note: 'Each holiday sends a letter with its stamp. To put on the Christmas pieces, tap a dog in the Garden, then Dress up, Holiday. The others cannot be worn yet: we are still painting how the dogs look in them.',
     tile: 'Holiday album', date: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '节日纪念册', close: '关闭', stamps: '邮票', outfits: '节日新衣', count: (owned: number, total: number) => `${owned} / ${total}`,
-    arrives: (date: string) => `${date}来信`, kept: '已收藏', pets: { puppy: '小金毛', maltese: '马尔济斯' },
-    note: '每个节日都会寄来一封信，带着它的邮票。节日新衣狗狗暂时还穿不上：穿上的样子我们还在画。',
+    arrives: (date: string) => `${date}来信`, kept: '已收藏', wear: '可以穿了', pets: { puppy: '小金毛', maltese: '马尔济斯' },
+    note: '每个节日都会寄来一封信，带着它的邮票。圣诞的两件现在就能穿：在花园里点一下狗狗，选「换装」，再选「节日」。其他几件暂时还穿不上，穿上的样子我们还在画。',
     tile: '节日纪念册', date: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 
@@ -73,7 +73,7 @@ export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; l
             {[...HOLIDAY_PIECES].sort((a, b) => (a.petId === b.petId ? 0 : a.petId === 'puppy' ? -1 : 1)).map(item => {
               const owned = pieces.has(`${item.petId}:${item.id}`);
               const next = owned ? null : nextHolidayDate(item.holiday, today);
-              const state = owned ? copy.kept : next ? copy.arrives(copy.date(next)) : HOLIDAY_NAMES[locale][item.holiday];
+              const state = owned ? (item.wearable ? copy.wear : copy.kept) : next ? copy.arrives(copy.date(next)) : HOLIDAY_NAMES[locale][item.holiday];
               return <View key={`${item.petId}-${item.id}`} testID={`album-piece-${item.id}`} accessible
                 accessibilityLabel={`${item.name[locale]}, ${copy.pets[item.petId]}, ${state}`} style={[styles.pieceCell, { width: piece }]}>
                 <View style={[styles.medallion, { width: piece - 18, height: piece - 18, borderRadius: (piece - 18) / 2 }, !owned && styles.faint]}>

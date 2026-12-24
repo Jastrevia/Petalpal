@@ -4,7 +4,8 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { ApiError } from '../../services/api';
 import { loadPets, onPetsChanged, renamePet, type PetId, type PetsSummary } from '../../services/gardenPets';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
-import { forPet, isWorn, petShelf, pieceSetName, SHELVES, type Piece, type Shelf } from '../garden/critters/petRing';
+import { closetShelf, closetShelves, isWorn, pieceSetName, type ClosetShelf, type Piece } from '../garden/critters/petRing';
+import { HOLIDAY_NAMES } from '../mailbox/holidayArt';
 import { CREAM, GOLD, RING_ICONS, TONES } from '../garden/critters/PetRingMenu';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
@@ -22,16 +23,16 @@ const PETS = ['puppy', 'maltese'] as const;
 export const WARDROBE_COPY = {
   en: { title: 'Pet dress-up', close: 'Close', loading: 'Opening the wardrobe…', failed: "The wardrobe didn't open. Try again.", retry: 'Try again',
     off: 'Pets are not open for this account yet.', pets: { puppy: 'Golden Puppy', maltese: 'Maltese' } as Record<PetId, string>,
-    shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants' } as Record<Shelf, string>,
-    worn: 'Wearing', owned: 'Yours', locked: 'Locked', opensAt: (level: number) => `Opens at Lv ${level}`,
+    shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants', holiday: 'Holiday' } as Record<ClosetShelf, string>,
+    worn: 'Wearing', owned: 'Yours', locked: 'Locked', opensAt: (level: number) => `Opens at Lv ${level}`, inLetter: (holiday: string) => `In the ${holiday} letter`,
     hint: 'Tap a pet in the Garden, then Dress up, to change what it wears.', count: (owned: number, total: number) => `${owned} / ${total}`,
     rename: (name: string) => `Rename ${name}`, renameRule: 'Up to 12 characters. Each pet can be renamed once every 7 days.',
     renameAgain: (name: string, date: string) => `${name} can be renamed again on ${date}.`, save: 'Save', saving: 'Saving…', cancel: 'Cancel',
     nameInvalid: 'Use 1–12 characters.', nameRejected: 'Please choose a name that follows the Community Guidelines.', renameFailed: "That didn't save. Try again." },
   'zh-Hans': { title: '宠物换装', close: '关闭', loading: '正在打开衣柜…', failed: '衣柜没打开，再试一次。', retry: '再试一次',
     off: '这个账号还没有开放宠物。', pets: { puppy: '小金毛', maltese: '马尔济斯' } as Record<PetId, string>,
-    shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰' } as Record<Shelf, string>,
-    worn: '穿着', owned: '已拥有', locked: '未解锁', opensAt: (level: number) => `Lv ${level} 开放`,
+    shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰', holiday: '节日' } as Record<ClosetShelf, string>,
+    worn: '穿着', owned: '已拥有', locked: '未解锁', opensAt: (level: number) => `Lv ${level} 开放`, inLetter: (holiday: string) => `${holiday}来信里领`,
     hint: '在花园里点一下宠物，选「换装」就能换衣服。', count: (owned: number, total: number) => `${owned} / ${total}`,
     rename: (name: string) => `给${name}改名`, renameRule: '最多 12 个字。每只宠物 7 天只能改一次名。',
     renameAgain: (name: string, date: string) => `${date} 之后才能再给${name}改名。`, save: '保存', saving: '正在保存…', cancel: '取消',
@@ -40,7 +41,7 @@ export const WARDROBE_COPY = {
 
 // Each pet's pieces, shelf by shelf, as its closet shows them (Xiaobai: its own six, renamed).
 export function wardrobeOf(pets: PetsSummary, petId: 'puppy' | 'maltese', locale: BondLocale) {
-  return SHELVES.map(shelf => ({ shelf, pieces: petShelf(forPet(pets, petId), shelf, petId, locale) }));
+  return closetShelves(pets, petId, locale).map(shelf => ({ shelf, pieces: closetShelf(pets, shelf, petId, locale) }));
 }
 export function wardrobeCount(pets: PetsSummary | null, locale: BondLocale) {
   if (!pets) return null;
@@ -74,7 +75,7 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
   const copy = WARDROBE_COPY[locale];
   const { width } = useWindowDimensions();
   const [pet, setPet] = useState<'puppy' | 'maltese'>('puppy');
-  const [shelf, setShelf] = useState<Shelf>('hat');
+  const [shelf, setShelf] = useState<ClosetShelf>('hat');
   const { pets, off, failed, retry } = usePetsSummary(visible);
   // Each opening starts on the puppy's hats (state adjusted while rendering).
   const [openFor, setOpenFor] = useState(visible);
@@ -85,7 +86,7 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
   // The panel is see-through over the Garden; here it sits over Collection, so it gets a solid ground.
   const ground = pet === 'maltese' ? '#163029' : '#3F2A52';
   const outfit = pets?.outfits[pet] ?? null;
-  const pieces = pets ? petShelf(forPet(pets, pet), shelf, pet, locale) : [];
+  const pieces = pets ? closetShelf(pets, shelf, pet, locale) : [];
   const icon = (piece: Piece) => OWN_PIECE_ICONS[pet]?.[piece.id] ?? ACCESSORY_ICONS[piece.id];
   // Names: the owner's (Collection → pencil), else the pet's own. A pet renamed in the last 7 days waits.
   const nameOf = (id: 'puppy' | 'maltese') => pets?.petNames?.[id]?.name || copy.pets[id];
@@ -151,8 +152,8 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
         </View>
 
         <View accessibilityRole="tablist" style={styles.tabs}>
-          {SHELVES.map(row => {
-            const all = pets ? petShelf(forPet(pets, pet), row, pet, locale) : [];
+          {closetShelves(pets, pet, locale).map(row => {
+            const all = pets ? closetShelf(pets, row, pet, locale) : [];
             return <Pressable key={row} testID={`wardrobe-shelf-${row}`} onPress={() => setShelf(row)} accessibilityRole="tab" accessibilityState={{ selected: shelf === row }}
               style={[styles.tab, { backgroundColor: tone.shade }, shelf === row && [styles.tabOn, { backgroundColor: tone.on }]]}>
               <Text style={[styles.tabText, shelf === row && styles.tabTextOn]}>{copy.shelves[row]} {all.filter(p => p.unlocked).length}/{all.length}</Text>
@@ -169,8 +170,8 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
           {pieces.map(piece => {
             const worn = isWorn(outfit, piece);
             // Which look the piece belongs to, and for a locked one the level it opens at.
-            const state = worn ? copy.worn : piece.unlocked ? copy.owned : piece.opensAtLevel ? copy.opensAt(piece.opensAtLevel) : copy.locked;
-            const set = pieceSetName(piece.collection, locale);
+            const state = worn ? copy.worn : piece.unlocked ? copy.owned : piece.holiday ? copy.inLetter(HOLIDAY_NAMES[locale][piece.holiday]) : piece.opensAtLevel ? copy.opensAt(piece.opensAtLevel) : copy.locked;
+            const set = piece.holiday ? HOLIDAY_NAMES[locale][piece.holiday] : pieceSetName(piece.collection, locale);
             return <View key={piece.id} testID={`wardrobe-piece-${piece.id}`} accessible accessibilityLabel={`${piece.name}${set ? `, ${set}` : ''}, ${state}`} style={[styles.card, { width: circle + 28 }]}>
               <View style={[styles.cardCircle, { width: circle, height: circle, borderRadius: circle / 2 }, worn && styles.cardWorn, !piece.unlocked && styles.cardDim]}>
                 {icon(piece) ? <Image source={icon(piece)} style={{ width: circle - 14, height: circle - 14 }} resizeMode="contain" accessible={false} /> : null}
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
   petName: { ...text, fontSize: 14 },
   petCount: { ...text, fontSize: 11, opacity: 0.8 },
   dimText: { opacity: 0.7 },
-  tabs: { flexDirection: 'row', gap: 6, marginTop: 12 },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 },
   tab: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(233, 201, 121, 0.45)', minHeight: 32, justifyContent: 'center' },
   tabOn: { borderColor: GOLD },
   tabText: { ...text, fontSize: 12.5, opacity: 0.8 },

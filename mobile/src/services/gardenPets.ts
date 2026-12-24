@@ -17,11 +17,26 @@ export interface PetsSummary {
   pieceLevels?: Partial<Record<PetId, Record<string, number>>>;
   // The owner's names for the golden puppy and Xiaobai (null: their own) and when each may be renamed again.
   petNames?: Partial<Record<PetId, { name: string | null; nextRenameAt: string | null }>>;
+  // The holiday pieces each dog's opened letters gave, and the one it wears (null: none). A server from
+  // before them has neither. `loadPets` puts the worn one into `outfits`, in its own slot.
+  holidayPieces?: Partial<Record<PetId, { id: string; row: 'hat' | 'collar' | 'pendant'; name: string }[]>>;
+  holidayWorn?: Partial<Record<PetId, string | null>>;
   foods: { id: string; name: string; count: number }[];
 }
 
+/** The summary with each dog's holiday piece on: the server keeps it out of `outfits` for older apps. */
+export function withHolidayWorn(pets: PetsSummary): PetsSummary {
+  const outfits = { ...pets.outfits };
+  for (const [petId, id] of Object.entries(pets.holidayWorn ?? {}) as [PetId, string | null][]) {
+    const piece = id ? pets.holidayPieces?.[petId]?.find(item => item.id === id) : null;
+    // Worn alone.
+    if (piece) outfits[petId] = { hat: null, collar: null, pendant: null, [piece.row]: piece.id };
+  }
+  return { ...pets, outfits };
+}
+
 export async function loadPets() {
-  try { return await apiRequest<PetsSummary>('/api/fairy/pets'); }
+  try { return withHolidayWorn(await apiRequest<PetsSummary>('/api/fairy/pets')); }
   catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error; }
 }
 

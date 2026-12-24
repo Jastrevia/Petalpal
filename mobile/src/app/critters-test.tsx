@@ -1,4 +1,4 @@
-import { Canvas, Group, Rect } from '@shopify/react-native-skia';
+import { Canvas, ColorMatrix, Group, Paint, Rect } from '@shopify/react-native-skia';
 import { Redirect } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,6 +6,9 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { useFrameCallback, useSharedValue } from 'react-native-reanimated';
 import { Critter, PairSceneClip, type MalteseLook } from '@/components/garden/critters/GardenCritters';
 import { PUPPY_LOOKS, type PuppyLook } from '@/components/garden/critters/puppyLooks';
+import { dogLights, type DogLight } from '@/components/garden/critters/dogLights';
+import HolidayGlow from '@/components/garden/critters/HolidayGlow';
+import { nightColorMatrix } from '@/components/garden/lanterns/nightLighting';
 import PetRingMenu from '@/components/garden/critters/PetRingMenu';
 import { Otter } from '@/components/garden/spirits/MemoryOtter';
 import { getSwimNetwork } from '@/components/garden/spirits/otterSwims';
@@ -23,10 +26,11 @@ const PREVIEW_IDS: CritterId[] = [...CRITTER_IDS, 'maltese', 'silktail'];
 // The puppy beside the Maltese wears the look the Maltese matches (malteseLookOf).
 const MATE_LOOK: Record<MalteseLook, PuppyLook> = { bare: 'bare', hat: 'hat', necklace: 'necklace', 'hat-necklace': 'hat-necklace',
   cape: 'cape', 'cape-hat': 'cape-hat', 'cape-necklace': 'cape', petal: 'cape2-hat',
-  'noble-hat': 'hat', 'noble-necklace': 'necklace', 'noble-hat-necklace': 'hat-necklace', 'noble-cape': 'cape', noble: 'cape-hat' };
+  'noble-hat': 'hat', 'noble-necklace': 'necklace', 'noble-hat-necklace': 'hat-necklace', 'noble-cape': 'cape', noble: 'cape-hat', bell: 'star' };
 
+const NIGHT = nightColorMatrix(1);
 const LOOK_LABEL: Partial<Record<MalteseLook, string>> = { petal: 'petal 花仙装', 'noble-hat': 'noble 头饰', 'noble-necklace': 'noble 水晶扣',
-  'noble-hat-necklace': 'noble 头饰+水晶扣', 'noble-cape': 'noble 披肩', noble: 'noble 披肩+头饰' };
+  'noble-hat-necklace': 'noble 头饰+水晶扣', 'noble-cape': 'noble 披肩', noble: 'noble 披肩+头饰', bell: '圣诞铃铛' };
 
 export default function CrittersTestScreen() {
   const [id, setId] = useState<CritterId>('puppy');
@@ -88,6 +92,18 @@ export default function CrittersTestScreen() {
   const [otter, setOtter] = useState(false);
   // Each pet's ring menu over this page, as if it had been tapped at the middle of the preview.
   const [ring, setRing] = useState<'puppy' | 'maltese' | null>(null);
+  // The Garden's night over the lawn, with the holiday pieces glowing above it, as in GardenScene.
+  const [night, setNight] = useState(false);
+  const full = useSharedValue(1);
+  useEffect(() => {
+    const lit: DogLight[] = [];
+    for (const item of [visit, mate]) {
+      if (item?.id === 'puppy' && (item === mate ? MATE_LOOK[malteseLook] : look) === 'star') lit.push({ visit: item, look: 'star' });
+      if (item?.id === 'maltese' && malteseLook === 'bell') lit.push({ visit: item, look: 'bell' });
+    }
+    dogLights.set(lit);
+    return () => dogLights.set([]);
+  }, [visit, mate, look, malteseLook]);
   const viewport = useWindowDimensions();
   const swimNetwork = useMemo(() => getSwimNetwork(), []);
   const bounds = swimNetwork.bounds;
@@ -106,6 +122,7 @@ export default function CrittersTestScreen() {
         <Otter clock={seconds} network={swimNetwork} />
       </Group>
     </Canvas> : <Canvas style={{ width: WIDTH, height: HEIGHT, borderRadius: 16 }}>
+      <Group layer={night ? <Paint><ColorMatrix matrix={NIGHT} /></Paint> : undefined}>
       <Rect x={0} y={0} width={WIDTH} height={HEIGHT} color="#5C7F45" />
       <Rect x={0} y={HEIGHT * 0.62} width={WIDTH} height={HEIGHT * 0.3} color="#B9AA8C" />
       {scene ? <Group transform={[{ scale: 1.5 }]}><PairSceneClip key={scene.key} scene={scene} clock={seconds} /></Group>
@@ -113,6 +130,8 @@ export default function CrittersTestScreen() {
           <Critter key={`mate-${move}`} visit={mate} clock={seconds} zoom={zoomFor('puppy')} look={MATE_LOOK[malteseLook]} />
           <Critter key={`${id}-${move}-t`} visit={visit} clock={seconds} zoom={zoomFor('puppy')} malteseLook={malteseLook} /></>
         : <Critter key={`${id}-${move}`} visit={visit} clock={seconds} zoom={zoomFor(id)} look={look} malteseLook={malteseLook} />}
+      </Group>
+      {night && !scene ? <Group transform={[{ scale: zoomFor(mate ? 'puppy' : id) }]}><HolidayGlow clock={seconds} light={full} /></Group> : null}
     </Canvas>}
     <Text testID="critter-debug" style={styles.label}>{debug}</Text>
     <View style={styles.row}>{PREVIEW_IDS.map(item => <Pressable key={item} onPress={() => { setOtter(false); setPair(null); setId(item); }}
@@ -130,6 +149,7 @@ export default function CrittersTestScreen() {
       style={[styles.button, move === item && styles.selected]}><Text style={styles.label}>{item}</Text></Pressable>)}</View> : null}
     <View style={styles.row}>
       <Pressable onPress={() => setSlow(value => !value)} style={[styles.button, slow && styles.selected]}><Text style={styles.label}>slow ¼×</Text></Pressable>
+      <Pressable onPress={() => setNight(value => !value)} style={[styles.button, night && styles.selected]}><Text style={styles.label}>night 夜晚</Text></Pressable>
       <Pressable onPress={() => setRing('puppy')} style={styles.button}><Text style={styles.label}>ring: puppy 小金毛菜单</Text></Pressable>
       <Pressable onPress={() => setRing('maltese')} style={styles.button}><Text style={styles.label}>ring: maltese 小白菜单</Text></Pressable>
     </View>

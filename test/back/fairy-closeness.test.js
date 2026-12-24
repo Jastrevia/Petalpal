@@ -96,11 +96,12 @@ test("owner switch: a listed id or \"*\", spaces ignored, otherwise off", () => 
 
 // In-memory stand-in for the Prisma calls lib/fairy-closeness.js makes.
 function fakeDatabase(users) {
-  const tables = { fairyCheckIn: [], fairyKeepsakeGrant: [], fairyClosenessAward: [], gardenPetFood: [], gardenPetOutfit: [], fairyMoment: [] };
+  const tables = { fairyCheckIn: [], fairyKeepsakeGrant: [], fairyClosenessAward: [], gardenPetFood: [], gardenPetOutfit: [], fairyMoment: [], mailDelivery: [] };
   let id = 0;
   const cmp = (value, filter) => {
     if (filter === null || typeof filter !== "object" || filter instanceof Date) return value === filter;
     if (Array.isArray(filter.in)) return filter.in.includes(value);
+    if ("not" in filter) return value !== filter.not;
     return (filter.lt === undefined || value < filter.lt) && (filter.lte === undefined || value <= filter.lte) &&
       (filter.gt === undefined || value > filter.gt) && (filter.startsWith === undefined || value.startsWith(filter.startsWith));
   };
@@ -137,7 +138,7 @@ function fakeDatabase(users) {
   const db = {
     tables,
     user: { findUnique: async ({ where }) => users[where.id] || null },
-    gardenPetFood: model("gardenPetFood"), gardenPetOutfit: model("gardenPetOutfit"), fairyMoment: model("fairyMoment"),
+    gardenPetFood: model("gardenPetFood"), gardenPetOutfit: model("gardenPetOutfit"), fairyMoment: model("fairyMoment"), mailDelivery: model("mailDelivery"),
     userFairy: { findFirst: async ({ where }) => (users[where.userId]?.unlockedAt ? { unlockedAt: users[where.userId].unlockedAt } : null) },
     fairyCheckIn: model("fairyCheckIn"), fairyKeepsakeGrant: model("fairyKeepsakeGrant"), fairyClosenessAward: model("fairyClosenessAward"),
     $queryRaw: async () => [{ locked: "" }]
@@ -348,6 +349,29 @@ test("outfits: only opened pieces of the right row, and a list that shows the lo
   assert.equal((await gardenPets(db, { userId: "owner-1", now })).outfits.puppy.hat, null, "the puppy's outfit is its own");
 });
 
+test("holiday pieces: worn once the letter that gives them is opened, alone, and never in `outfits`", async () => {
+  const db = fakeDatabase(OWNER), now = at("2026-12-25"), who = { userId: "owner-1", now };
+  const wear = (petId, outfit) => dressGardenPet(db, { ...who, petId, outfit });
+  assert.deepEqual(plain((await gardenPets(db, who)).holidayPieces), { puppy: [], maltese: [] });
+  assert.deepEqual(plain(await wear("puppy", { collar: "holly-wreath" })), { error: "ACCESSORY_LOCKED" }, "before its letter");
+  const letter = { userId: "owner-1", letterId: "mail-holiday-christmas-2026", claimedAt: null, granted: null };
+  db.tables.mailDelivery.push(letter, { ...letter, userId: "owner-2", claimedAt: now, granted: { pieces: [{ petId: "puppy", id: "holly-wreath" }] } });
+  assert.deepEqual(plain(await wear("puppy", { collar: "holly-wreath" })), { error: "ACCESSORY_LOCKED" }, "come but not opened, and another owner's does not count");
+  Object.assign(letter, { claimedAt: now, granted: { pieces: [{ petId: "puppy", id: "holly-wreath" }, { petId: "maltese", id: "christmas-bell" }] } });
+  seedPoints(db, 3230); // Lv 20
+  const have = await gardenPets(db, who);
+  assert.deepEqual(plain(have.holidayPieces), { puppy: [{ id: "holly-wreath", row: "collar", name: "圣诞星星" }], maltese: [{ id: "christmas-bell", row: "pendant", name: "圣诞铃铛" }] });
+  assert.deepEqual(plain(have.holidayWorn), { puppy: null, maltese: null });
+  assert.deepEqual(plain(await wear("puppy", { hat: "flower-sprig", collar: "holly-wreath" })), { outfit: { hat: null, collar: "holly-wreath", pendant: null } }, "worn alone");
+  assert.deepEqual(plain(await wear("puppy", { pendant: "holly-wreath" })), { error: "UNKNOWN_ACCESSORY" }, "only in its slot");
+  assert.deepEqual(plain(await wear("maltese", { collar: "holly-wreath" })), { error: "UNKNOWN_ACCESSORY" }, "the other dog's");
+  const worn = await gardenPets(db, who);
+  assert.deepEqual(plain(worn.holidayWorn), { puppy: "holly-wreath", maltese: null });
+  assert.deepEqual(plain(worn.outfits.puppy), { hat: null, collar: null, pendant: null }, "an older app sees nothing on");
+  await wear("puppy", { hat: "flower-sprig", collar: null, pendant: null });
+  assert.deepEqual(plain((await gardenPets(db, who)).holidayWorn), { puppy: null, maltese: null }, "another piece takes its place");
+});
+
 test("pet names: the puppy and Xiaobai can be renamed, once per pet every 7 days, 1–12 characters", async () => {
   const db = fakeDatabase(OWNER);
   const now = at("2026-10-22");
@@ -501,7 +525,7 @@ test("Our Bond previews each level's pet rewards: the treats, and exactly the pi
 
 test("the pets summary says the level every piece of each dog opens at, matching what the levels give", async () => {
   const { petsSummary } = await import("../../lib/garden-pets.js");
-  const tx = { gardenPetFood: { findMany: async () => [] }, gardenPetOutfit: { findMany: async () => [] } };
+  const tx = { gardenPetFood: { findMany: async () => [] }, gardenPetOutfit: { findMany: async () => [] }, mailDelivery: { findMany: async () => [] } };
   const summary = await petsSummary(tx, { userId: "user_1", level: 5, locale: "en" });
   const planned = unlockedPetPieces("user_1", 20);
   for (const [petId, levels] of Object.entries(summary.pieceLevels)) {

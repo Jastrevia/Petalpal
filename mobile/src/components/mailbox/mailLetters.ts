@@ -65,9 +65,12 @@ const ART: Record<string, number> = {
   'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
 
-// The dogs' holiday pieces cannot be worn yet: each needs its own painting of the dog dressed.
+// The dogs' Spring Festival and Mid-Autumn pieces cannot be worn yet: each needs its own painting of the
+// dog dressed. The Christmas pair can (holidayArt.ts `wearable`).
 const PIECES_EN = 'For the dogs there is a new holiday piece each. They cannot wear them just yet: we are still painting how they look dressed. Until then the pieces wait in your Holiday album, in Collection.';
 const PIECES_ZH = '还有给两只狗狗的节日新衣，一只一件。它们暂时还穿不上：穿上的样子我们还在画。在那之前，衣服先收在「收藏」里的节日纪念册。';
+const WEAR_EN = 'There is something for the dogs too: a gold star on a red ribbon for the golden puppy, and a gold bell to match for the Maltese. To put them on, tap a dog in the Garden, then Dress up, Holiday. After dark they glow, so you can find the dogs at night.';
+const WEAR_ZH = '还有给两只狗狗的礼物：小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛。在花园里点一下狗狗，选「换装」，再选「节日」就能戴上。天黑以后它们会发光，晚上也能看清狗狗在哪儿。';
 
 const TEAM_EN = { signoff: 'With love from the garden,', signature: 'The PetalPal team', postmarkText: 'PETALPAL · FROM US' };
 const TEAM_ZH = { signoff: '来自花园的问候，', signature: 'PetalPal 团队', postmarkText: 'PETALPAL · 寄给你' };
@@ -145,7 +148,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-christmas': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Merry Christmas',
       snippet: 'A candle, some snow, and something for the dogs…', headline: 'Merry Christmas.',
       body: 'The year is nearly done. Busy or quiet, together or alone, we hope you find a warm corner today.\n\n'
-        + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + PIECES_EN,
+        + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + WEAR_EN,
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
     'mail-companion-30': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Thirty days together',
       snippet: 'A month ago, your garden was bare soil…', headline: 'Thirty days.',
@@ -258,7 +261,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-christmas': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '圣诞快乐',
       snippet: '一支蜡烛，一点雪，还有给狗狗的礼物……', headline: '圣诞快乐。',
       body: '这一年快要走完了。忙也好，闲也好，热闹也好，一个人也好，希望你今天能找到一个暖和的角落。\n\n'
-        + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+        + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + WEAR_ZH,
       footerQuote: '慢慢生长，一天一天来。' },
     'mail-companion-30': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一起走过 30 天',
       snippet: '一个月前，这里还是一片空地……', headline: '30 天了。',
@@ -307,12 +310,14 @@ export const MAIL_GIFT_COPY = {
     foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? 'A Starlight avatar' : tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
-    piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them' },
+    piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them',
+    wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday' },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
-    piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上' },
+    piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上',
+    wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上' },
 };
 
 // A companion letter's sentence about the owner's own numbers, leaving out what is zero.

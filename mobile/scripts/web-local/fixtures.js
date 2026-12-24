@@ -565,6 +565,13 @@
       const dressing = p.match(/^\/api\/fairy\/pets\/([a-z]+)\/(outfit|feed)$/);
       if (dressing && dressing[2] === 'outfit' && method === 'PUT') {
         const outfit = { hat: request.hat ?? null, collar: request.collar ?? null, pendant: request.pendant ?? null };
+        // A holiday piece (lib/garden-pets.js HOLIDAY_WEAR): once its letter is opened, worn alone.
+        const holiday = { puppy: ['collar', 'holly-wreath'], maltese: ['pendant', 'christmas-bell'] }[dressing[1]];
+        if (holiday && outfit[holiday[0]] === holiday[1]) {
+          if (!mailbox['gift:mail-holiday-christmas-2026']) return json({ error: 'ACCESSORY_LOCKED' }, 409);
+          petOutfits[dressing[1]] = { hat: null, collar: null, pendant: null, [holiday[0]]: holiday[1] };
+          return json({ outfit: petOutfits[dressing[1]] }, 200, 250);
+        }
         for (const slot of ['hat', 'collar', 'pendant']) {
           const piece = petPieces.find(([id]) => id === outfit[slot]);
           if (outfit[slot] && (!piece || piece[1] !== slot)) return json({ error: 'UNKNOWN_ACCESSORY' }, 400);
@@ -681,7 +688,11 @@
       // The Garden pets (lib/garden-pets.js): a Bond level that has opened every hat, two capes
       // and four pendants, so locks, both puppy sets and the cape-hides-the-pendant rule can be tried.
       if (p === '/api/fairy/pets') return json({ locale: user.preferredLocale, level: 17, foods: petFoods.map(([id, en, zh, count]) => ({ id, name: user.preferredLocale === 'zh-Hans' ? zh : en, count })),
-        outfits: Object.fromEntries(['puppy', 'hedgehog', 'butterfly', 'rabbit', 'bluebird', 'maltese'].map(id => [id, petOutfits[id] || { hat: null, collar: null, pendant: null }])),
+        // (The holiday piece a dog wears is told in holidayWorn, never here.)
+        outfits: Object.fromEntries(['puppy', 'hedgehog', 'butterfly', 'rabbit', 'bluebird', 'maltese'].map(id => [id,
+          !petOutfits[id] || Object.values(petOutfits[id]).some(piece => ['holly-wreath', 'christmas-bell'].includes(piece)) ? { hat: null, collar: null, pendant: null } : petOutfits[id]])),
+        holidayPieces: mailbox['gift:mail-holiday-christmas-2026'] ? { puppy: [{ id: 'holly-wreath', row: 'collar', name: 'Christmas Star' }], maltese: [{ id: 'christmas-bell', row: 'pendant', name: 'Christmas Bell' }] } : { puppy: [], maltese: [] },
+        holidayWorn: { puppy: petOutfits.puppy?.collar === 'holly-wreath' ? 'holly-wreath' : null, maltese: petOutfits.maltese?.pendant === 'christmas-bell' ? 'christmas-bell' : null },
         // As the server (lib/garden-pets.js unlockedPetPieces): each pet's six pieces open one per level from Lv 4; a fixed sample here.
         accessories: petPieces.map(([id, row, en, zh]) => { const own = ['flower-sprig', 'golden-circlet', 'crystal-drop', 'crystal-spire', 'petal-capelet', 'midnight-cape'].includes(id);
           const noble = ['starlit-plume-cap', 'midnight-hood', 'golden-circlet', 'voyager-goggles', 'laurel-crown', 'star-capelet', 'midnight-cape', 'gilded-wing-collar', 'star-mantle',
