@@ -25,16 +25,21 @@ export const HOLIDAY_NAMES: Readonly<Record<'en' | 'zh-Hans', Record<HolidayId, 
 };
 
 type PieceInfo = HolidayPiece & { holiday: HolidayId; art: number; wearable?: true; name: { en: string; 'zh-Hans': string } };
-// In calendar order, each holiday's piece for the golden puppy then the Maltese.
+// In calendar order, each holiday's piece for the golden puppy then the Maltese. The two always match.
+// (The mooncake clips differ in colour: blue on silver for the puppy, pink on gold for the Maltese.)
 export const HOLIDAY_PIECES: readonly PieceInfo[] = [
-  { holiday: 'spring-festival', petId: 'puppy', id: 'spring-capelet', art: require('@/assets/mailbox/holiday-outfits/puppy-spring-capelet.webp'),
-    name: { en: 'Plum Blossom Capelet', 'zh-Hans': '红梅小披肩' } },
-  { holiday: 'spring-festival', petId: 'maltese', id: 'spring-bow', art: require('@/assets/mailbox/holiday-outfits/maltese-spring-bow.webp'),
-    name: { en: 'Plum Blossom Bow', 'zh-Hans': '梅花蝴蝶结' } },
-  { holiday: 'mid-autumn', petId: 'puppy', id: 'moon-jade-pendant', art: require('@/assets/mailbox/holiday-outfits/puppy-moon-jade-pendant.webp'),
-    name: { en: 'Moon Jade Pendant', 'zh-Hans': '月玉坠' } },
-  { holiday: 'mid-autumn', petId: 'maltese', id: 'osmanthus-capelet', art: require('@/assets/mailbox/holiday-outfits/maltese-osmanthus-capelet.webp'),
-    name: { en: 'Osmanthus Capelet', 'zh-Hans': '桂花小披肩' } },
+  { holiday: 'valentines', petId: 'puppy', id: 'rose-garland', art: require('@/assets/mailbox/holiday-outfits/rose-garland.webp'),
+    name: { en: 'Rose Garland', 'zh-Hans': '玫瑰花环' } },
+  { holiday: 'valentines', petId: 'maltese', id: 'rose-garland', art: require('@/assets/mailbox/holiday-outfits/rose-garland.webp'),
+    name: { en: 'Rose Garland', 'zh-Hans': '玫瑰花环' } },
+  { holiday: 'spring-festival', petId: 'puppy', id: 'spring-cape', art: require('@/assets/mailbox/holiday-outfits/spring-cape.webp'),
+    name: { en: 'Red Brocade Cape', 'zh-Hans': '大红锦披风' } },
+  { holiday: 'spring-festival', petId: 'maltese', id: 'spring-cape', art: require('@/assets/mailbox/holiday-outfits/spring-cape.webp'),
+    name: { en: 'Red Brocade Cape', 'zh-Hans': '大红锦披风' } },
+  { holiday: 'mid-autumn', petId: 'puppy', id: 'mooncake-clip', art: require('@/assets/mailbox/holiday-outfits/puppy-mooncake-clip.webp'),
+    name: { en: 'Mooncake Clip', 'zh-Hans': '月饼发夹' } },
+  { holiday: 'mid-autumn', petId: 'maltese', id: 'mooncake-clip', art: require('@/assets/mailbox/holiday-outfits/maltese-mooncake-clip.webp'),
+    name: { en: 'Mooncake Clip', 'zh-Hans': '月饼发夹' } },
   // (The puppy's keeps the id its first letters went out with; it was redrawn as the star to match the bell.)
   { holiday: 'christmas', petId: 'puppy', id: 'holly-wreath', wearable: true, art: require('@/assets/mailbox/holiday-outfits/puppy-christmas-star.webp'),
     name: { en: 'Christmas Star', 'zh-Hans': '圣诞星星' } },

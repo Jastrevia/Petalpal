@@ -176,8 +176,13 @@ test("every personal letter has text in both languages in the app", async () => 
     assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
   const art = await readFile(path.join(root, "mobile/src/components/mailbox/holidayArt.ts"), "utf8");
   for (const id of HOLIDAY_IDS) assert.match(art, new RegExp(`assets/mailbox/stamps/${id}\\.webp`), `${id} has a stamp`);
-  for (const pieces of Object.values(HOLIDAY_PIECES)) for (const piece of pieces)
-    assert.match(art, new RegExp(`petId: '${piece.petId}', id: '${piece.id}'[^\n]*assets/mailbox/holiday-outfits/${piece.petId}-[a-z-]+\\.webp`), `${piece.id} has art`);
+  for (const [holiday, pieces] of Object.entries(HOLIDAY_PIECES)) {
+    assert.deepEqual(pieces.map(piece => piece.petId), ["puppy", "maltese"], `${holiday} has a piece for each dog`);
+    // The dogs match (Christmas keeps the ids its first letters went out with: a star and a bell).
+    if (holiday !== "christmas") assert.equal(pieces[0].id, pieces[1].id, `${holiday}: the dogs match`);
+    for (const piece of pieces)
+      assert.match(art, new RegExp(`petId: '${piece.petId}', id: '${piece.id}'[^\n]*assets/mailbox/holiday-outfits/[a-z-]+\\.webp`), `${piece.id} has art`);
+  }
 });
 
 test("holiday calendar: each holiday's letter window is its local day and the six days after", () => {
