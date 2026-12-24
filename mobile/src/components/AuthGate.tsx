@@ -269,7 +269,7 @@ const COPY = {
     createTitle: '创建你的账号', createBody: '加入 PetalPal，和你的小花仙一起开始奇妙旅程。',
     welcomeTitle: '欢迎来到你的花园', welcomeBody: '认识你的小花仙，选一个头像，开始你的旅程。',
     retryBody: '花园没有打开，再试一次。',
-    accountName: '账号名', namePlaceholder: '输入你的账号名', nameRule: '4–20 位，可以用字母、数字或下划线。',
+    accountName: '账号名', namePlaceholder: '输入你的账号名', nameRule: '2–10 个汉字，或 4–20 位字母、数字、下划线。',
     nameNote: '这是你的登录名，只属于你。',
     password: '密码', passwordPlaceholder: '输入密码', passwordRule: '8–64 位，同时包含字母和数字。',
     confirm: '确认密码', confirmPlaceholder: '再输入一次密码', mismatch: '两次输入的密码不一样。',

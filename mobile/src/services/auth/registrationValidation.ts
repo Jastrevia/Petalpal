@@ -4,7 +4,9 @@ import { signedOutLocale } from '../signedOutLocale';
 // The server checks all of these too (lib/accounts.js); here they only answer before a round trip.
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_PASSWORD_LENGTH = 64;
-export const ACCOUNT_NAME_PATTERN = /^[A-Za-z0-9_]{4,20}$/;
+// Chinese characters count as two, so a name of two is long enough.
+const ACCOUNT_NAME_PATTERN = /^[A-Za-z0-9_\u3400-\u4DBF\u4E00-\u9FFF]+$/;
+const accountNameLength = (name: string) => name.replace(/[^\x00-\x7F]/g, 'xx').length;
 export const MAX_FAIRY_NAME_LENGTH = 20;
 export function passwordError(password: string, chinese = false): string {
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
@@ -15,11 +17,12 @@ export function passwordError(password: string, chinese = false): string {
 // Says which part of the rule a name missed (App Review 2026-11-22 typed a name the rule refused and
 // read it as a broken sign-up): an email, a space, the length, then any other character.
 export function accountNameError(name: string, chinese = false): string {
-  if (!ACCOUNT_NAME_PATTERN.test(name)) {
-    if (name.includes('@')) return chinese ? '账号名不是邮箱：请用字母、数字或下划线，比如 petal_fan。' : 'An account name isn’t an email. Use letters, numbers or underscores, like petal_fan.';
+  const length = accountNameLength(name), allowed = ACCOUNT_NAME_PATTERN.test(name);
+  if (!allowed || length < 4 || length > 20) {
+    if (name.includes('@')) return chinese ? '账号名不是邮箱：请用中文、字母、数字或下划线，比如 小花 或 petal_fan。' : 'An account name isn’t an email. Use letters, numbers or underscores, like petal_fan.';
     if (/\s/.test(name)) return chinese ? '账号名不能有空格，可以用下划线代替，比如 petal_fan。' : 'No spaces in an account name. Use an underscore instead, like petal_fan.';
-    if (name.length < 4 || name.length > 20) return chinese ? '账号名需要 4–20 位。' : 'Use 4–20 characters for your account name.';
-    return chinese ? '账号名只能用英文字母、数字或下划线。' : 'Use only English letters, numbers or underscores.';
+    if (allowed || !name) return chinese ? '账号名需要 2–10 个汉字，或 4–20 位字母、数字。' : 'Use 4–20 characters for your account name (2–10 in Chinese).';
+    return chinese ? '账号名只能用中文、英文字母、数字或下划线。' : 'Use only English letters, Chinese characters, numbers or underscores.';
   }
   if (/^pp\d+$/i.test(name)) return chinese ? '账号名不能像 PP 号。' : 'An account name can’t look like a PP number.';
   return '';

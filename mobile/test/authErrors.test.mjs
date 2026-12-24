@@ -60,6 +60,11 @@ test('a refused account name says which part of the rule it missed, and long sug
   assert.match(accountNameError('abc'), /4–20 characters/);
   assert.match(accountNameError('dash-name'), /only English letters/);
   assert.match(accountNameError('PP12345678'), /PP number/);
+  // Chinese names: two characters are enough, and one counts as two.
+  for (const name of ['小花', '花伴心园', '小花_23', '一二三四五六七八九十']) assert.equal(accountNameError(name, true), '', name);
+  assert.match(accountNameError('花', true), /2–10 个汉字/);
+  assert.match(accountNameError('一二三四五六七八九十一', true), /2–10 个汉字/);
+  assert.match(accountNameError('小花！', true), /只能用中文/);
   // The iPhone's suggested strong password (20 characters) and a password manager's long one.
   assert.equal(passwordError('hJkq7m-Ruzdew-fabqo3'), '');
   assert.equal(passwordError('a1'.repeat(32)), '');
