@@ -203,6 +203,7 @@
 **接口**
 
 - `GET /api/fairy/pets`：`accessories`（32 件，`row` 是 `hat` / `collar` / `pendant`，`unlocked` 决定要不要小锁）、`outfits`（每只宠物穿什么）、`foods`（库存）。
+  节日装扮（`lib/garden-pets.js` 的 `HOLIDAY_WEAR`）不看等级，领了那个节日的信才有：`holidayPieces` 是每只狗狗已经有的，`holidayWorn` 是正穿着的那件（没有就是 `null`）。它存在自己的格子里，单独穿，不会出现在 `outfits` 里，旧版 App 只会当作没穿。
 - `PUT /api/fairy/pets/:petId/outfit`，请求体 `{ hat, collar, pendant }`，传 `null` 是脱下。没解锁返回 409 `ACCESSORY_LOCKED`，不是这一行的件返回 400。
 - `POST /api/fairy/pets/:petId/feed`，请求体 `{ foodId }`，返回 `{ foodId, count }`。没有库存返回 409 `NO_FOOD`。
 - `petId`：`puppy` `hedgehog` `butterfly` `rabbit` `bluebird` `maltese`。喂食和摸头不加亲密度。
