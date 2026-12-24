@@ -140,11 +140,12 @@ export function GardenHud({ onFocusFairy, paused = false }: { onFocusFairy?: () 
     }]}>
       {GARDEN_FEATURES.filter(feature => ['events', 'friends', 'fairy', 'profile'].includes(feature.id)).map(navigationItem)}
     </View>
-    <View style={[styles.info, { top: insets.top + 8, left: insets.left + 8, maxWidth: Math.max(100, width - insets.left - insets.right - 100) }]}>
+    {/* Nothing to say: no card, or its empty padding shows as a pale dot. */}
+    {isGardenLoading || gardenError ? <View style={[styles.info, { top: insets.top + 8, left: insets.left + 8, maxWidth: Math.max(100, width - insets.left - insets.right - 100) }]}>
       {isGardenLoading ? <ActivityIndicator accessibilityLabel="Loading Garden" size="small" color="#365b42" /> : null}
       {gardenError ? <><Text accessibilityRole="alert" style={styles.label}>{gardenError}</Text>
         <Pressable accessibilityRole="button" onPress={() => void refreshGarden()}><Text style={styles.label}>{chinese ? '再试一次' : 'Try again'}</Text></Pressable></> : null}
-    </View>
+    </View> : null}
     {paused ? null : <AiConsentPrompt onOpenChange={setAiPromptOpen} />}
     <GardenDock chinese={chinese} ownerId={ownerId} />
     {/* Refresh for a Garden that looks stuck. Like this whole layer it's gone while a flower is open or being
