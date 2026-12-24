@@ -3,7 +3,7 @@
 // Most of the field never changes: how deep the water is, its colour there, where the mineral shelves show
 // through. RESTING is that part, word for word as it was; it is drawn once into three small textures
 // (waterFieldBake.ts). moving() is what the waves change: it reads those textures and moves the painted bed.
-// WHOLE does both in every pixel of every frame, as before; the web and iOS keep it.
+// WHOLE does both in every pixel of every frame, as before; only iOS keeps it.
 import { WATER_WAVE_SKSL } from './waterWaveShader';
 
 const NOISE = `// Stable world-space variation separates mineral shelves from calm open pools.

@@ -34,7 +34,7 @@ export const BOND_COPY = {
     day: (n: number) => `Day ${n}`, seventh: 'Day 7: a rare keepsake', thisMonth: 'This month',
     limited: (name: string, needed: number) => `Check in ${needed} days this month for the ${name}`,
     earnedThisMonth: 'Collected this month', noLimited: 'No limited keepsake this month yet',
-    levels: 'Levels', comingSoon: 'Coming soon',
+    levels: 'Levels',
     // What is left to the next level, as things to do (bondProgress.ts), and what it brings.
     // `title` only when the next level brings a new one (the same title is not repeated).
     nextToday: (steps: string, level: number, title?: string) => `${steps} today, and you reach Lv ${level}${title ? ` · ${title}` : ''}`,
@@ -89,7 +89,7 @@ export const BOND_COPY = {
     day: (n: number) => `第${n}天`, seventh: '第 7 天奖励：一个稀有信物', thisMonth: '本月签到',
     limited: (name: string, needed: number) => `本月签到满 ${needed} 天，获得${name}`,
     earnedThisMonth: '本月已获得', noLimited: '本月暂时没有限定信物',
-    levels: '亲密度等级', comingSoon: '即将开放',
+    levels: '亲密度等级',
     nextToday: (steps: string, level: number, title?: string) => `今天${steps}，就能升到 Lv ${level}${title ? `「${title}」` : ''}`,
     nextDays: (days: number, level: number, title?: string) => `每天签到、写一条心情，大约 ${days} 天升到 Lv ${level}${title ? `「${title}」` : ''}`,
     step: {

@@ -38,6 +38,11 @@ export function vipShown(summary: BillingSummary | null | undefined, storeAvaila
   return summary.vip || storeAvailable || (web && summary.enforced);
 }
 
+/** The store this app came from, as its own users call it: Apple's rules forbid naming another store, and Google's too. */
+export function storeNames(os: string): { account: string; id: string; idZh: string } {
+  return os === 'android' ? { account: 'Google Play', id: 'Google account', idZh: 'Google 账号' } : { account: 'App Store', id: 'Apple ID', idZh: 'Apple ID' };
+}
+
 // A store package as RevenueCat describes it (the fields used here).
 export type StorePackage = { packageType: string; product: { identifier: string; priceString: string } };
 export type ShownPlan<P extends StorePackage = StorePackage> = { plan: BillingPlanId; price: string; endsAt: string | null; pkg: P };
