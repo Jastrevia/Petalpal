@@ -16,10 +16,12 @@ export function useUIThreadImages(make: (() => SkImage[] | null) | null): SkImag
     // dispose() back on the UI thread throws, and that empties the whole app.
     const held = makeMutable<SkImage[] | null>(null);
     const ready = (next: SkImage[]) => { if (live) setImages(next); };
+    // Leaving the Garden can drop the source artwork before `make` has its turn. Nobody waits for that result, so it is no fault.
+    const failed = (reason: string) => { if (live) console.warn('Garden artwork could not be drawn ahead', reason); };
     scheduleOnUI(() => {
       'worklet';
       // An error thrown here would do the same.
-      try { held.value = make(); } catch (error) { console.warn('Garden artwork could not be drawn ahead', String(error)); }
+      try { held.value = make(); } catch (error) { scheduleOnRN(failed, String(error)); }
       if (held.value) scheduleOnRN(ready, held.value);
     });
     return () => {
