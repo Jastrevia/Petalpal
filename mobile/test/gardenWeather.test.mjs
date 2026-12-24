@@ -44,13 +44,22 @@ test('turning Garden weather on sends one rounded position; off sends null', asy
   assert.ok(settings.includes('WEATHER_CREDIT'));
 });
 
-test('the dogs go home in rain, storms and snow only', () => {
+test('the dogs go home in rain, storms and snow, and at night', () => {
   const { weather } = service(() => ({}));
   assert.deepEqual(['CLEAR', 'CLOUDY', 'RAIN', 'STORM', 'SNOW', 'FOG'].filter(weather.dogsShelterIn), ['RAIN', 'STORM', 'SNOW']);
   const scene = source('components/garden/GardenScene.tsx');
-  assert.match(scene, /shelter=\{dogsShelterIn\(weather\.state\)\}/);
+  assert.match(scene, /shelter=\{dogsNight \|\| dogsShelterIn\(weather\.state\)\}/);
   // The dev ?weather= preview wins over the live sky.
   assert.match(scene, /if \(!liveWeather \|\| weather\.preview\) return;/);
+});
+
+test('the dogs sleep from 23:00 to 7:00 by the phone\'s own clock', () => {
+  const state = source('components/garden/dogHouseState.ts');
+  const [, bed, up] = state.match(/DOGS_BED_HOUR = (\d+), DOGS_UP_HOUR = (\d+)/).map(Number);
+  const [, rule] = state.match(/dogsBedtime = \(localHour: number\) => ([^;]+);/);
+  const asleep = new Function('localHour', 'DOGS_BED_HOUR', 'DOGS_UP_HOUR', `return ${rule}`);
+  assert.deepEqual(Array.from({ length: 24 }, (_, hour) => hour).filter(hour => asleep(hour, bed, up)), [0, 1, 2, 3, 4, 5, 6, 23]);
+  assert.match(source('components/garden/GardenScene.tsx'), /dogsBedtime\(worldTime\.localHour\)/);
 });
 
 test('the house clip covers both dogs at the door and its sheet matches its cells', () => {

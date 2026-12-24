@@ -132,10 +132,11 @@ import Letterwing from './Letterwing';
 import MemoryOtter from './spirits/MemoryOtter';
 import Bluebird from './spirits/Bluebird';
 import Butterfly from './critters/Butterfly';
+import DogHouseBubble, { dogBubbleBox } from './critters/DogHouseBubble';
 import GardenCritters, { type GardenPetsHandle } from './critters/GardenCritters';
 import { SilktailNote } from './SilktailNote';
 import { DogsAsleepCard } from './DogsAsleepCard';
-import { dogHouse } from './dogHouseState';
+import { dogHouse, dogsBedtime } from './dogHouseState';
 import { DOG_HOUSE_HEIGHT, DOG_HOUSE_WIDTH } from './StaticLandmarkEntities';
 import type { FoxReason } from './critters/silktailDays';
 import { useSilktailReason } from '../../services/silktail';
@@ -425,6 +426,8 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   const [weather, setWeather] = useState(readWeatherPreview);
   const weatherPreview = __DEV__ && weather.preview;
   const nightLighting = useNightLighting(worldTime.isTreehouseLightingTime);
+  // The dogs' own night, asleep in their house (dogHouseState.ts). A phase chosen in development goes by its name.
+  const dogsNight = worldTime.override === 'auto' ? dogsBedtime(worldTime.localHour) : worldTime.isNight;
   // The weather as one eased description every layer reads (weather/gardenWeather.ts).
   const { look: weatherLook, shown: weatherShown } = useWeatherLook(weather);
   const raining = weatherShown.rain > 0;
@@ -587,7 +590,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   // The Silktail Fox's days (14 days of Events, holidays) in the owner's own Garden only.
   const foxGarden = enableFairyWalk && !readOnly;
   const { reason: foxToday, date: foxDate } = useSilktailReason(foxGarden && worldActive, true);
-  // The dogs asleep in their house (DogsAsleepCard), opened by a tap on it while they shelter there.
+  // The dogs asleep in their house (DogsAsleepCard), opened by a tap on it while they are in.
   const [dogsAsleep, setDogsAsleep] = useState(false);
   const [foxArrival, setFoxArrival] = useState<{ reason: FoxReason; date: string; at: number } | null>(null);
   const onFoxArrive = useCallback((reason: FoxReason) => setFoxArrival({ reason, date: foxDate, at: Date.now() }), [foxDate]);
@@ -1257,10 +1260,11 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
     } else {
       // A pet (drawn over the flowers) answers first: its ring menu opens beside it. A little
       // grace around its body keeps it easy to tap on a phone.
-      // The dogs sheltering in their house: a tap on it looks in on them, asleep.
+      // The dogs in their house (rain, or night): a tap on it, or on the bubble over it, looks in on them, asleep.
       if (!readOnly && dogHouse.get().phase === 'inside') {
         const house = dogHouse.placement(), w = DOG_HOUSE_WIDTH * house.scale, h = DOG_HOUSE_HEIGHT * house.scale;
-        if (worldX >= house.x && worldX <= house.x + w && worldY >= house.y && worldY <= house.y + h) { setDogsAsleep(true); return; }
+        const on = (box: { x: number; y: number; w: number; h: number }) => worldX >= box.x && worldX <= box.x + box.w && worldY >= box.y && worldY <= box.y + box.h;
+        if (on({ x: house.x, y: house.y, w, h }) || on(dogBubbleBox(house))) { setDogsAsleep(true); return; }
       }
       const pet = readOnly ? null : gardenPets.current?.petAt({ x: worldX, y: worldY }, 14 / (fit * currentZoom));
       if (pet) {
@@ -1819,7 +1823,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
                 set (static-front pass) still draw above her. */}
             {!monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
             <GardenProfile name="Flower foreground" enabled={perf.Flowers}><PlantedFlowerLayer depthPass={showLandmarks ? 'foreground' : 'all'} useMonthlyGrowth={useMonthlyGrowth} /></GardenProfile>
-            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
+            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsNight || dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
             {/* In rain or snow the bluebird and the butterfly keep under cover. */}
             {showLandmarks && !weatherSheltering && <Bluebird clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}
             {showLandmarks && !weatherSheltering && <Butterfly clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}
@@ -1891,6 +1895,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             {/* A glowing spirit: drawn after the night grade, like the lanterns, or the grade dims it into the dark water. */}
             {showLandmarks && <MemoryOtter clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} night={worldTime.phase !== 'day'} lotusOccluders={lotusVisible && perf.Lotus ? lotusOccluders : undefined} />}
             {showLandmarks && perf.Landmarks && nightLighting.active && <ExistingWindowLights light={nightLighting.amount} treehouse={treehousePlacement} swing={swingPlacement} />}
+            {showLandmarks && perf.Landmarks && <DogHouseBubble clock={surfaceFlow.seconds} />}
             {nightLighting.active && worldActive && !weatherSheltering && fireflies.enabled && fireflies.count > 0 && fireflies.brightness > 0 &&
               <FireflyLayer clock={surfaceFlow.seconds} light={nightLighting.amount} settings={fireflies} />}
             {monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
@@ -1990,7 +1995,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             onPress={() => fairyRef.current?.returnFromMailbox()}><Text style={styles.fairyActionText}>Return from mailbox</Text></Pressable>
         </View>
       )}
-      {dogsAsleep && activeMode === 'normal' && <DogsAsleepCard locale={zhHans(locale) ? 'zh-Hans' : 'en'} onClose={() => setDogsAsleep(false)} />}
+      {dogsAsleep && activeMode === 'normal' && <DogsAsleepCard locale={zhHans(locale) ? 'zh-Hans' : 'en'} night={dogsNight} onClose={() => setDogsAsleep(false)} />}
       {foxGarden && activeMode === 'normal' && <SilktailNote arrival={foxArrival} locale={zhHans(locale) ? 'zh-Hans' : 'en'} />}
       {lawnNote && activeMode === 'normal' && !selectedFlower && (
         <View key={lawnNote.key} testID="lawn-note" pointerEvents="none" accessibilityLiveRegion="polite" style={styles.lawnNote}>
