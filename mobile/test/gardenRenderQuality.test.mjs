@@ -3,6 +3,7 @@ import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
 const load = loadPlantingModules(undefined, undefined, undefined, true, {
   '@shopify/react-native-skia/lib/module/skia/web/JsiSkImage': { JsiSkImage: class { constructor(kit, ref) { this.ref = ref; } } },
+  '@shopify/react-native-skia/lib/module/skia/web/JsiSkSurface': { JsiSkSurface: class { constructor(kit, ref) { this.ref = ref; } } },
 });
 const { backingSize, qualityMode, GardenQualitySelector, frameSample, restingFrameSkipped } = load('../gardenRenderQuality');
 const retina = { width: 730, height: 664, dpr: 2, cores: 8, memoryGB: 8 };
@@ -73,9 +74,13 @@ test('upgrades account for the candidate pixel cost instead of trusting CPU labe
 });
 function rendererFixture() {
   const operations = [], surfaces = [];
-  const canvas = { width: 0, height: 0, getContext: () => ({ getExtension: () => ({ loseContext: () => operations.push('lose') }) }) };
-  const kit = { TRANSPARENT: 0, XYWHRect: (...args) => args, MakeWebGLCanvasSurface() {
+  const canvas = { width: 0, height: 0, getContext: () => ({ MAX_TEXTURE_SIZE: 1, getParameter: () => 8192, getExtension: () => ({ loseContext: () => operations.push('lose') }) }) };
+  const kit = { TRANSPARENT: 0, ColorSpace: { SRGB: 'srgb' }, XYWHRect: (...args) => args, GetWebGLContext: () => 7,
+    MakeWebGLContext() { operations.push('context'); return { setResourceCacheLimitBytes(bytes) { operations.push(['budget', bytes]); }, delete() { operations.push('end'); } }; },
+    deleteContext() { operations.push('forget'); }, MakeOnScreenGLSurface() {
     const surface = { delete() { operations.push('delete'); }, flush() { operations.push('flush'); },
+      imageInfo: () => ({ width: canvas.width, height: canvas.height }),
+      makeSurface(info) { operations.push(['hidden', info.width, info.height]); return { getCanvas: () => ({ clear() {}, scale() {}, translate() {}, drawPicture() {} }), flush() {}, delete() {}, makeImageSnapshot: () => 'shot' }; },
       makeImageSnapshot(bounds) { return bounds; }, getCanvas: () => ({ clear() {}, save() {},
         scale(x, y) { operations.push(['scale', x, y]); }, drawPicture(p) { operations.push(['picture', p]); }, restore() {} }) };
     surfaces.push(surface); return surface;
@@ -98,7 +103,7 @@ test('failed and zero-sized surface creation cannot retain the previous surface'
   const { renderer, kit, operations } = rendererFixture();
   renderer.resize('HIGH', retina);
   assert.equal(renderer.resize('HIGH', { ...retina, width: 0 }), false);
-  kit.MakeWebGLCanvasSurface = () => null;
+  kit.MakeOnScreenGLSurface = () => null;
   assert.throws(() => renderer.resize('PERFORMANCE', retina), /Could not create/);
   renderer.dispose(); assert.equal(operations.filter(x => x === 'delete').length, 1);
 });
@@ -123,7 +128,9 @@ test('HIGH draws the identical recorded artwork at the safe 2x scale in actual C
   referenceCanvas.clear(kit.TRANSPARENT); referenceCanvas.save(); referenceCanvas.scale(2, 2);
   referenceCanvas.drawPicture(picture); referenceCanvas.restore(); reference.flush();
   let output;
-  kit.MakeWebGLCanvasSurface = canvas => (output = kit.MakeSurface(canvas.width, canvas.height));
+  kit.GetWebGLContext = () => 1; kit.deleteContext = () => {};
+  kit.MakeWebGLContext = () => ({ setResourceCacheLimitBytes() {}, delete() {} });
+  kit.MakeOnScreenGLSurface = (context, width, height) => (output = kit.MakeSurface(width, height));
   const canvas = { width: 0, height: 0, getContext: () => null };
   const { GardenWebRenderer } = load('../gardenWebRenderer');
   const renderer = new GardenWebRenderer(kit, canvas);
@@ -148,6 +155,41 @@ test('inactive Garden frees GPU surface and resumes with the same recorded pictu
   assert.equal(surfaces.length, 2);
   assert.equal(operations.filter(x => Array.isArray(x) && x[1] === 'retained-picture').length, 2);
   renderer.dispose(); assert.equal(operations.filter(x => x === 'delete').length, 2);
+});
+
+test('one graphics context lasts the canvas’s whole life: a new size or a pause never compiles or uploads everything again', () => {
+  const { renderer, operations } = rendererFixture();
+  renderer.resize('HIGH', retina); renderer.resize('PERFORMANCE', retina); renderer.suspend(); renderer.resize('HIGH', retina);
+  assert.equal(operations.filter(x => x === 'context').length, 1);
+  const budgets = operations.filter(x => x[0] === 'budget').map(x => x[1]);
+  assert.equal(budgets[2], 0, 'a paused Garden gives its textures back');
+  assert.ok(budgets[3] >= 256 * 1024 * 1024 && budgets[0] === budgets[3], 'and may fill them again when it comes back');
+  renderer.dispose(); renderer.dispose();
+  assert.equal(operations.filter(x => x === 'end').length, 1); assert.equal(operations.filter(x => x === 'forget').length, 1);
+});
+
+test('a snapshot reaches past the screen on whole device pixels, and never past one texture', () => {
+  const { renderer, operations } = rendererFixture(), { reachOnPixels } = load('../gardenStaticRuns');
+  renderer.resize('HIGH', { ...retina, dpr: 2.75 });
+  const pixels = renderer.pixels, reach = reachOnPixels({ left: 100, right: 33, top: 7, bottom: 0 }, pixels);
+  for (const side of ['left', 'right']) assert.ok(Math.abs(reach[side] * pixels.x - Math.round(reach[side] * pixels.x)) < 1e-6);
+  for (const side of ['top', 'bottom']) assert.ok(Math.abs(reach[side] * pixels.y - Math.round(reach[side] * pixels.y)) < 1e-6);
+  renderer.snapshot({ ref: 'world' }, { x: 0, y: 0, zoom: 1 }, reach);
+  const [, width] = operations.findLast(x => x[0] === 'hidden');
+  assert.equal(width, pixels.width + Math.round((reach.left + reach.right) * pixels.x));
+  const tight = reachOnPixels({ left: 9000, right: 9000, top: 0, bottom: 0 }, pixels);
+  assert.ok(pixels.width + (tight.left + tight.right) * pixels.x <= 8192);
+});
+
+test('the loading screen draws the first pinch where nobody sees it', () => {
+  const { renderer, operations, canvas } = rendererFixture(), { WARM_VIEWS } = load('../gardenWebRenderer');
+  renderer.warm([{ ref: 'scene' }], WARM_VIEWS[0]);
+  assert.equal(operations.length, 0, 'nothing to draw on yet');
+  renderer.resize('HIGH', retina);
+  for (const view of WARM_VIEWS) renderer.warm([{ ref: 'scene' }], view);
+  const hidden = operations.filter(x => x[0] === 'hidden');
+  assert.equal(hidden.length, WARM_VIEWS.length); assert.equal(hidden[0][1], canvas.width);
+  assert.ok(WARM_VIEWS.some(view => view.scale === 3), 'as near as the camera goes');
 });
 
 test('a Garden left alone paints at 30 frames a second; a touch brings back every frame', () => {

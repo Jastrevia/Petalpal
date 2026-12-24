@@ -5,17 +5,20 @@ import { useSyncExternalStore } from 'react';
 // Only asset names and generic error messages are kept; never user data.
 // Each Garden scene owns one store: a friend's Garden mounts above the home
 // Garden, and its unmount must not reset the home Garden's progress.
-export type GardenLoadState = { landsLoaded: number; landsTotal: number; water: 'loading' | 'ready' | 'failed'; failures: readonly string[] };
+export type GardenLoadState = { landsLoaded: number; landsTotal: number; water: 'loading' | 'ready' | 'failed'; failures: readonly string[];
+  // The drawing itself is ready: shaders the first touches need are compiled (GardenCanvas.web.tsx).
+  warmed: boolean };
 export type GardenLoadStore = {
   publishLandsLoaded(loaded: number, total: number): void;
   publishWater(water: GardenLoadState['water']): void;
   reportFailure(label: string): void;
+  publishWarmed(): void;
   subscribe(listener: () => void): () => void;
   getState(): GardenLoadState;
 };
 
 export function createGardenLoadStore(): GardenLoadStore {
-  let state: GardenLoadState = { landsLoaded: 0, landsTotal: 7, water: 'loading', failures: [] };
+  let state: GardenLoadState = { landsLoaded: 0, landsTotal: 7, water: 'loading', failures: [], warmed: false };
   const listeners = new Set<() => void>();
   function update(next: Partial<GardenLoadState>) {
     state = { ...state, ...next };
@@ -28,6 +31,7 @@ export function createGardenLoadStore(): GardenLoadStore {
     publishWater(water) {
       if (state.water !== water) update({ water });
     },
+    publishWarmed() { if (!state.warmed) update({ warmed: true }); },
     reportFailure(label) {
       const entry = label.slice(0, 80);
       if (!state.failures.includes(entry)) update({ failures: [...state.failures, entry].slice(-4) });

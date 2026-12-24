@@ -104,3 +104,31 @@ index d71fc97..de1d89c 100644
        }, Array.from(animationValues));
      }
      Rea.runOnUI(() => {
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
+index b40139e..2119b1d 100644
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
+@@ -159,7 +159,8 @@ const declareImageShader = (ctx, props) => {
+     shader = image.makeShaderCubic(TileMode[enumKey(tx)], TileMode[enumKey(ty)], sampling.B, sampling.C, lm);
+   } else {
+     var _sampling$filter, _sampling$mipmap;
+-    shader = image.makeShaderCubic(TileMode[enumKey(tx)], TileMode[enumKey(ty)], (_sampling$filter = sampling === null || sampling === void 0 ? void 0 : sampling.filter) !== null && _sampling$filter !== void 0 ? _sampling$filter : FilterMode.Linear, (_sampling$mipmap = sampling === null || sampling === void 0 ? void 0 : sampling.mipmap) !== null && _sampling$mipmap !== void 0 ? _sampling$mipmap : MipmapMode.None, lm);
++    // PetalPal: this called makeShaderCubic with filter and mipmap as B and C: on the web every plain image was blurred, at 16 reads a pixel.
++    shader = image.makeShaderOptions(TileMode[enumKey(tx)], TileMode[enumKey(ty)], (_sampling$filter = sampling === null || sampling === void 0 ? void 0 : sampling.filter) !== null && _sampling$filter !== void 0 ? _sampling$filter : FilterMode.Linear, (_sampling$mipmap = sampling === null || sampling === void 0 ? void 0 : sampling.mipmap) !== null && _sampling$mipmap !== void 0 ? _sampling$mipmap : MipmapMode.None, lm);
+   }
+   ctx.shaders.push(shader);
+ };
+diff --git a/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts b/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
+index 6e04ab9..7d8b6c0 100644
+--- a/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
++++ b/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
+@@ -216,7 +216,8 @@ const declareImageShader = (ctx: DrawingContext, props: ImageShaderProps) => {
+       lm
+     );
+   } else {
+-    shader = image.makeShaderCubic(
++    // PetalPal: this called makeShaderCubic with filter and mipmap as B and C: on the web every plain image was blurred, at 16 reads a pixel.
++    shader = image.makeShaderOptions(
+       TileMode[enumKey(tx)],
+       TileMode[enumKey(ty)],
+       sampling?.filter ?? FilterMode.Linear,

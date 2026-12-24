@@ -15,8 +15,9 @@ import { GARDEN_WATER_COLOR } from '../gardenMapLayout';
 // an opaque cyan wash. The original shore-distance map controls transmission;
 // geometry, shoreline masks and the shared refraction remain untouched.
 const FIELD = Skia.RuntimeEffect.Make(WHOLE_WATER_FIELD);
-// Android phones work out the resting water once (waterFieldBake.ts) and only the waves each frame.
-const SPLIT = Platform.OS === 'android';
+// Android phones and browsers work out the resting water once (waterFieldBake.ts) and only the waves each frame: whole, this
+// one shader took a quarter of a phone-sized frame's graphics time in a browser.
+const SPLIT = Platform.OS !== 'ios';
 const RESTING = SPLIT ? Skia.RuntimeEffect.Make(RESTING_WATER_FIELD) : null;
 const made = new Map<string, SkRuntimeEffect | null>();
 function movingEffect(weather: boolean, stones: boolean) {

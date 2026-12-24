@@ -3,6 +3,7 @@ import { useEffect, useImperativeHandle } from 'react';
 import { Platform, View } from 'react-native';
 import { runOnUISync } from 'react-native-worklets';
 import { collectGardenMemory, installFrameGate, keepGardenMemoryLevel, noteGardenTouch, removeFrameGate } from './gardenNativeFrames';
+import type { GardenLoadStore } from './loading/gardenReadiness';
 import { configureGardenRootRelease, ownGardenCanvas } from './rendering/gardenImageRelease';
 import { configureGardenRootValues } from './rendering/gardenCanvasValues';
 // The phone apps' Canvas is built from the package's `src`, so its root is that file's class, not lib/module's. Required, not
@@ -15,8 +16,8 @@ if (Platform.OS !== 'web') configureGardenRootValues(canvasRoot(), values => run
   return list.map(shared => shared.value);
 }, values));
 // Native remains on the upstream Canvas; Web quality/cache choices do not apply.
-export type GardenCanvasProps = Pick<CanvasProps, 'children' | 'style' | 'ref'> & { active: boolean };
-export default function GardenCanvas({ active: _active, ref, style, ...props }: GardenCanvasProps) {
+export type GardenCanvasProps = Pick<CanvasProps, 'children' | 'style' | 'ref'> & { active: boolean; loadStore?: GardenLoadStore };
+export default function GardenCanvas({ active: _active, loadStore, ref, style, ...props }: GardenCanvasProps) {
   const canvas = useCanvasRef();
   useImperativeHandle(ref, () => canvas.current!, [canvas]);
   useEffect(() => {
@@ -27,6 +28,7 @@ export default function GardenCanvas({ active: _active, ref, style, ...props }: 
     return removeFrameGate;
   }, [canvas]);
   useEffect(keepGardenMemoryLevel, []);
+  useEffect(() => { loadStore?.publishWarmed(); }, [loadStore]);
   return <View style={style} onTouchStart={() => noteGardenTouch(true)} onTouchEnd={() => noteGardenTouch(false)} onTouchCancel={() => noteGardenTouch(false)}>
     <Canvas {...props} ref={canvas} style={{ flex: 1 }} />
   </View>;

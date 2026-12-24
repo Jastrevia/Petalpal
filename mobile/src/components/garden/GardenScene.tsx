@@ -1687,7 +1687,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       {/* Direct Waterfall gestures remain disabled while the stable numeric editor is active. */}
       {fit > 0 && (
         <GestureDetector gesture={cameraGesture}>
-        <Canvas ref={canvasRef} style={styles.scene} active={worldActive}>
+        <Canvas ref={canvasRef} style={styles.scene} active={worldActive} loadStore={loadStore}>
           {/* One decode per image for this Garden only (gardenImageScope.tsx). */}
           <GardenImageScope>
           <GardenLandResources loadStore={loadStore}>

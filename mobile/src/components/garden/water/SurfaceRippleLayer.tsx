@@ -14,7 +14,7 @@ import { MOVING_RIPPLES, RESTING_RIPPLES, RIPPLE_PAGES, WHOLE_RIPPLES } from './
 export const SURFACE_RIPPLE_CYCLE_MS = 18000;
 
 const SURFACE = Skia.RuntimeEffect.Make(WHOLE_RIPPLES);
-const SPLIT = Platform.OS === 'android' ? { resting: Skia.RuntimeEffect.Make(RESTING_RIPPLES), moving: Skia.RuntimeEffect.Make(MOVING_RIPPLES) } : null;
+const SPLIT = Platform.OS !== 'ios' ? { resting: Skia.RuntimeEffect.Make(RESTING_RIPPLES), moving: Skia.RuntimeEffect.Make(MOVING_RIPPLES) } : null;
 
 type SurfaceRippleLayerProps = {
   active: boolean; enabled?: boolean; opacity?: number; flow?: WaterTopFlow;
