@@ -111,6 +111,19 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
 - [ ] Cold start time and the Garden loading screen on a mid-range phone.
 
 ## Log
+- 2026-12-24 — First run on a real phone: HONOR V30 PRO (HarmonyOS 4.2 = Android 12, Kirin 990, 8 GB, 360 dp wide),
+  the EAS APK with its JavaScript replaced locally. Found and fixed:
+  - Garden 14 frames a second: water, spray and moving blurs are painted once and moved; every paint waits for the
+    frame's animation step. Now 30 at rest, about 50 while dragging or zooming.
+  - Memory grew until the app was closed: moving blurs left their masks with the graphics driver, and Hermes put off
+    collecting. Now level.
+  - Sign-in at 360 dp: links pushed off the card, hints cut, English errors in Chinese; the back key left the app.
+  - The keyboard covered the lower fields (create account, panels, journal paper): `keyboardPadding.ts`.
+  - Treehouse arrows, menus and padlocks were empty: Android opens inline drawings only as base64 (`inlineSvg.ts`).
+  - Also wrong on iPhone and web: the signed-out Garden had no fairy, and taps on treehouse, mailbox and swing did nothing.
+  - `plugins/withOptionalHardware.js` (needs a new cloud build): stores offer the app to devices without a microphone,
+    a position or a touchscreen.
+  - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
 - 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config
   (permissions and package checked in the generated manifest); `expo export --platform android` PASS,
   362 MB in all, almost all pictures. Check Google Play's download size limit before a store release:
