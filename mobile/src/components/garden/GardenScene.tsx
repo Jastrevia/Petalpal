@@ -1900,7 +1900,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             {showLandmarks && nightLighting.active && <HolidayGlow clock={surfaceFlow.seconds} light={nightLighting.amount} />}
             {showLandmarks && perf.Landmarks && <DogHouseBubble clock={surfaceFlow.seconds} />}
             {nightLighting.active && worldActive && !weatherSheltering && fireflies.enabled && fireflies.count > 0 && fireflies.brightness > 0 &&
-              <FireflyLayer clock={surfaceFlow.seconds} light={nightLighting.amount} settings={fireflies} />}
+              <FireflyLayer clock={surfaceFlow.seconds} light={nightLighting.amount} settings={fireflies} fit={fit} zoom={petalZoom} />}
             {monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
             <Snowy cap={3}><LanternLayer placements={lanterns.placements} lit={nightLighting.active} light={nightLighting.amount}
               nightMatrix={weatherGraded ? sceneMatrix : nightLighting.matrix} graded={weatherGraded} waterFlow={surfaceFlow} /></Snowy>
