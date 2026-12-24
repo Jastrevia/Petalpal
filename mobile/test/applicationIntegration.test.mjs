@@ -177,7 +177,7 @@ test('Event panel controller requires a user-selected Primary and retries a fail
   await state.saveEvent(); assert.equal(calls.length, 0);
   state.setMood('SUNNY_BLOOM'); state = await hooks.flush();
   await state.saveEvent(); state = await hooks.flush();
-  assert.equal(state.error, 'Temporary network failure');
+  assert.equal(state.error, 'EVENT_NOT_SAVED', 'the page words it in its own language');
   await state.saveEvent(); state = await hooks.flush();
   assert.equal(calls.length, 2); assert.equal(calls[0].key, calls[1].key);
   assert.equal(calls[1].mood, 'SUNNY_BLOOM'); assert.equal(calls[1].content, 'Explicit owner Event');
