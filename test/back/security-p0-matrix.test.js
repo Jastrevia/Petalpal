@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AI_DISCLOSURE_VERSION } from "../../lib/ai-disclosure.js";
 
 import prisma from "../../lib/prisma.js";
 import { app } from "../../server.js";
@@ -74,7 +75,7 @@ test("owner-only matrix rejects forged path identity, rejects strict-body fields
   assert.equal(response.status, 403);
   response = await fetch(`${base}/users/user-a/ai-consent`, { method: "PUT", headers, body: JSON.stringify({ aiProcessing: true, personalization: true, memoryEnabled: true, userId: "user-b", ownerId: "user-b", role: "admin", premium: true }) });
   assert.equal(response.status, 400);
-  response = await fetch(`${base}/users/user-a/ai-consent`, { method: "PUT", headers, body: JSON.stringify({ aiProcessing: true, personalization: true, memoryEnabled: true }) });
+  response = await fetch(`${base}/users/user-a/ai-consent`, { method: "PUT", headers, body: JSON.stringify({ aiProcessing: true, personalization: true, memoryEnabled: true, disclosureVersion: AI_DISCLOSURE_VERSION }) });
   assert.equal(response.status, 200);
   const consent = calls.find((c) => c.kind === "consent");
   assert.equal(Object.hasOwn(consent.update, "userId"), false);

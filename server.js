@@ -141,6 +141,7 @@ import http from "http";
 import { Server } from "socket.io";
 import {
   authenticateRequest,
+  endFirebaseSessions,
   issueFirebaseSignInToken,
   signedInRecently,
   authenticateSocket,
@@ -185,7 +186,7 @@ import { finishTea, startTea, TeaError, teaState } from "./lib/fairy-tea.js";
 import { cancelGathering, createGathering, GatheringError, gardenVisitorLimit, listGatherings, respondToGathering } from "./lib/gatherings.js";
 import { choosePersona, PersonaError, personaSummary } from "./lib/fairy-persona.js";
 import { createFeedback, FeedbackError, listFeedback, updateFeedback } from "./lib/app-feedback.js";
-import { billingPlans, billingSummary, dailyFlowerLimitFor, revenueCatWebhookAuthorized, syncEntitlement, webhookUserIds } from "./lib/billing.js";
+import { billingPlans, billingSummary, dailyFlowerLimitFor, deleteRevenueCatSubscriber, revenueCatWebhookAuthorized, syncEntitlement, webhookUserIds } from "./lib/billing.js";
 import { FlowerPlacementError, plantFlowerOnce } from "./lib/flower-placement.js";
 import { isBetaTester } from "./lib/beta-cohort.js";
 import { installAppConfig, featurePaused } from "./lib/app-config.js";
@@ -1313,10 +1314,12 @@ app.get("/auth/recovery", async (req, res) => {
 });
 
 // Replacing a password takes the old one, or a sign-in with the connected email just now (how a forgotten one is reset).
-app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyFields(["password", "currentPassword"]), async (req, res) => {
+// `endOtherSessions` (apps from 1.0.2 on): whoever still holds the old password's sign-in is signed out everywhere, and
+// this device carries on with the returned token. An older app cannot use that token, so for it nothing else changes.
+app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyFields(["password", "currentPassword", "endOtherSessions"]), async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    const { password, currentPassword } = req.body || {};
+    const { password, currentPassword, endOtherSessions } = req.body || {};
     if (!validNewPassword(password)) return res.status(400).json({ error: PASSWORD_RULE, code: "PASSWORD_INVALID" });
     const existing = await prisma.accountPassword.findUnique({ where: { userId: req.auth.userId }, select: { hash: true } });
     // The way back for a forgotten password: a sign-in just now with the account's email, and only a
@@ -1327,7 +1330,17 @@ app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyField
     }
     const hash = await hashPassword(password);
     await prisma.accountPassword.upsert({ where: { userId: req.auth.userId }, update: { hash }, create: { userId: req.auth.userId, hash } });
-    return res.json({ hasPassword: true });
+    if (!existing || endOtherSessions !== true) return res.json({ hasPassword: true });
+    try {
+      // The token first: if it cannot be made, this device keeps its sign-in too.
+      const signInToken = await issueFirebaseSignInToken(req.auth.firebaseUid);
+      await endFirebaseSessions(req.auth.firebaseUid);
+      return res.json({ hasPassword: true, signInToken });
+    } catch (error) {
+      // The new password is saved either way; only the other sign-ins stay until they are ended by hand.
+      logServerError("PUT /auth/password end sessions error", error);
+      return res.json({ hasPassword: true });
+    }
   } catch (error) {
     logServerError("PUT /auth/password error", error);
     return res.status(500).json({ error: "Unable to save your password" });
@@ -4593,6 +4606,8 @@ app.delete("/users/:id", passwordChangeRateLimit, accountDeletionRateLimit, asyn
         { userId:id, firebaseUid:req.auth.firebaseUid }, firebaseUserDeleter));
       res.status(deletion.success ? 200 : 202).json(deletion);
       if (!deletion.success) return;
+      // The purchase record kept by RevenueCat goes too (it holds the account id, never entries).
+      void deleteRevenueCatSubscriber(id).catch(error => logServerError("RevenueCat record deletion error", error));
       try {
         await createAuditEvent({ eventType: "ACCOUNT_DELETION_COMPLETED", outcome: "COMPLETED", correlationId: req.requestId, actorUserId: req.auth.userId, targetClass: "account", targetSafeId: id, actionCode: "ACCOUNT_DELETION" });
       } catch {

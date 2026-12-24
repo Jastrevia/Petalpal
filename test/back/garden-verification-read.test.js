@@ -40,7 +40,9 @@ test('Garden verification reads with absent Garden cannot create records', async
         if (typeof model[method] === 'function') stub(model, method, async () => { throw new Error('Unexpected model read'); });
       }
     }
-    for (const method of ['$connect','$executeRaw','$executeRawUnsafe','$queryRaw']) stub(prisma, method, forbidden);
+    for (const method of ['$connect','$executeRaw','$executeRawUnsafe']) stub(prisma, method, forbidden);
+    // Only the owner's lock, which writes nothing.
+    stub(prisma, '$queryRaw', async sql => { assert.match(sql.join('?'), /^\s*SELECT pg_advisory_xact_lock/); return []; });
     stub(prisma, '$queryRawUnsafe', async sql => { assert.match(sql, /^SELECT (set_config|id FROM "User")/); return []; });
     stub(prisma, '$transaction', async callback => { assert.equal(typeof callback, 'function'); return callback(prisma); });
     stub(prisma.user, 'findUnique', async ({ where }) => {
@@ -48,6 +50,9 @@ test('Garden verification reads with absent Garden cannot create records', async
       return user ? { ...user, allowGardenVisits: state.private, garden: state.garden } : null;
     });
     stub(prisma.friendship, 'findUnique', async ({ where }) => where.userId_friendId.userId === 'owner' && where.userId_friendId.friendId === 'friend' ? { id: 'confirmed-fixture' } : null);
+    // Nobody here is blocked or restricted.
+    stub(prisma.userBlock, 'findFirst', async () => null); stub(prisma.userBlock, 'findMany', async () => []);
+    stub(prisma.user, 'findFirst', async () => null); stub(prisma.user, 'count', async () => 0); stub(prisma.user, 'findMany', async () => []);
     stub(prisma.flower, 'findMany', async ({ where }) => { state.flowerReads++; assert.deepEqual(where, { userId: 'owner' }); return []; });
     stub(prisma.garden, 'findUnique', async () => { state.gardenReads++; return state.garden; });
     listener = app.listen(0, '127.0.0.1'); await new Promise(resolve => listener.once('listening', resolve));

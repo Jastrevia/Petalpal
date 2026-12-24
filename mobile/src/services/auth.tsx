@@ -318,7 +318,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     loadRecovery: () => apiRequest<AccountRecovery>('/auth/recovery'),
     setPassword: async (password, currentPassword) => {
-      await apiRequest('/auth/password', 'PUT', { password, ...(currentPassword ? { currentPassword } : {}) });
+      // Replacing one signs every other device out; this one carries on with a new sign-in.
+      const { signInToken } = await apiRequest<{ signInToken?: string }>('/auth/password', 'PUT', { password, ...(currentPassword ? { currentPassword } : {}), endOtherSessions: true });
+      if (signInToken) await signInWithCustomToken(firebaseAuth(), signInToken);
     },
     clearMessage: () => setState((current) => ({ ...current, message: '' })),
     updateAvatar: async (avatar) => {

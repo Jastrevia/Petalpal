@@ -56,26 +56,72 @@ const routes = [
   ["POST /api/gatherings", "hostId is req.auth.userId; field allowlist; guests must be friends and not blocked; host allows visits; content check on title"],
   ["POST /api/gatherings/:gatheringId/respond", "only the invited req.auth.userId may answer; accept boolean only"],
   ["POST /api/gatherings/:gatheringId/cancel", "only the host (req.auth.userId) may cancel; empty body"],
-  ["PUT /api/fairy/persona", "owner's active fairy only (req.auth.userId); personaId allowlist; once per 30 days"]
+  ["PUT /api/fairy/persona", "owner's active fairy only (req.auth.userId); personaId allowlist; once per 30 days"],
+  ["PATCH /api/onboarding", "owner is req.auth.userId; step and result allowlist; tour ids must be the owner's own"],
+  ["PATCH /users/me/garden-privacy", "owner is req.auth.userId; one boolean, under the social lock"],
+  ["PUT /users/avatar", "owner is req.auth.userId; avatar must be owned or free; community content check"],
+  ["PUT /users/me/community-acceptance", "owner is req.auth.userId; current guidelines version only"],
+  ["PUT /users/me/blocks/:targetId", "owner is req.auth.userId; valid target id, under the social lock"],
+  ["DELETE /users/me/blocks/:targetId", "owner is req.auth.userId; removes only the owner's own block"],
+  ["PUT /auth/password", "owner is req.auth.userId; replacing a password needs the current one; may end other sign-ins"],
+  ["POST /auth/register", "public: rate-limited per address; field allowlist; name, password and content checks; no identity accepted"],
+  ["POST /auth/password-login", "public: rate-limited per address and name; same answer and time for a wrong name or password"],
+  ["POST /users/:userId/journals", "requireOwnUser; content only; stored for req.auth.userId"],
+  ["PUT /users/:userId/journals/:journalId/cover", "requireOwnUser; validated picture; updateMany scopes the Journal to req.auth.userId"],
+  ["DELETE /messages/:messageId", "only the message's own writer (req.auth.userId); someone else's answers like a missing one"],
+  ["PUT /messages/:messageId/reaction", "actor is req.auth.userId; only messages in Gardens they may visit, never their own; reaction allowlist"],
+  ["POST /ai-output-reports", "reporterId is req.auth.userId; own AI output only; daily limit"],
+  ["PUT /mailbox/letters/:letterId/read", "owner is req.auth.userId; letters that were delivered to them only"],
+  ["DELETE /mailbox/letters/:letterId", "owner is req.auth.userId; a letter with an unopened gift stays"],
+  ["POST /mailbox/mail/:letterId/claim", "owner is req.auth.userId; empty body; under the owner's lock, once per letter; holiday tasks counted by the server"],
+  ["PUT /api/fairy/pets/:petId/outfit", "owner is req.auth.userId; known pet ids; pieces the owner has only"],
+  ["POST /api/fairy/pets/:petId/feed", "owner is req.auth.userId; known pet and food ids; food the owner has only"],
+  ["POST /speech/transcribe", "consent and quota of req.auth.userId; recording is not stored"],
+  ["POST /ai/reports/weekly/trigger", "owner and job type fixed by the server; AI rate limit"],
+  ["POST /ai/reports/monthly/trigger", "owner and job type fixed by the server; AI rate limit"],
+  ["POST /ai/reports/weekly/:reportId/insights/:index/feedback", "repository receives req.auth; own report only"],
+  ["POST /ai/reports/weekly/:reportId/insights/:index/keep", "repository receives req.auth; own report only"],
+  ["POST /ai/reports/weekly/:reportId/insights/:index/follow", "repository receives req.auth; own report only"],
+  ["POST /ai/reports/weekly/:reportId/answer", "repository receives req.auth; own report and Event only"],
+  ["DELETE /ai/insight-threads/:threadId", "repository receives req.auth; own thread only"],
+  ["POST /ai/future-letters", "repository receives req.auth; text and date only"],
+  ["DELETE /ai/future-letters/:letterId", "repository receives req.auth; own letter only"],
+  ["PUT /ai/insight-mutes", "repository receives req.auth; word and boolean only"],
+  ["POST /moderation/reports/:reportId", "behind the /moderation staff gate (MODERATOR_FIREBASE_UIDS)"],
+  ["POST /billing/webhooks/revenuecat", "not a person: shared secret compared in constant time; the store's state is read again"],
+  ["POST /internal/ai-jobs/schedule-weekly", "not a person: the AI Worker's signed identity (/internal gate)"],
+  ["POST /internal/ai-jobs/:id/execute", "not a person: the AI Worker's signed identity (/internal gate)"],
+  ["POST /dev/emotion-preview", "404 in production; the dedicated test account only elsewhere"],
+  ["POST /auth/email-code/request", "answers 410 only"],
+  ["POST /auth/email-code/verify", "answers 410 only"],
+  ["POST /register", "answers 410 only"],
+  ["POST /login", "answers 410 only"],
+  ["POST /legacy-register-disabled", "answers 410 only"],
+  ["POST /legacy-login-disabled", "answers 410 only"],
+  ["POST /users", "answers 410 only"]
 ];
 
-test("authenticated HTTP mutation inventory has an explicit security disposition", () => {
-  for (const [route, reason] of routes) {
-    const [method, path] = route.split(" ");
-    const declaration = `app.${method.toLowerCase()}("${path}"`;
-    const multiline = source.includes(`app.${method.toLowerCase()}(\n    "${path}"`);
-    assert.equal(source.includes(declaration) || multiline, true, `${route} missing from server.js`);
-    assert.ok(reason.length > 0);
+test("every route that writes has an explicit security disposition, and nothing listed is gone", () => {
+  // Both ways: a new write route fails here until someone has checked whose data it touches and said so above.
+  const found = new Set();
+  for (const file of ["server.js", ...fs.readdirSync(new URL("../../lib", import.meta.url)).filter(name => name.endsWith(".js")).map(name => `lib/${name}`)]) {
+    const code = fs.readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+    for (const [, method, path] of code.matchAll(/\bapp\.(post|put|patch|delete)\(\s*["'`]([^"'`]+)/g)) found.add(`${method.toUpperCase()} ${path}`);
   }
-  assert.equal(routes.length, 52);
+  const listed = new Map(routes);
+  assert.equal(listed.size, routes.length, "no route twice");
+  assert.deepEqual([...found].filter(route => !listed.has(route)).sort(), [], "routes without a disposition");
+  assert.deepEqual([...listed.keys()].filter(route => !found.has(route)).sort(), [], "listed routes that no longer exist");
+  for (const [route, reason] of routes) assert.ok(reason.length > 0, route);
 });
 
 test("server-controlled identity and entitlement names are not accepted as generic mutation fields", () => {
   const forbiddenFields = ["role", "admin", "isAdmin", "vip", "premium", "owner", "ownerId", "userId"];
   const explicitEventGuard = /Object\.hasOwn\(req\.body, "ownerId"\).*Object\.hasOwn\(req\.body, "userId"\)/s;
   assert.match(source, explicitEventGuard);
-  assert.match(source, /reporterId: req\.auth\.userId/);
-  assert.match(source, /const senderId = req\.auth\.userId/);
+  const social = fs.readFileSync(new URL("../../lib/social-safety.js", import.meta.url), "utf8");
+  assert.match(social, /const actor = req\.auth\.userId;/); assert.match(social, /reporterId: actor/);
+  assert.doesNotMatch(source, /(?:senderId|visitorUserId|userId|ownerId) = req\.(?:body|query)/, 'who acts is never read from the request');
   assert.match(source, /const visitorUserId = req\.auth\.userId/);
   assert.match(source, /const data = \{[\s\S]*onboardingStep/);
   for (const field of forbiddenFields) {
