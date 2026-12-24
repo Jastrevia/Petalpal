@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KEYBOARD_BEHAVIOR } from '../keyboardPadding';
 import { useAuth, type AccountRecovery, type EmailToConnect } from '../../services/auth';
 import { connectEmailError, MIN_PASSWORD_LENGTH } from '../../services/auth/registrationValidation';
 import { useAppLocale } from '../../services/locale';
@@ -72,7 +73,7 @@ export function ConnectEmailScreen({ chinese, initial, knownPassword, onSave, on
   const action = (title: string, onPress: () => void, secondary = false) => <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
     style={[connectStyles.button, secondary && connectStyles.secondary, busy && connectStyles.disabled]}><Text style={[connectStyles.buttonText, secondary && connectStyles.secondaryText]}>{title}</Text></Pressable>;
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} visible animationType="slide" onRequestClose={onClose}>
-    <KeyboardAvoidingView style={connectStyles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={connectStyles.root} behavior={KEYBOARD_BEHAVIOR}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[connectStyles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <View testID="connect-email" style={connectStyles.card}>
           <Text accessibilityRole="header" style={connectStyles.title}>{verified ? copy.connectTitle : waitingOn ? copy.waitTitle : copy.connectTitle}</Text>

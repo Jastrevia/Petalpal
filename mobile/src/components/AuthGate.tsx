@@ -251,7 +251,7 @@ const COPY = {
     accountName: 'Account Name', namePlaceholder: 'Account name', nameRule: '4–20 characters. Letters, numbers, or underscores.',
     nameNote: 'This is your sign-in name. Nobody else can have it.',
     password: 'Password', passwordPlaceholder: 'Password', passwordRule: '8–64 characters. Include letters and numbers.',
-    confirm: 'Confirm Password', confirmPlaceholder: 'Once more', mismatch: 'The two passwords don’t match.',
+    confirm: 'Confirm Password', confirmPlaceholder: 'Again', mismatch: 'The two passwords don’t match.',
     avatar: 'Choose Your Avatar',
     accept: 'I accept the', guidelines: 'Community Guidelines', close: 'Close',
     create: 'Create Account', enter: 'Enter My Garden', saving: 'Saving…', creating: 'Creating your account…', opening: 'Preparing your garden…',

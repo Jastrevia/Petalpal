@@ -5,18 +5,26 @@ import { createFrameGate } from './gardenFrameGate';
 export { createFrameGate } from './gardenFrameGate';
 
 type Gate = ReturnType<typeof createFrameGate>;
-type UiGlobal = { __skiaFrameGate?: Gate; _getAnimationTimestamp(): number; requestAnimationFrame(run: () => void): void };
+type UiGlobal = { __skiaFrameGate?: Gate; __frameTimestamp?: number; _getAnimationTimestamp(): number; requestAnimationFrame(run: () => void): void };
 // A worklet must name globalThis itself: a reference kept outside it would be copied to the UI thread, and cannot be.
 const uiGlobal = () => {
   'worklet';
   return globalThis as unknown as UiGlobal;
 };
 
+// The time of the frame being made, not of this moment. How far into its frame the Garden gets to paint varies by a few
+// milliseconds, and measured between moments two frames could seem too close: a resting Garden then waited one frame
+// more each time, 20 a second on a Kirin 990 in place of 30.
+const frameClock = () => {
+  'worklet';
+  return uiGlobal().__frameTimestamp || uiGlobal()._getAnimationTimestamp();
+};
+
 export function installFrameGate(gardenId: number) {
   const oncePerFrame = Platform.OS === 'android';
   runOnUI(() => {
     'worklet';
-    uiGlobal().__skiaFrameGate = createFrameGate(gardenId, () => uiGlobal()._getAnimationTimestamp(), run => uiGlobal().requestAnimationFrame(run), oncePerFrame);
+    uiGlobal().__skiaFrameGate = createFrameGate(gardenId, frameClock, run => uiGlobal().requestAnimationFrame(run), oncePerFrame);
   })();
 }
 export function removeFrameGate() { runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate = undefined; })(); }

@@ -82,3 +82,21 @@ test('Android clears what the Garden threw away on both threads, never under a f
   stop();
   assert.equal(tick, null);
 });
+
+test('a resting Garden keeps 30 frames a second however late in its frame it paints', () => {
+  let vsync = 100_000, late = 0, queue = [];
+  const scope = { get __frameTimestamp() { return vsync; }, _getAnimationTimestamp: () => vsync + late, requestAnimationFrame: run => queue.push(run) };
+  const { installFrameGate, removeFrameGate } = loadPlantingModules(undefined, undefined, undefined, true, {
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+  installFrameGate(7);
+  vsync += 10_000;
+  const painted = [];
+  for (let i = 0; i < 60; i++) {
+    vsync += 16.7;
+    late = 0.5; const now = queue; queue = []; now.forEach(run => run());
+    late = 9; scope.__skiaFrameGate.hold(7, () => { painted.push(i); });
+  }
+  assert.ok(painted.length >= 28 && painted.length <= 32, `painted ${painted.length} of 60`);
+  removeFrameGate();
+  assert.equal(scope.__skiaFrameGate, undefined);
+});
