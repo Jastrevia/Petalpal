@@ -78,6 +78,20 @@ current `main`.
    that works after uninstall, UGC and AI-content reporting declarations — see
    `docs/release/STORE_SUBMISSION_CHECKLIST.md` "Google Play — additional gates".
 
+## Test APK for real phones (2026-12-23, branch `feat/android-test-apk`)
+`eas.json` profile `android-test`: the store app (production variables, the same store checks) as an
+installable APK on its own update channel. The `preview` profile cannot be used: its EAS environment is
+empty, so the app would have no API or Firebase. It talks to the PRODUCTION backend: use a test account.
+
+1. Owner approves the cloud build, then from `mobile/`:
+   `npx eas-cli build --platform android --profile android-test`. The first run asks to create an
+   Android keystore: let EAS create and keep it (do not delete it later).
+2. Download the APK from the build page.
+3. Samsung Remote Test Lab (free, real Galaxy phones in the browser, Samsung account needed):
+   https://developer.samsung.com/remotetestlab/devices . Start a phone, install the APK, go through the
+   list below. Heat cannot be judged there, and frame rate only roughly, because the picture is streamed.
+4. Remove the test account's sign-in from the remote phone (sign out, uninstall) before ending.
+
 ## Device acceptance (to do on Android, never by lowering quality)
 - [ ] Garden at full quality: frame rate at rest and while panning, phone temperature after
       10 minutes, memory; compare with and without the Skia budget patch (keep it only if it
@@ -97,6 +111,33 @@ current `main`.
 - [ ] Cold start time and the Garden loading screen on a mid-range phone.
 
 ## Log
+- 2026-12-24 — First run on a real phone: HONOR V30 PRO (HarmonyOS 4.2 = Android 12, Kirin 990, 8 GB, 360 dp wide),
+  the EAS APK with its JavaScript replaced locally. Found and fixed:
+  - Garden 14 frames a second: water, spray and moving blurs are painted once and moved; every paint waits for the
+    frame's animation step. Now 30 at rest, about 50 while dragging or zooming.
+  - Memory grew until the app was closed: moving blurs left their masks with the graphics driver, and Hermes put off
+    collecting. Now level.
+  - Sign-in at 360 dp: links pushed off the card, hints cut, English errors in Chinese; the back key left the app.
+  - The keyboard covered the lower fields (create account, panels, journal paper): `keyboardPadding.ts`.
+  - Treehouse arrows, menus and padlocks were empty: Android opens inline drawings only as base64 (`inlineSvg.ts`).
+  - Also wrong on iPhone and web: the signed-out Garden had no fairy, and taps on treehouse, mailbox and swing did nothing.
+  - `plugins/withOptionalHardware.js` (needs a new cloud build): stores offer the app to devices without a microphone,
+    a position or a touchscreen.
+  - Taps waited for seconds: each redraw read over a hundred animated values one at a time, each waiting for a frame.
+    They are read in one go now, and the walkable ground is baked. 16 taps in a row: longest wait 3.1 s -> 0.5-0.7 s;
+    opening the Garden: about 14-20 s of waits in all -> 2-3 s. Tapping a puppy: none.
+  - A resting Garden works out its animations 30 times a second, not 60 (`useGardenFrame.ts`).
+  - An Event with a mood only was refused (migration `202612240001_mood_only_events`); sign-in without Google.
+  - Letters, locked Moments, and panels under the status bar: see the commits of this date.
+  - Opened on the phone signed in, all without a crash: Events, Friends, Fairy, Me, tarot, letters, Collection,
+    calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
+  - Open: about 300-400 MB more after each return to the Garden from another page (needs Skia's cache ceiling
+    lowered in a new cloud build); rotation, voice entry, photos and friend visits not tried on the phone.
+  - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
+- 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config
+  (permissions and package checked in the generated manifest); `expo export --platform android` PASS,
+  362 MB in all, almost all pictures. Check Google Play's download size limit before a store release:
+  the pictures may need Play Asset Delivery. This does not stop the test APK. Still no Gradle build or device test.
 - 2026-12-16 — Branch `feat/android-release-v2` from `main` 8d392128: re-applied the 11-08 changes, Redeem a code
   web only, template monochrome icon removed, PetalPal splash (native + JS overlay), parity test.
   TypeScript 0 errors; androidParity + usabilityTesting tests pass; `expo export --platform android`

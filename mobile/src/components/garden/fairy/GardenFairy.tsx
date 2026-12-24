@@ -64,17 +64,25 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
   const trace=useRef<Point[]>([]);
   const transform=useSharedValue([{translateX:WALK_START.x},{translateY:WALK_START.y},{rotate:0},{scaleX:1},{scale:1}]);
   const step=useRef<(now:number)=>void>(()=>{});
+  // Told to the UI thread only when it changes: most of these stay as they are from one step to the next, and each telling
+  // is a message of its own. (All of these are written here and nowhere else.)
+  const told=useRef(new Map<SharedValue<number>,number>());
+  const put=(shared:SharedValue<number>,next:number)=>{if(told.current.get(shared)===next)return;told.current.set(shared,next);shared.value=next;};
+  // Her side, lean and clocks are only ever set here: kept beside the shared values, because reading one of those on this
+  // thread waits for the UI thread to finish its frame, and the walk did so several times a step.
+  const pose=useRef({facing:1,lean:0,seconds:0,flightSeconds:0});
+  const face=(side:number)=>{pose.current.facing=side;put(facing,side);},tilt=(angle:number)=>{pose.current.lean=angle;put(lean,angle);};
   const controls=useRef<FairyHandle>(null);
   const publish = () => {
     const current=nav.current;
-    mailboxPhase.value=current.state==='retrievingMail'?1:current.state==='turningWithMail'?2:current.state==='presentingMail'?3:current.state==='mailboxTransition'?4:0;
-    mailboxElapsed.value=current.mailboxElapsedMs;
-    treehouseDepth.value=current.treehouseDepth;treehouseScale.value=current.treehouseScale;
-    x.value=current.position.x;y.value=current.position.y;lift.value=current.lift;
+    put(mailboxPhase,current.state==='retrievingMail'?1:current.state==='turningWithMail'?2:current.state==='presentingMail'?3:current.state==='mailboxTransition'?4:0);
+    put(mailboxElapsed,current.mailboxElapsedMs);
+    put(treehouseDepth,current.treehouseDepth);put(treehouseScale,current.treehouseScale);
+    put(x,current.position.x);put(y,current.position.y);put(lift,current.lift);
     // Preserve main's immediate shared transform publication on pointer input.
     transform.value=[{translateX:current.position.x},{translateY:current.position.y-current.lift},
-      {rotate:lean.value},{scaleX:facing.value},{scale:current.treehouseScale}];
-    flightBlend.value=current.airborne?((current.state==='aligningToTea'||current.state==='aligningToSwing'||current.state==='aligningToMoonBed')?1:Math.min(1,current.flightTime/220)*((current.state==='flying'||current.state==='flyingToTreehouse'||current.state==='flyingToMailbox')?Math.min(1,(1-current.flightProgress)*current.duration/220):1)):0;
+      {rotate:pose.current.lean},{scaleX:pose.current.facing},{scale:current.treehouseScale}];
+    put(flightBlend,current.airborne?((current.state==='aligningToTea'||current.state==='aligningToSwing'||current.state==='aligningToMoonBed')?1:Math.min(1,current.flightTime/220)*((current.state==='flying'||current.state==='flyingToTreehouse'||current.state==='flyingToMailbox')?Math.min(1,(1-current.flightProgress)*current.duration/220):1)):0);
     if(lastState.current!==current.state){
       lastState.current=current.state;setState(current.state);config.current.onStateChange?.(current.state);
       config.current.onStatus({movingToMailbox:'Walking to mailbox',flyingToMailbox:'Flying to mailbox',aligningToMailbox:'Aligning beside mailbox',retrievingMail:'Retrieving a letter',turningWithMail:'Turning toward camera',presentingMail:'Opening the letter',mailboxTransition:'Mailbox opened · handoff ready',flyingToTreehouse:'Flying to treehouse entrance',enteringTreehouse:'Walking into the treehouse',exitingTreehouse:'Walking out of the treehouse',insideTreehouse:'Inside treehouse · handoff ready',flyingToTea:'Flying to afternoon tea',aligningToTea:'Taking a seat',seatedAtTea:'Seated for afternoon tea',drinkingTea:'Enjoying afternoon tea · tap to leave',flyingToMoonBed:'Flying to the moon bed',aligningToMoonBed:'Settling into the moon bed',sleepingOnMoonBed:'Sleeping on the moon bed · tap to leave',idle:'Resting on dry ground',walking:'Walking on dry ground',flying:'Flying to the destination',flyingToSwing:'Flying to the swing',aligningToSwing:'Settling onto the swing',sittingOnSwing:'Sitting on the swing · tap dry ground to leave'}[current.state]);
@@ -103,7 +111,7 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
     // Her schedule's resting place, without travel (the Garden just opened).
     place:(rest,at)=>{
       if(!nav.current.place(rest,at))return false;
-      elapsed.current=0;facing.value=1;lean.value=0;frame.value=WALK_IDLE;flightBlend.value=0;
+      elapsed.current=0;face(1);tilt(0);put(frame,WALK_IDLE);put(flightBlend,0);
       publish();step.current(performance.now());return true;
     },
     move:p=>{
@@ -116,18 +124,18 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
     },
     returnFromTreehouse:()=>{
       const accepted=nav.current.returnFromTreehouse();if(!accepted)return false;
-      elapsed.current=0;facing.value=1;lean.value=0;frame.value=WALK_IDLE;publish();return true;
+      elapsed.current=0;face(1);tilt(0);put(frame,WALK_IDLE);publish();return true;
     },
     isMailboxBusy:()=>nav.current.mailboxSequenceActive||nav.current.state==='movingToMailbox'||nav.current.state==='flyingToMailbox',
     visitMailbox:()=>(nav.current.mailboxSequenceActive||nav.current.state==='movingToMailbox'||nav.current.state==='flyingToMailbox')?false:requestMove({x:0,y:0},false,false,false,false,true),
-    returnFromMailbox:()=>{const accepted=nav.current.returnFromMailbox();if(accepted){elapsed.current=0;frame.value=WALK_IDLE;publish();}return accepted;},
+    returnFromMailbox:()=>{const accepted=nav.current.returnFromMailbox();if(accepted){elapsed.current=0;put(frame,WALK_IDLE);publish();}return accepted;},
     visitTreehouse:()=>requestMove({x:0,y:0},false,false,false,true),
     visitSwing:()=>requestMove(SWING_APPROACH,true),
     visitTea:()=>requestMove({x:0,y:0},false,false,true),
     visitMoonBed:()=>requestMove({x:0,y:0},false,true),
     pointer(p){if(!config.current.debug)return;const valid=!config.current.blocked(p);
       setPointerDrawing({p,valid});},
-    stop(){pendingMove.current=null;nav.current.stop();frame.value=WALK_IDLE;setRouteDrawing('');setTargetDrawing(null);publish();},
+    stop(){pendingMove.current=null;nav.current.stop();put(frame,WALK_IDLE);setRouteDrawing('');setTargetDrawing(null);publish();},
   };
   useImperativeHandle(ref,()=>controls.current!,[]);
   useEffect(()=>{
@@ -137,7 +145,11 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
       previous=Math.max(previous??now,now);
       // A covered Garden pauses in place; resuming must not reset an interaction.
       if(!config.current.active)return;
-      if(config.current.active)seconds.value+=dt/1000;
+      if(config.current.active){
+        pose.current.seconds+=dt/1000;
+        // Only her tea is drawn from this clock.
+        if(nav.current.state==='seatedAtTea'||nav.current.state==='drinkingTea')seconds.value=pose.current.seconds;
+      }
       if(pendingMove.current&&(!(nav.current.remaining.length>0||nav.current.airborne)||now-lastMove.current>=(nav.current.airborne?RETARGET_FLYING_MS:RETARGET_MS))){
         const next=pendingMove.current;pendingMove.current=null;lastMove.current=now;
         requestMove(next);
@@ -145,17 +157,17 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
       if(config.current.active&&(nav.current.remaining.length||nav.current.airborne||nav.current.state==='seatedAtTea'||nav.current.traversingTreehouse||(nav.current.mailboxSequenceActive&&nav.current.state!=='mailboxTransition'))){
         const old=nav.current.position;
         const moved=nav.current.update(dt,config.current.blocked);
-        if(nav.current.airborne)flightSeconds.value+=dt/1000;
+        if(nav.current.airborne){pose.current.flightSeconds+=dt/1000;flightSeconds.value=pose.current.flightSeconds;}
         const point=nav.current.position;
         if(Math.abs(point.x-old.x)>.001){
           const heading=point.x>old.x?1:-1;
-          if(heading===facing.value)turning.current=0;
-          else {turning.current+=dt;if(elapsed.current===0||turning.current>=TURN_MS){facing.value=heading;turning.current=0;}}
+          if(heading===pose.current.facing)turning.current=0;
+          else {turning.current+=dt;if(elapsed.current===0||turning.current>=TURN_MS){face(heading);turning.current=0;}}
         }
-        lean.value+=( (nav.current.airborne ? (point.x-old.x)*.012 : 0)-lean.value)*Math.min(1,dt/160);
-        if(nav.current.traversingTreehouse){facing.value=nav.current.state==='exitingTreehouse'?1:-1;lean.value=0;}
-        if(nav.current.state==='aligningToMailbox'||nav.current.state==='retrievingMail'){facing.value=-1;lean.value=0;}
-        publish();elapsed.current+=dt;frame.value=nav.current.airborne?WALK_IDLE:walkFrame(elapsed.current,nav.current.remaining.length>0||nav.current.traversingTreehouse||nav.current.state==='aligningToMailbox');
+        tilt(pose.current.lean+((nav.current.airborne ? (point.x-old.x)*.012 : 0)-pose.current.lean)*Math.min(1,dt/160));
+        if(nav.current.traversingTreehouse){face(nav.current.state==='exitingTreehouse'?1:-1);tilt(0);}
+        if(nav.current.state==='aligningToMailbox'||nav.current.state==='retrievingMail'){face(-1);tilt(0);}
+        publish();elapsed.current+=dt;put(frame,nav.current.airborne?WALK_IDLE:walkFrame(elapsed.current,nav.current.remaining.length>0||nav.current.traversingTreehouse||nav.current.state==='aligningToMailbox'));
         if(nav.current.mailboxOpenedCount>mailCount.current){
           mailCount.current=nav.current.mailboxOpenedCount;config.current.onMailboxOpened?.();
         }
@@ -168,7 +180,7 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
         }
         if(config.current.debug&&moved){trace.current.push(point);if(trace.current.length>20000)trace.current.shift();}
         if(config.current.debug&&!nav.current.remaining.length){setRouteDrawing('');setTargetDrawing(nav.current.target);}
-      }else frame.value=WALK_IDLE;
+      }else put(frame,WALK_IDLE);
     };
     step.current=advanceAt;
     const tick=(now:number)=>{advanceAt(now);request=requestAnimationFrame(tick);};

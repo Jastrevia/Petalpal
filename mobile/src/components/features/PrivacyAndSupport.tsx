@@ -3,7 +3,8 @@ import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View
 import { useAppLocale } from '../../services/locale';
 import { openHelpFeedback } from '../feedback/helpFeedbackBus';
 import { FeatureLinkRow, ui } from './FeatureUI';
-import { usePanelTheme } from './PanelTheme';
+import { PaperTheme, usePanelTheme } from './PanelTheme';
+import { useAndroidBack } from '../auth/accountBack';
 import { CommunityGuidelines } from './CommunityGuidelines';
 import { DeleteAccountSettings } from './DeleteAccountSettings';
 import { BlockedUsers } from './SafetyActions';
@@ -132,7 +133,8 @@ export function PrivacyLinks(){
  const [status,setStatus]=useState('');
  const t=LINKS_COPY[useAppLocale()];
  const link={color:'#365b42',textDecorationLine:'underline' as const};
- if(expanded) return <View style={{gap:10}}><PrivacyAndSupport/>
+ useAndroidBack(expanded?()=>setExpanded(false):null);
+ if(expanded) return <View style={{gap:10}}><PaperTheme><PrivacyAndSupport/></PaperTheme>
   <Text accessibilityRole="button" style={[ui.caption,link]} onPress={()=>setExpanded(false)}>{t.hide}</Text></View>;
  return <View style={{gap:6}}>
   <Text style={[ui.caption,{textAlign:'center'}]}>{t.agree}{' '}

@@ -3,10 +3,15 @@ import type { SharedValue } from 'react-native-reanimated';
 import { DOG_HOUSE_WIDTH } from './StaticLandmarkEntities';
 import { STATIC_LANDMARK_MAP_PLACEMENTS, type StaticLandmarkMapPlacement } from './staticLandmarkMapPlacements';
 
-// The puppy and the Maltese shelter in their house while it rains. GardenCritters walks them to
+// The puppy and the Maltese shelter in their house while it rains or snows, and sleep in it at night
+// (`dogsBedtime`). GardenCritters walks them to
 // the door and, once both sit there, hands over to the house: `entering` plays the painted clip of
 // them going in (dogHouseClips.ts), then the house shows them resting inside on a loop, until the
-// rain stops (`out`) and they come back out. `since` is on the Garden clock.
+// rain stops or morning comes (`out`) and they come back out. `since` is on the Garden clock.
+/** They go home to sleep at 23:00 and come out at 7:00, by this phone's own clock (time.md §5). */
+export const DOGS_BED_HOUR = 23, DOGS_UP_HOUR = 7;
+export const dogsBedtime = (localHour: number) => localHour >= DOGS_BED_HOUR || localHour < DOGS_UP_HOUR;
+
 export type DogHousePhase = 'out' | 'entering' | 'inside';
 type State = { phase: DogHousePhase; since: number };
 

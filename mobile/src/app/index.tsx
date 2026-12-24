@@ -53,8 +53,9 @@ export default function HomeScreen() {
 
   // Guest mode: the Garden with no account and no server reads (flowers come from this device only, none at first);
   // the Fairy can walk and swing, and the treehouse opens to look around. The rest asks for an account.
+  // There is no tour without an account, so nothing holds her back here (waiting for one had left this Garden without her).
   if (!session && guest) return <GestureHandlerRootView style={{ flex: 1 }}>
-    <GardenScene ref={gardenRef} enableFairyWalk={!tourHoldsFairy} renderOverlay={renderOnboarding} key="guest" initialWaterfallVersion="v2" backendMode={false}
+    <GardenScene ref={gardenRef} enableFairyWalk key="guest" initialWaterfallVersion="v2" backendMode={false}
       onOpenBookhouse={openBookhouse} onOpenEvents={guest.requestAccount} onOpenReflection={guest.requestAccount}
       onMailboxOpened={guest.requestAccount} showDevControls={false}>
       <GuestGardenHud onFocusFairy={focusFairy} onAccount={guest.requestAccount} />

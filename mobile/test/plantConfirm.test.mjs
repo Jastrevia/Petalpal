@@ -227,7 +227,7 @@ test('an Event flower without a spot waits for its owner; nothing plants it by d
   // flowers keep a preview spot (FALLBACK), so existing Gardens look as they did.
   const read = file => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
   assert.match(read('components/garden/planting/gardenHydration.ts'),
-    /canonical\.sourceType === 'EVENT'[\s\S]*placementOrigin: 'UNPLANTED'[\s\S]*monthFallbackPoints\(canonical\.month\)/);
+    /canonical\.sourceType === 'EVENT'[\s\S]*placementOrigin: 'UNPLANTED'[\s\S]*monthFallbackPoint\(canonical\.month, index\)/);
   assert.doesNotMatch(read('components/garden/planting/PlantingContext.tsx'), /getApprovedMonthCentroid|centroid\.x/);
   // A tap off the lawn only shows a message; it never leaves planting.
   assert.doesNotMatch(read('components/garden/GardenScene.tsx'), /nearLawn|\{ cancelPlacement\(\); return; \}/);

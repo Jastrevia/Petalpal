@@ -243,8 +243,9 @@ function Book({ month, year, count, locked, drawn, left, top, width, height, hid
       {locked && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.desaturate]}><BookhouseArt index={month - 1} width={width} height={height} tint="#8F8C87" /></View>}
       {locked && <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.veil]}><BookhouseArt index={month - 1} width={width} height={height} tint="#F4EEE3" /></View>}
     </View></>}
+    {/* Behind an open book the shelf is small: its labels shrink with it instead of ending in "…". */}
     <View pointerEvents="none" style={[styles.label, locked && styles.labelLocked, { top: height * .2 }]}>
-      <Text numberOfLines={1} style={[styles.labelText, locked && { color: '#4A453C' }, { fontSize: Math.max(11, Math.min(15, width * .34)) }]}>{monthShort(month)}</Text>
+      <Text numberOfLines={1} style={[styles.labelText, locked && { color: '#4A453C' }, { fontSize: width < 28 ? width * .34 : Math.max(11, Math.min(15, width * .34)) }]}>{monthShort(month)}</Text>
     </View>
     {locked && <View pointerEvents="none" style={[styles.lock, { top: height * .045, right: -lock * .32 }]}><Icon source={LOCK_ICON} size={lock} /></View>}
     {!!count && <View pointerEvents="none" style={[styles.ribbon, { right: width * .16 }]}><View style={styles.ribbonNotch} /></View>}
@@ -298,7 +299,7 @@ function YearRail({ layout, cabinetTop, railBottom, years, year, today, counts, 
           onPress={() => locked ? onLocked(treehouseZh() ? `${value}年还没到。` : `${value} has not arrived yet.`) : onSelectYear(value)}
           style={{ position: 'absolute', left: 0, right: 0, top: slotTop, height: tops[i] + label - cabinetTop - slotTop, justifyContent: 'flex-end', alignItems: 'center' }}>
           <View style={[styles.year, selected ? styles.yearSelected : locked ? styles.yearLocked : value === current ? styles.yearCurrent : styles.yearInlay]}>
-            <Text numberOfLines={1} style={[styles.yearText, selected ? styles.yearSelectedText : locked ? styles.yearLockedText : value === current ? styles.yearCurrentText : null]}>{value}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.5} style={[styles.yearText, selected ? styles.yearSelectedText : locked ? styles.yearLockedText : value === current ? styles.yearCurrentText : null]}>{value}</Text>
             {locked && <Icon source={LOCK_ICON} size={12} />}
           </View>
         </Pressable>;

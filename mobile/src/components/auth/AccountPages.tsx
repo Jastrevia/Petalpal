@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
   type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KEYBOARD_BEHAVIOR } from '../keyboardPadding';
 import { FONT_BODY, FONT_DISPLAY, FONT_TITLE } from '../mailbox/ExpandedLetter';
 import { AVATAR_TIERS } from '../avatars/avatarArt';
 import { UserAvatar } from '../avatars/UserAvatar';
@@ -76,7 +77,7 @@ export function AccountFrame({ title, subtitle, left, right, children, fairyAt, 
     <Image source={BACKGROUND} resizeMode="cover" style={{ position: 'absolute', width: side, height: side, left: offsetX, top: Math.min(0, (height - side) / 2) }}
       accessibilityIgnoresInvertColors />
     <View style={styles.veil} pointerEvents="none" />
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={KEYBOARD_BEHAVIOR}>
       {/* Keyed by the page: Create account → Welcome opened scrolled down to where the button was, title out of view. */}
       <ScrollView key={title} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.page, { paddingTop: insets.top + 64, paddingBottom: insets.bottom + 28 }]}>
         <View style={[styles.card, { width: card }]} testID="account-card">
@@ -97,16 +98,19 @@ export function AccountFrame({ title, subtitle, left, right, children, fairyAt, 
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
-    {left ? <View style={[styles.corner, { top: insets.top + 12, left: insets.left + 12 }]}>{left}</View> : null}
+    {/* The way back shares its row with the language switch; the button under the switch has a row of its own. */}
+    {left ? <View style={[styles.corner, { top: insets.top + 12, left: insets.left + 12, maxWidth: width - 24 - insets.left - insets.right - LANGUAGE_SWITCH_ROOM }]}>{left}</View> : null}
     {right ? <View style={[styles.corner, { top: insets.top + 12, right: insets.right + 12, alignItems: 'flex-end' }]}>{right}</View> : null}
   </View>;
 }
 
+const LANGUAGE_SWITCH_ROOM = 146;
 export function CornerButton({ label, icon, onPress, testID }: { label: string; icon: Glyph; onPress: () => void; testID?: string }) {
+  const small = useWindowDimensions().width < 360;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} testID={testID}
     style={({ pressed }) => [styles.cornerButton, pressed && styles.pressed]}>
     <Icon name={icon} size={16} color="#FFF8EC" strokeWidth={1.8} />
-    <Text numberOfLines={1} style={styles.cornerText}>{label}</Text>
+    <Text numberOfLines={1} style={[styles.cornerText, small && { fontSize: 13 }]}>{label}</Text>
   </Pressable>;
 }
 
@@ -243,7 +247,7 @@ const styles = StyleSheet.create({
   footer: { marginTop: 14 },
   footerLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, rowGap: 6 },
   textLink: { fontFamily: FONT_BODY, fontStyle: 'italic', fontSize: 15, color: BROWN, textDecorationLine: 'underline', textAlign: 'center' },
-  corner: { position: 'absolute', zIndex: 50, maxWidth: '48%' },
+  corner: { position: 'absolute', zIndex: 50, maxWidth: '75%' },
   cornerButton: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 36, paddingHorizontal: 13, borderRadius: 18,
     backgroundColor: 'rgba(58, 48, 70, 0.62)', borderWidth: 1, borderColor: 'rgba(233, 201, 121, 0.75)' },
   cornerText: { fontFamily: FONT_BODY, fontSize: 15, color: '#FFF8EC', flexShrink: 1 },

@@ -11,6 +11,14 @@
       },
       "channel": "preview"
     },
+    "android-test": {
+      "distribution": "internal",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "android-test"
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

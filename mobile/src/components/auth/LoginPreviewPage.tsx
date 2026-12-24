@@ -190,15 +190,18 @@ function GoogleIcon({ size = 17 }: { size?: number }) {
 
 // In the language of the English | 中文 switch on the create-account page (services/signedOutLocale).
 const LOGIN_COPIES = {
-  zh: { label: '用户名 / PP 号 / 邮箱', placeholder: '你的名字、PP 号或邮箱', missing: '请输入用户名、PP 号或邮箱',
+  zh: { label: '用户名 / PP 号 / 邮箱', placeholder: '你的名字、PP 号或邮箱', missing: '请输入名字、PP 号或邮箱',
     welcome: '这里永远欢迎你。', password: '密码', passwordPlaceholder: '输入你的密码', passwordMissing: '请输入密码',
     showPassword: '显示密码', hidePassword: '隐藏密码', opening: '正在打开…', logIn: '登录', or: '或',
-    apple: '使用 Apple 继续', google: '使用 Google 继续', forgotPassword: '忘记密码？', createAccount: '创建账号' },
-  en: { label: 'Username, PP number or email', placeholder: 'Your name, PP number or email', missing: 'Please enter your username, PP number or email',
-    welcome: 'You’re always welcome here.', password: 'Password', passwordPlaceholder: 'Enter your password',
+    apple: '使用 Apple 继续', google: '使用 Google 继续', forgotPassword: '忘记密码？', createAccount: '创建账号',
+    passwordShort: '密码至少要 4 个字符', noticeTitle: '小提醒', noticeMessage: '填好上面的内容，就能进入花园了。', failed: '没能打开花园' },
+  en: { label: 'Username, PP number or email', placeholder: 'Name, PP number or email', missing: 'Enter name, PP number or email',
+    welcome: 'You’re always welcome here.', password: 'Password', passwordPlaceholder: 'Your password',
     passwordMissing: 'Please enter your password', showPassword: 'Show password', hidePassword: 'Hide password',
     opening: 'Opening…', logIn: 'Log In', or: 'or', apple: 'Continue with Apple', google: 'Continue with Google',
-    forgotPassword: 'Forgot password?', createAccount: 'Create account' },
+    forgotPassword: 'Forgot password?', createAccount: 'Create account',
+    passwordShort: 'Password should be at least 4 characters', noticeTitle: 'Gentle Notice',
+    noticeMessage: 'Please complete the requested fields to enter the garden.', failed: 'Couldn’t open the garden' },
 };
 
 export interface LoginPreviewPageProps {
@@ -371,12 +374,12 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
       setPasswordError(LOGIN_COPY.passwordMissing);
       valid = false;
     } else if (password.length < 4) {
-      setPasswordError('Password should be at least 4 characters');
+      setPasswordError(LOGIN_COPY.passwordShort);
       valid = false;
     }
 
     return valid;
-  }, [email, password]);
+  }, [email, password, LOGIN_COPY]);
 
   // Primary Login Submit handler: real sign-in when AuthGate provides it, otherwise the DEV simulation.
   const handleLoginSubmit = useCallback(async () => {
@@ -384,8 +387,8 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
     if (!validateForm()) {
       setBannerNotice({
         type: 'warning',
-        title: 'Gentle Notice',
-        message: 'Please complete the requested fields to enter the garden.',
+        title: LOGIN_COPY.noticeTitle,
+        message: LOGIN_COPY.noticeMessage,
       });
       return;
     }
@@ -399,7 +402,7 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
     }
 
     setBannerNotice({type:'info',title:'Preview only',message:'Authentication is not connected. No credentials were sent. Use the explicitly labeled DEV control to preview the entrance.'});
-  }, [validateForm, onSignIn, signingIn, email, password]);
+  }, [validateForm, onSignIn, signingIn, email, password, LOGIN_COPY]);
 
   // Forgot password: AuthGate's own page, with an email field and what happens next; otherwise the preview notice.
   const handleForgotPassword = useCallback(() => {
@@ -440,7 +443,7 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
   }, [onCreateAccount]);
   const authText = authError || authMessage || '';
   const notice = bannerNotice ?? (signingIn || !authText || authText === dismissedAuth ? null
-    : { type: authError ? 'warning' as const : 'info' as const, title: authError ? 'Couldn’t open the garden' : 'PetalPal', message: authText });
+    : { type: authError ? 'warning' as const : 'info' as const, title: authError ? LOGIN_COPY.failed : 'PetalPal', message: authText });
 
   const isWide = windowWidth > 740;
   // The invitation's size in points, not '100%' + maxWidth + aspectRatio: on iOS and Android the height came
@@ -448,6 +451,12 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
   // sat above the paper (App Review 2026-11-22). The web was right either way.
   const envelopeWidth = Math.max(0, Math.min(440, usableWidth - 36));
   const envelopeSize = { width: envelopeWidth, height: envelopeWidth * 792 / 608 };
+  // On a 360 to 384 point wide phone (most Android phones) the whole form is taller than the paper, which hid
+  // Forgot password and Create account under its lower edge. There the two small ornaments make room for them,
+  // and what is wrong with a field is said in place of its label, not on a line of its own.
+  const tightForm = envelopeSize.height * FORM_SHARE_OF_CARD < TIGHT_FORM_HEIGHT;
+  // The narrowest phones (320 points wide) also go without the welcome line.
+  const tightestForm = envelopeSize.height * FORM_SHARE_OF_CARD < TIGHTEST_FORM_HEIGHT;
   const handoffOpacity = entranceTrack(entrance.progress, 'handoffOpacity', entrance.reduced);
 
   return (
@@ -577,15 +586,16 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                 keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                 nestedScrollEnabled
                 showsVerticalScrollIndicator
+                persistentScrollbar
                 indicatorStyle="black"
               >
                 {/* Formal Invitation Header: Sprout Fleuron, PetalPal Title, Rosette Divider, Headline */}
                 <View style={styles.invitationHeader}>
-                  <TopBotanicalFleuron size={17} color="#9E804D" />
+                  {tightForm ? null : <TopBotanicalFleuron size={17} color="#9E804D" />}
                   <Text style={styles.invitationBrandTitle}>PetalPal</Text>
                   <RosetteDivider color="#B89F70" />
-                  <Text style={styles.welcomeTitle}>{LOGIN_COPY.welcome}</Text>
-                  <SubtleLeafAccent color="#B89F70" />
+                  {tightestForm ? null : <Text style={styles.welcomeTitle}>{LOGIN_COPY.welcome}</Text>}
+                  {tightForm ? null : <SubtleLeafAccent color="#B89F70" />}
                 </View>
 
                 {/* Email Address Field */}
@@ -605,7 +615,8 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                       />
                     </View>
                     <View style={styles.inputTextColumn}>
-                    <Text nativeID="login-email-label" pointerEvents="none" style={styles.inputLabel}>{LOGIN_COPY.label}</Text>
+                    <Text nativeID="login-email-label" pointerEvents="none" numberOfLines={1} accessibilityLiveRegion="polite"
+                      style={[styles.inputLabel, tightForm && !!emailError && styles.inputLabelError]}>{(tightForm && emailError) || LOGIN_COPY.label}</Text>
                     <TextInput
                       accessibilityLabel={LOGIN_COPY.label}
                       aria-invalid={!!emailError}
@@ -634,7 +645,7 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                     />
                     </View>
                   </View>
-                  {emailError && (
+                  {emailError && !tightForm && (
                     <Text testID="email-error" nativeID="login-email-error" accessibilityLiveRegion="polite" style={styles.fieldErrorText}>✦ {emailError}</Text>
                   )}
                 </View>
@@ -656,7 +667,8 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                       />
                     </View>
                     <View style={styles.inputTextColumn}>
-                    <Text nativeID="login-password-label" pointerEvents="none" style={styles.inputLabel}>{LOGIN_COPY.password}</Text>
+                    <Text nativeID="login-password-label" pointerEvents="none" numberOfLines={1} accessibilityLiveRegion="polite"
+                      style={[styles.inputLabel, tightForm && !!passwordError && styles.inputLabelError]}>{(tightForm && passwordError) || LOGIN_COPY.password}</Text>
                     <TextInput
                       ref={passwordRef}
                       accessibilityLabel={LOGIN_COPY.password}
@@ -702,7 +714,7 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
                       />
                     </Pressable>
                   </View>
-                  {passwordError && (
+                  {passwordError && !tightForm && (
                     <Text testID="password-error" nativeID="login-password-error" accessibilityLiveRegion="polite" style={styles.fieldErrorText}>✦ {passwordError}</Text>
                   )}
                 </View>
@@ -827,6 +839,9 @@ export const LoginPreviewPage = memo(function LoginPreviewPage({
     </View>
   );
 });
+
+// The form's part of the card (styles.cardContent leaves 18.5% above and 9% below), and the height it needs.
+const FORM_SHARE_OF_CARD = 0.725, TIGHT_FORM_HEIGHT = 330, TIGHTEST_FORM_HEIGHT = 288;
 
 const styles = StyleSheet.create({
   outerContainer: {
@@ -1130,6 +1145,9 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     fontWeight: '600',
     color: '#595347',
+  },
+  inputLabelError: {
+    color: '#96392E',
   },
   textInput: {
     flex: 1,

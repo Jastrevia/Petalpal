@@ -8,6 +8,7 @@ const native = { Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', ScrollV
   Animated: { Value: class {}, View: 'AnimatedView', spring: () => ({ start() {} }) }, Platform: { OS: 'ios' }, StyleSheet: { create: styles => styles } };
 function modules(fetch) {
   const load = loadPlantingModules(undefined, undefined, {}, false, {
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
     fetch, 'react-native': native, '../../services/auth': { useAuth: () => ({}) }, '../features/PanelTheme': { usePanelTheme: () => ({}) },
   });
   const api = load('../../../services/api');

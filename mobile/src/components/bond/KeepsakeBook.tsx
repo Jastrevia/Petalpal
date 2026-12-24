@@ -5,6 +5,7 @@ import { BOND, bondCopy, type BondLocale } from './bondCopy';
 import { useFairyName } from '../../services/fairyName';
 import { keepsakeArt } from './keepsakeArt';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useBarClearance } from '../../hooks/useBarClearance';
 
 type Filter = 'ALL' | 'COMMON' | 'RARE' | 'MONTHLY';
 type Entry = Book['keepsakes'][number];
@@ -13,6 +14,7 @@ type Entry = Book['keepsakes'][number];
 // the rest as faded silhouettes; tap a collected one for her note and the day it came.
 // `newIds`: keepsakes today's check-in gave that the owner has not looked at yet (Collection marks them seen on close).
 export function KeepsakeBook({ visible, locale, onClose, newIds = [] }: { visible: boolean; locale: BondLocale; onClose: () => void; newIds?: string[] }) {
+  const clear = useBarClearance(14);
   const fairyName = useFairyName();
   const copy = bondCopy(locale, fairyName);
   const [book, setBook] = useState<Book | null>(null);
@@ -31,7 +33,7 @@ export function KeepsakeBook({ visible, locale, onClose, newIds = [] }: { visibl
   const shown = (book?.keepsakes.filter(keepsake => filter === 'ALL' || keepsake.rarity === filter) ?? [])
     .sort((a, b) => Number(newIds.includes(b.id) && b.owned) - Number(newIds.includes(a.id) && a.owned));
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={() => (open ? setOpen(null) : onClose())} statusBarTranslucent>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, clear]}>
       <View accessibilityViewIsModal style={styles.sheet}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>{copy.book}</Text>

@@ -156,6 +156,7 @@ import {
   PASSWORD_RULE, spendPasswordTime, usernameProblem, validNewPassword, verifyPassword
 } from "./lib/accounts.js";
 import { deleteFirebaseUser } from "./lib/firebase-admin.js";
+import { firebaseRelay } from "./lib/firebase-relay.js";
 import { verifyFirebaseIdToken, findFirebaseUserByEmail } from './lib/firebase-admin.js';
 import { createNativeSecurityHarnessBridge, nativeSecurityHarnessRouter, assertNativeTestDeletion } from './lib/native-security-harness.js';
 import { assertDevelopmentDatabase } from "./lib/database-isolation.js";
@@ -415,6 +416,8 @@ app.put("/users/:userId/journals/:journalId/cover", admissionRateLimit, authenti
     if (!result.count) return res.status(404).json({ error: "Journal not found" });
     res.json({ coverImage });
   });
+// Firebase Auth calls from where Google cannot be reached, passed on to Google (lib/firebase-relay.js). It reads its own small bodies.
+app.use("/auth/firebase", firebaseRelay());
 // Bound session probes before body parsing or Firebase token verification.
 app.use(["/auth", "/session"], authRateLimit);
 app.use(requireJsonContentType);

@@ -1,3 +1,4 @@
+import { inlineSvg } from '../inlineSvg';
 import { Image as ExpoImage } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -62,8 +63,8 @@ export const palette = {
   teal: '#24504B', cream: '#FFF3DA', wood: '#5A3A22',
 };
 
-const svg = (body: string, viewBox = '0 0 24 24') => ({ uri: `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none" stroke="#5C4630" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`)}` });
+const svg = (body: string, viewBox = '0 0 24 24') => ({ uri: inlineSvg(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" fill="none" stroke="#5C4630" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`) });
 export const ICONS = {
   back: svg('<path d="M19 12H5.5"/><path d="M11 6l-6 6 6 6"/>'),
   more: svg('<circle cx="5.5" cy="12" r="1.3" fill="#5C4630"/><circle cx="12" cy="12" r="1.3" fill="#5C4630"/><circle cx="18.5" cy="12" r="1.3" fill="#5C4630"/>'),
@@ -73,7 +74,7 @@ export const ICONS = {
   close: svg('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
 };
 // An antique brass padlock with filigree and a small leaf on its shackle, for months and years not yet arrived.
-export const LOCK_ICON = { uri: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+export const LOCK_ICON = { uri: inlineSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
 <defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D9A2"/><stop offset=".45" stop-color="#C39A55"/><stop offset="1" stop-color="#7C5A2B"/></linearGradient></defs>
 <path d="M8 11.2V8.4a4 4 0 0 1 8 0v2.8" fill="none" stroke="#5E431F" stroke-width="2.1" stroke-linecap="round"/>
 <path d="M8 11.2V8.4a4 4 0 0 1 8 0v2.8" fill="none" stroke="#E5C886" stroke-width=".8" stroke-linecap="round"/>
@@ -81,7 +82,7 @@ export const LOCK_ICON = { uri: `data:image/svg+xml;utf8,${encodeURIComponent(`<
 <rect x="5" y="10.6" width="14" height="10.4" rx="2.4" fill="url(#b)" stroke="#5A3F1C" stroke-width=".9"/>
 <path d="M6.7 12.6c1.4-.3 1.9.5 1.7 1.4M17.3 12.6c-1.4-.3-1.9.5-1.7 1.4M6.7 19.1c1.4.3 1.9-.5 1.7-1.4M17.3 19.1c-1.4.3-1.9-.5-1.7-1.4" fill="none" stroke="#F6E4B8" stroke-width=".55" stroke-linecap="round" opacity=".9"/>
 <circle cx="12" cy="14.7" r="1.35" fill="#3B2810"/><path d="M11.35 15.4h1.3l.45 2.6h-2.2z" fill="#3B2810"/>
-</svg>`)}` };
+</svg>`) };
 
 // A window into the painting at an explicit scale, starting at source point (sx, sy). Neighbouring windows
 // that share a scale line up exactly, which lets the shelf be recomposed with a single blended join.

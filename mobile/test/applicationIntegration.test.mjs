@@ -11,7 +11,7 @@ function friendsHarness(fetch, initialSession = { user: { id: 'owner' } }, extra
   const hooks = hookHarness(); let session = initialSession;
   const { api, load } = setup(fetch, {
     '../../services/auth': { useAuth: () => ({ session }) },
-    'react-native': { ActivityIndicator: 'Spinner', Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', Text: 'Text', TextInput: 'Input', View: 'View',
+    'react-native': { useWindowDimensions: () => ({ width: 402, height: 874 }), ActivityIndicator: 'Spinner', Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', Text: 'Text', TextInput: 'Input', View: 'View',
       Platform: { OS: 'ios', select: options => options.ios ?? options.default }, StyleSheet: { create: styles => styles, absoluteFill: {} } },
     'expo-symbols': { SymbolView: 'Symbol' },
     'expo-router': { router: { push() {} } },
@@ -177,7 +177,7 @@ test('Event panel controller requires a user-selected Primary and retries a fail
   await state.saveEvent(); assert.equal(calls.length, 0);
   state.setMood('SUNNY_BLOOM'); state = await hooks.flush();
   await state.saveEvent(); state = await hooks.flush();
-  assert.equal(state.error, 'Temporary network failure');
+  assert.equal(state.error, 'EVENT_NOT_SAVED', 'the page words it in its own language');
   await state.saveEvent(); state = await hooks.flush();
   assert.equal(calls.length, 2); assert.equal(calls[0].key, calls[1].key);
   assert.equal(calls[1].mood, 'SUNNY_BLOOM'); assert.equal(calls[1].content, 'Explicit owner Event');

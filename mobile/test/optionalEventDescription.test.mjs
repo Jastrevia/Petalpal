@@ -35,7 +35,7 @@ test('EventPanel copy and required indicator constraints', () => {
 
   // 5. Save button disabled condition does not check content.trim()
   assert.ok(
-    code.includes('disabled={journal.busy || voice.active || !journal.mood}'),
+    code.includes('disabled={journal.busy || voice.active || journal.eventsDone || !journal.mood}'),
     'Save button must only require journal.mood and not journal.content.trim()'
   );
 });

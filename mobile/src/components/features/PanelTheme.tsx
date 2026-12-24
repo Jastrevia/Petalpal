@@ -39,4 +39,10 @@ export function PanelThemeProvider({ userId, children }: { userId?: string; chil
   };
   return <PanelThemeContext.Provider value={{ theme: light ? PANEL_THEMES.light : PANEL_THEMES.dark, light, loading, error, setLight }}>{children}</PanelThemeContext.Provider>;
 }
+// For feature rows laid on the account pages' cream paper: signed out the theme is dark, whose cream letters could not be
+// read there.
+const paper = { ...fallback, theme: PANEL_THEMES.light, light: true, loading: false };
+export function PaperTheme({ children }: { children: ReactNode }) {
+  return <PanelThemeContext.Provider value={paper}>{children}</PanelThemeContext.Provider>;
+}
 export function usePanelTheme() { return useContext(PanelThemeContext) ?? fallback; }

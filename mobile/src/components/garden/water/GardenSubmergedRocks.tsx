@@ -1,4 +1,4 @@
-import { BlurStyle, Image, ImageShader, Rect, Shader, Skia, TileMode } from '@shopify/react-native-skia';
+import { BlurStyle, Image, ImageShader, Rect, Shader, Skia, TileMode, type SkImage } from '@shopify/react-native-skia';
 import { useGardenImage } from '../gardenImageScope';
 import { memo, useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
@@ -27,7 +27,7 @@ const SHELVES = [
 const UPPER_SHELF_START = 12;
 // Keep the 0.75 raster grid aligned with the original cache: extending the
 // top by 352 world units is exactly 264 pixels, so existing faces do not shift.
-const FLOOR_BOUNDS = { x:-300, y:-652, width:3000, height:2752 };
+export const STONE_BOUNDS = { x:-300, y:-652, width:3000, height:2752 };
 // Carve resting water out of the existing coves. The surviving faces form
 // short bank clusters, bridge-entry pairs, and isolated stones; fragments
 // tucked under the banks remain intact rather than producing a new edge ring.
@@ -58,7 +58,7 @@ function makeFloor() {
   }
   canvas.clear(Skia.Color('transparent'));
   canvas.scale(0.75,0.75);
-  canvas.translate(-FLOOR_BOUNDS.x,-FLOOR_BOUNDS.y);
+  canvas.translate(-STONE_BOUNDS.x,-STONE_BOUNDS.y);
   let seed=9137;
   const random=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296; };
   for (const [shelfIndex,[cx,cy,rx,ry,count]] of SHELVES.entries()) {
@@ -155,21 +155,23 @@ half4 main(float2 p) {
   return stones.eval(p+waterRefraction(p,seconds)*mask);
 }
 `);
-function GardenSubmergedRocks({ flow }: { flow: WaterTopFlow }) {
+export function useStoneFloor() {
   // Each Garden root owns its own snapshot. On web, an unmounting root deletes
   // the images it drew, so a module-wide copy shared with a friend's Garden was
   // deleted under the still-mounted home Garden when the visitor returned.
-  const floor = useMemo(() => makeFloor(), []);
+  return useMemo(() => makeFloor(), []);
+}
+function GardenSubmergedRocks({ flow, floor }: { flow: WaterTopFlow; floor: SkImage | null }) {
   const shore=useGardenImage(require('./assets/garden-shore-distance.webp'));
   const wet=useGardenImage(require('./assets/water-surface-mask.webp'));
   const uniforms=useDerivedValue(() => ({
     seconds: flow.enabled ? flow.seconds.value : 0,
   }), [flow.enabled, flow.seconds]);
   if (!floor) return null;
-  if (!REFRACTED_STONES || !shore || !wet) return <Image image={floor} {...FLOOR_BOUNDS} fit="fill" />;
-  return <Rect {...FLOOR_BOUNDS}>
+  if (!REFRACTED_STONES || !shore || !wet) return <Image image={floor} {...STONE_BOUNDS} fit="fill" />;
+  return <Rect {...STONE_BOUNDS}>
     <Shader source={REFRACTED_STONES} uniforms={uniforms}>
-      <ImageShader image={floor} rect={FLOOR_BOUNDS} fit="fill" tx="decal" ty="decal" />
+      <ImageShader image={floor} rect={STONE_BOUNDS} fit="fill" tx="decal" ty="decal" />
       <ImageShader image={shore} rect={{ x:0,y:0,width:2400,height:1800 }} fit="fill" tx="clamp" ty="clamp" />
       <ImageShader image={wet} rect={{ x:0,y:0,width:2400,height:1800 }} fit="fill" tx="clamp" ty="clamp" />
     </Shader>

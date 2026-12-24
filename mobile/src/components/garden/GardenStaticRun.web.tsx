@@ -17,6 +17,9 @@ const cameraOf = (transform: Transforms3d): GardenCamera => {
 // Its layers live in their own Skia root, so their recording can be drawn with or without the rest of the Garden.
 // Must sit outside the camera groups: it applies the camera itself, and none at all to a snapshot.
 export default function GardenStaticRun({ cameraTransform, children }: { cameraTransform: DerivedValue<Transforms3d>; width: number; height: number; order: number; children: ReactNode }) {
+  // Not for the React Compiler (1.0.0): with Metro it turned the id below into `undefined` for every run, and it made `run` depend
+  // on the snapshot's value, which registered the run again and freed the picture it still held. The web Garden had no islands.
+  'use no memo';
   const context = useContext(StaticRunContext), landImages = useContext(LandImages);
   const [{ nativeId, root, empty }] = useState(() => {
     const id = SkiaViewNativeId.current++;

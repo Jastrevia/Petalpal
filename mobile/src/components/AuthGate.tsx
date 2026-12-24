@@ -9,6 +9,7 @@ import { useAuth, type EmailToConnect } from '../services/auth';
 import { accountNameError, passwordError } from '../services/auth/registrationValidation';
 import { ConnectEmailScreen } from './features/AccountRecovery';
 import { LoginPreviewPage } from './auth/LoginPreviewPage';
+import { accountBackTarget, useAndroidBack } from './auth/accountBack';
 import { AccountFrame, AvatarChoice, Check, CornerButton, Field, FooterLinks, LanguageSwitch, Message, PrimaryButton, TextLink } from './auth/AccountPages';
 import { setSignedOutLocale, useSignedOutLocale } from '../services/signedOutLocale';
 import { LEGACY_AVATAR_IDS } from './avatars/avatarArt';
@@ -91,6 +92,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const copy = zh ? COPY.zh : COPY.en;
   const chooseLocale = (next: 'en' | 'zh-Hans') => { setSignedOutLocale(next); rememberDisplayLocale(next); };
 
+  const leaveToGarden = () => { setAccountScreen(false); go('signIn'); if (pathname !== '/') router.replace('/'); };
+  // While something is being sent the key does nothing, like the page's own buttons.
+  useAndroidBack(auth.phase === 'signedOut' && !auth.loading && accountScreen ? () => {
+    if (working || invitationSignIn) return;
+    if (connecting) { setConnecting(false); return; }
+    const target = accountBackTarget(mode);
+    if (target === 'garden') leaveToGarden(); else go(target);
+  } : null);
+
   if (auth.phase === 'signedIn' && auth.session) {
     if (!reveal || mode !== 'forgotName') return <>{children}</>;
     const user = auth.experience?.user ?? auth.session.user;
@@ -106,7 +116,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const overGarden = (page: ReactNode) => guestMode ? <GuestContext.Provider value={guest}><View style={{ flex: 1 }}>
     {children}{page ? <View style={StyleSheet.absoluteFill}>{page}</View> : null}</View></GuestContext.Provider> : page;
   if (guestMode && !accountScreen) return overGarden(null);
-  const leaveToGarden = () => { setAccountScreen(false); go('signIn'); if (pathname !== '/') router.replace('/'); };
   const backToGarden = auth.phase === 'signedOut' && !working
     ? <CornerButton label={copy.backToGarden} icon="back" onPress={leaveToGarden} /> : null;
   // Signed out, the sign-in (invitation) page comes first, with the English | 中文 switch at its top right; Create
@@ -214,7 +223,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <Field label={copy.confirm} icon="lock" narrow secret value={confirm} onChangeText={setConfirm} editable={!working}
       autoComplete="new-password" placeholder={copy.confirmPlaceholder} onSubmitEditing={next} />
     {feedback}
-    <PrimaryButton label={copy.create} disabled={working || !name.trim() || !password || !confirm} onPress={next} testID="create-account" />
+    {/* Never greyed out for an empty field: it may be scrolled out of sight, and pressing says which one is missing. */}
+    <PrimaryButton label={copy.create} disabled={working} onPress={next} testID="create-account" />
     {forgotLinks}
     <View style={styles.policy}><PrivacyLinks /></View>
   </AccountFrame>);
@@ -242,7 +252,7 @@ const COPY = {
     accountName: 'Account Name', namePlaceholder: 'Account name', nameRule: '4–20 characters. Letters, numbers, or underscores.',
     nameNote: 'This is your sign-in name. Nobody else can have it.',
     password: 'Password', passwordPlaceholder: 'Password', passwordRule: '8–64 characters. Include letters and numbers.',
-    confirm: 'Confirm Password', confirmPlaceholder: 'Once more', mismatch: 'The two passwords don’t match.',
+    confirm: 'Confirm Password', confirmPlaceholder: 'Again', mismatch: 'The two passwords don’t match.',
     avatar: 'Choose Your Avatar',
     accept: 'I accept the', guidelines: 'Community Guidelines', close: 'Close',
     create: 'Create Account', enter: 'Enter My Garden', saving: 'Saving…', creating: 'Creating your account…', opening: 'Preparing your garden…',
@@ -260,7 +270,7 @@ const COPY = {
     createTitle: '创建你的账号', createBody: '加入 PetalPal，和你的小花仙一起开始奇妙旅程。',
     welcomeTitle: '欢迎来到你的花园', welcomeBody: '认识你的小花仙，选一个头像，开始你的旅程。',
     retryBody: '花园没有打开，再试一次。',
-    accountName: '账号名', namePlaceholder: '输入你的账号名', nameRule: '4–20 位，可以用字母、数字或下划线。',
+    accountName: '账号名', namePlaceholder: '输入你的账号名', nameRule: '2–10 个汉字，或 4–20 位字母、数字、下划线。',
     nameNote: '这是你的登录名，只属于你。',
     password: '密码', passwordPlaceholder: '输入密码', passwordRule: '8–64 位，同时包含字母和数字。',
     confirm: '确认密码', confirmPlaceholder: '再输入一次密码', mismatch: '两次输入的密码不一样。',

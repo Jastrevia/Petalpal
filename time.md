@@ -302,6 +302,12 @@ of [test/back/weekly-short.test.js](test/back/weekly-short.test.js).
   foreground, and holds the schedule for 60 s after a user tap (device clock, durations only).
   Its night scenery uses the phone's clock (22:00–06:00), so the two can differ when the phone
   and account zones differ.
+- **The dogs' night** ([mobile/src/components/garden/dogHouseState.ts](mobile/src/components/garden/dogHouseState.ts)
+  `dogsBedtime`; owner decision 2026-12-24): the puppy and the Maltese walk home at 23:00 and come out at
+  07:00 by the phone's own clock (`WorldTimeProvider`, read again every minute and on returning to the
+  foreground), never by `User.timezone`; nothing is stored. A Garden opened in those hours has them indoors
+  already. Rain, storms and snow keep them in by day as before. **TESTED BEHAVIOR:**
+  [mobile/test/gardenWeather.test.mjs](mobile/test/gardenWeather.test.mjs).
 - **Fairy Moments** (default OFF; owners listed in `FAIRY_MOMENTS_OWNER_IDS`) are
   planned in [lib/fairy-moments.js](lib/fairy-moments.js) from the seeded Fairy
   runtime transitions of the last 7 days, when `GET /api/fairy/runtime`

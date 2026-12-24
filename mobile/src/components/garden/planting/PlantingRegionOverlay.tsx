@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { BlendMode, Circle, ColorMatrix, Group, Image, Path, Rect, Skia, useImage } from '@shopify/react-native-skia';
+import { useCallback, useMemo } from 'react';
+import { Platform } from 'react-native';
+import { BlendMode, Circle, ColorMatrix, Group, Image, Path, Rect, Skia, useImage, type SkImage, type SkPaint } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import {
   MONTH_REGION_METAS,
@@ -20,6 +21,7 @@ import {
   getMonthMaskRefinement,
 } from './plantingMaskRefinement';
 import { APPROVED_MASK_CALIBRATION, APPROVED_MASK_REFINEMENTS } from './approvedPlantingMasks';
+import PlantingBedPicture, { type BedBounds } from './PlantingBedPicture';
 
 
 const NORMAL_MONTH_IMAGES: Record<number, any> = {
@@ -99,6 +101,73 @@ function renderStrokeInLand(
   );
 }
 
+function outlinePaintAt(scale: number, gardenTone: boolean) {
+  'worklet';
+  const paint = Skia.Paint();
+  // Subtract an eroded COPY from the completed coverage to get an inner ring.
+  // Erosion affects the outline only, never the mask or planting rules.
+  const radius = (gardenTone ? 4 : 2.5) / Math.max(scale, 0.001);
+  paint.setImageFilter(Skia.ImageFilter.MakeBlend(
+    BlendMode.DstOut,
+    Skia.ImageFilter.MakeOffset(0, 0),
+    Skia.ImageFilter.MakeErode(radius, radius)
+  ));
+  paint.setColorFilter(Skia.ColorFilter.MakeBlend(Skia.Color(gardenTone ? '#FFD66B' : '#006B78'), BlendMode.SrcIn));
+  paint.setAlphaf(gardenTone ? 0.92 : 0.95);
+  return paint;
+}
+
+// Where a month's mask can paint, in its land's own space: the picture turned and scaled about its centre, and every added stroke.
+function bedBounds(land: { x: number; y: number }, cal: MonthRegionCalibration, size: { width: number; height: number }, strokes: readonly MaskStroke[]): BedBounds {
+  const turn = (cal.rotation * Math.PI) / 180, w = size.width * Math.abs(cal.scaleX || 1), h = size.height * Math.abs(cal.scaleY || 1);
+  const halfX = (w * Math.abs(Math.cos(turn)) + h * Math.abs(Math.sin(turn))) / 2, halfY = (w * Math.abs(Math.sin(turn)) + h * Math.abs(Math.cos(turn))) / 2;
+  const x = land.x + cal.localX + size.width / 2, y = land.y + cal.localY + size.height / 2;
+  let left = x - halfX, right = x + halfX, top = y - halfY, bottom = y + halfY;
+  for (const stroke of strokes) if (stroke.tool === 'add') for (const point of stroke.points) {
+    left = Math.min(left, land.x + point.x - stroke.radius); right = Math.max(right, land.x + point.x + stroke.radius);
+    top = Math.min(top, land.y + point.y - stroke.radius); bottom = Math.max(bottom, land.y + point.y + stroke.radius);
+  }
+  return { x: left - 2, y: top - 2, width: right - left + 4, height: bottom - top + 4 };
+}
+
+// One opaque coverage surface: locked baseline, then each operation in order.
+// Stroke paths are mask inputs only; tint/opacity and outline apply after union.
+function coverageOf(image: SkImage, cal: MonthRegionCalibration, size: { width: number; height: number }, land: { x: number; y: number }, strokes: readonly MaskStroke[]) {
+  const x = land.x + cal.localX, y = land.y + cal.localY, centerX = x + size.width / 2, centerY = y + size.height / 2;
+  return (
+    <Group>
+      <Group layer={true}>
+        <Group transform={[
+          { translateX: centerX }, { translateY: centerY },
+          { rotate: (cal.rotation * Math.PI) / 180 },
+          { scaleX: cal.scaleX || 1.0 }, { scaleY: cal.scaleY || 1.0 },
+          { translateX: -centerX }, { translateY: -centerY },
+        ]}>
+          <Image image={image} x={x} y={y} width={size.width} height={size.height}>
+            <ColorMatrix matrix={BASE_COVERAGE_MATRIX} />
+          </Image>
+        </Group>
+      </Group>
+      {strokes.map((stroke) => renderStrokeInLand(
+        stroke, land.x, land.y, '#FFFFFF', 1,
+        stroke.tool === 'add' ? 'srcOver' : 'clear', 'final-'
+      ))}
+    </Group>
+  );
+}
+
+// The owner's bed as one still picture (PlantingBedPicture.tsx): the same wash and edge as drawn live below.
+const NO_STROKES: readonly MaskStroke[] = [];
+function StillBed({ image, month, land, fillPaint, screenScale }: { image: SkImage; month: number; land: { x: number; y: number }; fillPaint: SkPaint; screenScale: SharedValue<number> }) {
+  const cal = APPROVED_MASK_CALIBRATION[month], size = MONTH_REGION_METAS[month].bbox, strokes = APPROVED_MASK_REFINEMENTS[month]?.strokes ?? NO_STROKES;
+  const bounds = useMemo(() => bedBounds(land, cal, size, strokes), [land, cal, size, strokes]);
+  const draw = useCallback((scale: number) => {
+    const coverage = coverageOf(image, cal, size, land, strokes);
+    return <Group><Group layer={fillPaint}>{coverage}</Group><Group layer={outlinePaintAt(scale, true)}>{coverage}</Group></Group>;
+  }, [image, cal, size, land, strokes, fillPaint]);
+  return <PlantingBedPicture draw={draw} bounds={bounds} screenScale={screenScale} />;
+}
+
 function CalibratedMonthRegion({
   month,
   isCalibrating,
@@ -157,20 +226,7 @@ function CalibratedMonthRegion({
     paint.setAlphaf(gardenTone ? 0.3 : isThisMonthPainting ? opacity : opacity * 0.9 * (160 / 255));
     return paint;
   }, [isThisMonthPainting, opacity, gardenTone]);
-  const outlinePaint = useDerivedValue(() => {
-    const paint = Skia.Paint();
-    // Subtract an eroded COPY from the completed coverage to get an inner ring.
-    // Erosion affects the outline only, never the mask or planting rules.
-    const radius = (gardenTone ? 4 : 2.5) / Math.max(screenScale?.value ?? 1, 0.001);
-    paint.setImageFilter(Skia.ImageFilter.MakeBlend(
-      BlendMode.DstOut,
-      Skia.ImageFilter.MakeOffset(0, 0),
-      Skia.ImageFilter.MakeErode(radius, radius)
-    ));
-    paint.setColorFilter(Skia.ColorFilter.MakeBlend(Skia.Color(gardenTone ? '#FFD66B' : '#006B78'), BlendMode.SrcIn));
-    paint.setAlphaf(gardenTone ? 0.92 : 0.95);
-    return paint;
-  }, [screenScale, gardenTone]);
+  const outlinePaint = useDerivedValue(() => outlinePaintAt(screenScale?.value ?? 1, !!gardenTone), [screenScale, gardenTone]);
   if (!image || !meta) return null;
 
   const land = getParentLand(cal.parentLandAsset, layout);
@@ -191,29 +247,7 @@ function CalibratedMonthRegion({
   const addStrokes = strokesToRender.filter((s) => s.tool === 'add');
   const eraseStrokes = strokesToRender.filter((s) => s.tool === 'remove');
 
-  // One opaque coverage surface: locked baseline, then each operation in order.
-  // Stroke paths are mask inputs only; tint/opacity and outline apply after union.
-  const finalCoverage = (
-    <Group>
-      <Group layer={true}>
-        <Group transform={[
-          { translateX: regCenterX }, { translateY: regCenterY },
-          { rotate: (cal.rotation * Math.PI) / 180 },
-          { scaleX: cal.scaleX || 1.0 }, { scaleY: cal.scaleY || 1.0 },
-          { translateX: -regCenterX }, { translateY: -regCenterY },
-        ]}>
-          <Image image={image} x={land.x + cal.localX} y={land.y + cal.localY}
-            width={W} height={H}>
-            <ColorMatrix matrix={BASE_COVERAGE_MATRIX} />
-          </Image>
-        </Group>
-      </Group>
-      {strokesToRender.map((stroke) => renderStrokeInLand(
-        stroke, land.x, land.y, '#FFFFFF', 1,
-        stroke.tool === 'add' ? 'srcOver' : 'clear', 'final-'
-      ))}
-    </Group>
-  );
+  const finalCoverage = coverageOf(image, cal, meta.bbox, land, strokesToRender);
 
   return (
     <Group>
@@ -229,14 +263,16 @@ function CalibratedMonthRegion({
         {/* A refinement translation wraps the complete mask in parent-land space. */}
         <Group transform={[{ translateX: offset.offsetX }, { translateY: offset.offsetY }]}>
         {/* 1. Display only the completed alpha silhouette. */}
-        {showFinalMask && (
+        {showFinalMask && (Platform.OS === 'android' && gardenTone && screenScale ? (
+          <StillBed image={image} month={month} land={land} fillPaint={fillPaint} screenScale={screenScale} />
+        ) : (
           <Group>
             <Group layer={fillPaint}>{finalCoverage}</Group>
             {(isThisMonthPainting || gardenTone) && (
               <Group layer={outlinePaint}>{finalCoverage}</Group>
             )}
           </Group>
-        )}
+        ))}
 
         {/* 2. Optional Diagnostic Overlay: Base Mask in Yellow */}
         {isThisMonthPainting && showBaseMask && (

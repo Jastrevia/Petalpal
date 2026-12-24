@@ -10,24 +10,32 @@ export function gardenPlantingRecord(flower: GardenFlower, timezone = 'UTC'): Fl
     variant: flower.variant, rarity: flower.rarity, growthState: flower.growthState, season: flower.season };
 }
 
-const fallbackPoints = new Map<number, { x: number; y: number }[]>();
-function monthFallbackPoints(month: number) {
-  const cached = fallbackPoints.get(month);
-  if (cached) return cached;
+type Spots = { found: { x: number; y: number }[]; rest: Generator<{ x: number; y: number }> };
+const fallbackSpots = new Map<number, Spots>();
+// Small preview anchors inside approved grass. No collision/art-class guesses,
+// no writes, no modification of the user's confirmed placement validator.
+function* monthSpots(month: number) {
   const center = getApprovedMonthCentroid(month);
-  const points: { x: number; y: number }[] = [];
-  // Small preview anchors inside approved grass. No collision/art-class guesses,
-  // no writes, no modification of the user's confirmed placement validator.
   for (let ring = 0; ring <= 12; ring++) {
     for (let y = -ring; y <= ring; y++) for (let x = -ring; x <= ring; x++) {
       if (Math.max(Math.abs(x), Math.abs(y)) !== ring) continue;
       const point = { x: center.x + x * 28, y: center.y + y * 28 };
-      if (isFootprintInApprovedMonthMaskWorld(month, point.x, point.y, 16)) points.push(point);
+      if (isFootprintInApprovedMonthMaskWorld(month, point.x, point.y, 16)) yield point;
     }
   }
-  if (!points.length) throw new Error('Unable to find a safe Garden preview position.');
-  fallbackPoints.set(month, points);
-  return points;
+}
+// The month's `index`th spot, starting over past the last. Found only as far as asked: working out all of them for one
+// flower held a phone for seconds as the Garden opened.
+function monthFallbackPoint(month: number, index: number) {
+  let spots = fallbackSpots.get(month);
+  if (!spots) fallbackSpots.set(month, spots = { found: [], rest: monthSpots(month) });
+  while (spots.found.length <= index) {
+    const next = spots.rest.next();
+    if (next.done) break;
+    spots.found.push(next.value);
+  }
+  if (!spots.found.length) throw new Error('Unable to find a safe Garden preview position.');
+  return spots.found[index % spots.found.length];
 }
 
 /**
@@ -63,10 +71,9 @@ export function hydrateGardenPlacements(flowers: readonly GardenFlower[], ownerI
       if (!ownGarden) return [];
       return [{ ...canonical, worldX: Number.NaN, worldY: Number.NaN, landId: undefined, placementOrigin: 'UNPLANTED' }];
     }
-    const points = monthFallbackPoints(canonical.month);
     const index = slots.get(canonical.month) || 0;
     slots.set(canonical.month, index + 1);
-    const point = points[index % points.length];
+    const point = monthFallbackPoint(canonical.month, index);
     return [{ ...canonical, worldX: point.x, worldY: point.y,
       landId: MONTH_REGION_METAS[canonical.month].landId, placementOrigin: 'FALLBACK' }];
   });

@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
+import { inlineSvg } from '../inlineSvg';
 
 // Incised numeral contours: the wood remains visible between the narrow cuts.
 // Three offset strokes form the lit lower bevel, dark upper recess and wood-toned floor.
@@ -23,7 +24,7 @@ export function EngravedYear({ year, width }: { year: number; width: number }) {
       <path d="${digits[digit]}" stroke="#654629" stroke-width=".65" opacity=".65"/>
     </g>`).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 28">${cuts}</svg>`;
-  return <Image accessible={false} pointerEvents="none" source={{ uri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` }}
+  return <Image accessible={false} pointerEvents="none" source={{ uri: inlineSvg(svg) }}
     style={{ width, height: width * .4375 }} contentFit="contain" />;
 }
 

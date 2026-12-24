@@ -233,6 +233,8 @@ test('the tour is wired into the real screens', () => {
   for (const id of ['bookhouse.years', 'bookhouse.books', 'bookhouse.shelf', 'bookhouse.back']) assert.ok(bookhouse.includes(`'${id}'`), id);
   const home = read('app/index.tsx');
   assert.match(home, /enableFairyWalk=\{!tourHoldsFairy\}/);
+  // Signed out there is no tour to wait for: the fairy, and the places a tap reaches, are there from the start.
+  assert.match(home, /enableFairyWalk key="guest"/);
   assert.match(home, /type: 'gardenFocused'/);
   // Friends teaching never touches privacy: the tour code has no privacy or friendship writes.
   for (const file of fs.readdirSync(new URL('../src/components/onboarding/', import.meta.url), { withFileTypes: true }).filter(entry => entry.isFile()).map(entry => entry.name)) {

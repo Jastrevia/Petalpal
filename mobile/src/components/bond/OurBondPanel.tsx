@@ -12,6 +12,7 @@ import { bondCopy, BOND_TIERS, type BondLocale } from './bondCopy';
 import { useFairyName } from '../../services/fairyName';
 import { keepsakeArt } from './keepsakeArt';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useBarClearance } from '../../hooks/useBarClearance';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
 import { ownPieceName } from '../garden/critters/petRing';
 import { nextLevelPlan } from './bondProgress';
@@ -47,6 +48,7 @@ const MEDALLION = '#EAE8D7';
 export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
   visible: boolean; locale: BondLocale; summary: ClosenessSummary | null; loading: boolean; onClose: () => void;
 }) {
+  const clear = useBarClearance(12);
   const fairyName = useFairyName();
   const copy = bondCopy(locale, fairyName);
   const { theme, light } = usePanelTheme();
@@ -85,7 +87,7 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
   const quote = said?.text ?? summary?.greeting;
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, clear]}>
       <View accessibilityViewIsModal accessibilityLabel={copy.title} style={styles.sheet}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.hero} onLayout={event => setHeroWidth(event.nativeEvent.layout.width)}>

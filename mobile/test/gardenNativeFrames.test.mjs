@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
-const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native-reanimated': { runOnUI: run => run } });
+const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } });
 const { createFrameGate } = load('../gardenNativeFrames');
 
 const setup = () => {
   let time = 100_000; const queue = [], painted = [];
-  const gate = createFrameGate(7, () => time, run => queue.push(run));
+  const gate = createFrameGate(7, () => time, run => queue.push(run), false);
   const frame = name => { time += 16.7; queue.splice(0).forEach(run => run()); if (!gate.hold(7, () => painted.push(name))) painted.push(name); };
   return { gate, frame, painted, advance: ms => { time += ms; }, runQueued: () => queue.splice(0).forEach(run => run()), queue };
 };
@@ -51,4 +51,73 @@ test('the last frame before everything stops is still painted', () => {
   advance(20);
   runQueued();
   assert.deepEqual(painted, ['last']);
+});
+
+test('on Android a touch and the clock in one frame paint once, with the touch already in it', () => {
+  let time = 100_000, queue = [], camera = 0;
+  const painted = [], gate = createFrameGate(7, () => time, run => queue.push(run), true), paint = () => painted.push(camera);
+  gate.touch(true);
+  for (let i = 1; i <= 30; i++) {
+    time += 16.7;
+    camera = i; gate.moved(); gate.hold(7, paint);                             // the touch, before the frame's animation step
+    const now = queue; queue = []; now.forEach(run => run()); gate.hold(7, paint); // the animation step, then the clock's repaint
+  }
+  assert.deepEqual(painted, Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.equal(gate.hold(8, () => {}), false, 'other canvases are never held');
+});
+
+test('Android clears what the Garden threw away on both threads, never under a finger', () => {
+  // As the module sees them: the timer it sets, and Hermes' own collection.
+  let tick = null, collections = 0;
+  const scope = { gc: () => { collections++; }, setInterval: run => { tick = run; return 1; }, clearInterval: () => { tick = null; } };
+  const { keepGardenMemoryLevel, noteGardenTouch } = loadPlantingModules(undefined, undefined, undefined, true, {
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+  const stop = keepGardenMemoryLevel();
+  tick();
+  assert.equal(collections, 2);
+  noteGardenTouch(true); tick();
+  assert.equal(collections, 2);
+  noteGardenTouch(false); tick();
+  assert.equal(collections, 4);
+  stop();
+  assert.equal(tick, null);
+});
+
+test('a resting Garden keeps 30 frames a second however late in its frame it paints', () => {
+  let vsync = 100_000, late = 0, queue = [];
+  const scope = { get __frameTimestamp() { return vsync; }, _getAnimationTimestamp: () => vsync + late, requestAnimationFrame: run => queue.push(run) };
+  const { installFrameGate, removeFrameGate } = loadPlantingModules(undefined, undefined, undefined, true, {
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+  installFrameGate(7);
+  vsync += 10_000;
+  const painted = [];
+  for (let i = 0; i < 60; i++) {
+    vsync += 16.7;
+    late = 0.5; const now = queue; queue = []; now.forEach(run => run());
+    late = 9; scope.__skiaFrameGate.hold(7, () => { painted.push(i); });
+  }
+  assert.ok(painted.length >= 28 && painted.length <= 32, `painted ${painted.length} of 60`);
+  removeFrameGate();
+  assert.equal(scope.__skiaFrameGate, undefined);
+});
+
+test('at rest the Garden\'s clocks move on once for each picture, and every frame while it is touched', () => {
+  for (const oncePerFrame of [true, false]) {
+    let time = 100_000, queue = [], ticked = 0, painted = 0;
+    const gate = createFrameGate(7, () => time, run => queue.push(run), oncePerFrame);
+    // A frame as the phone runs it: the clocks (two of them), what was put off, then the picture if a clock moved.
+    const frame = () => {
+      time += 16.7;
+      const moved = gate.ticks();
+      assert.equal(gate.ticks(), moved, 'one answer a frame');
+      const now = queue; queue = []; now.forEach(run => run());
+      if (moved) { ticked++; if (!gate.hold(7, () => { painted++; })) painted++; }
+    };
+    time += 10_000;
+    for (let i = 0; i < 60; i++) frame();
+    assert.equal(ticked, 30); assert.ok(painted >= 29 && painted <= 30, `painted ${painted}`);
+    gate.touch(true); ticked = painted = 0;
+    for (let i = 0; i < 60; i++) frame();
+    assert.equal(ticked, 60); assert.ok(painted >= 59, `painted ${painted}`);
+  }
 });

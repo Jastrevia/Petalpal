@@ -3,7 +3,11 @@
  * world origin (76,64), scale .52. Never infer walkability from non-grass alone.
  * Short chords follow paving; no smoothing or corner-cutting at runtime.
  */
+import type { GroundField } from './groundField';
+
 export type Point = { x: number; y: number };
+/** Where feet may not go. `field`: the same ground, worked out beforehand; only on ground that never changes. */
+export type GroundBlocked = ((point: Point) => boolean) & { field?: GroundField };
 export type Edge = { a: number; b: number; width: number };
 export type Network = { nodes: Point[]; edges: Edge[] };
 const lines: number[][][] = [
@@ -68,9 +72,11 @@ export function project(p: Point,a: Point,b: Point) {
   const point=interpolate(a,b,t);return {point,t,distance:distance(p,point)};
 }
 // Optional dynamic veto (e.g. a closed bridge). Walkability comes ONLY from the graph.
-export function safeSegment(a: Point,b: Point,blocked: (p:Point)=>boolean) {
-  const n=Math.max(1,Math.ceil(distance(a,b)/2));
-  for(let i=0;i<=n;i++)if(blocked(interpolate(a,b,i/n)))return false;
+export function safeSegment(a: Point,b: Point,blocked: GroundBlocked) {
+  const d=distance(a,b),n=Math.max(1,Math.ceil(d/2));
+  for(let i=0;i<=n;i++){const p=interpolate(a,b,i/n);if(blocked(p))return false;
+    // Open ground all round: the samples inside it need no asking.
+    const open=blocked.field?.openAround(p)??0;if(open>2)i+=Math.max(0,Math.ceil(open/(d/n))-1);}
   return true;
 }
 export function nearest(p: Point,network=WALK_NETWORK,tolerance=Infinity) {
@@ -80,15 +86,24 @@ export function nearest(p: Point,network=WALK_NETWORK,tolerance=Infinity) {
     if(hit.distance<=Math.min(tolerance,e.width)&&(!best||hit.distance<best.distance))best={...hit,edge};}
   return best;
 }
-export function route(start:Point,target:Point,blocked:(p:Point)=>boolean=()=>false,network=WALK_NETWORK): Point[]|null {
+// Which paths are open, kept for ground that never changes: every route checked all of them again.
+const openEdges=new WeakMap<GroundField,WeakMap<Network,boolean[]>>();
+function edgesOpen(network:Network,blocked:GroundBlocked) {
+  const check=()=>network.edges.map(e=>safeSegment(network.nodes[e.a],network.nodes[e.b],blocked));
+  if(!blocked.field)return check();
+  let known=openEdges.get(blocked.field);if(!known)openEdges.set(blocked.field,known=new WeakMap());
+  let open=known.get(network);if(!open)known.set(network,open=check());
+  return open;
+}
+export function route(start:Point,target:Point,blocked:GroundBlocked=()=>false,network=WALK_NETWORK): Point[]|null {
   if(blocked(target))return null;
   const from=nearest(start,network,.05),to=nearest(target,network);
   if(!from||!to||blocked(to.point))return null;
   const pts=[...network.nodes,from.point,to.point],s=pts.length-2,t=pts.length-1;
   const adjacency: {id:number;cost:number}[][]=pts.map(()=>[]);
-  const link=(a:number,b:number)=>{if(!safeSegment(pts[a],pts[b],blocked))return;
+  const link=(a:number,b:number,open=safeSegment(pts[a],pts[b],blocked))=>{if(!open)return;
     const cost=distance(pts[a],pts[b]);adjacency[a].push({id:b,cost});adjacency[b].push({id:a,cost});};
-  network.edges.forEach(e=>link(e.a,e.b));
+  const open=edgesOpen(network,blocked);network.edges.forEach((e,i)=>link(e.a,e.b,open[i]));
   const f=network.edges[from.edge],v=network.edges[to.edge];
   link(s,f.a);link(s,f.b);link(t,v.a);link(t,v.b);
   if(from.edge===to.edge)link(s,t);

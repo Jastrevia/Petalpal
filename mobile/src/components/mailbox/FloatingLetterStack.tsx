@@ -1069,6 +1069,12 @@ export const FloatingLetterStack = memo(function FloatingLetterStack({
                           'polygon(0% 0%, 100% 0%, 94.5% 4%, 55% 92%, 50% 98%, 45% 92%, 5.5% 4%)',
 
                       },
+                      // The phones have no clipPath: the same point, drawn as a border triangle.
+                      default: {
+                        backgroundColor: 'transparent', borderColor: 'transparent', borderBottomLeftRadius: 0, borderBottomRightRadius: 0,
+                        borderLeftWidth: envelopeFoldedWidth / 2, borderRightWidth: envelopeFoldedWidth / 2,
+                        borderTopWidth: 61, borderTopColor: activeTone.flapBg,
+                      },
 
                     }),
 
@@ -1078,7 +1084,7 @@ export const FloatingLetterStack = memo(function FloatingLetterStack({
 
               >
 
-                <View style={styles.flapEdgeContourShadow} />
+                {Platform.OS === 'web' ? <View style={styles.flapEdgeContourShadow} /> : null}
 
               </View>
 

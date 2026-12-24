@@ -9,6 +9,7 @@ import { onBirdFlight, residents } from './gardenResidents';
 import { ACTION_FPS, actionSeconds, MALTESE_ACTIONS, malteseLookOf, malteseLookOfOutfit, MATCHING_FRAME, PUPPY_ACTIONS, PUPPY_LOOKS, puppyLookOf, type ActionFrames, type MalteseLook, type PuppyAction, type PuppyLook } from './puppyLooks';
 import { distance, route, safeSegment, WALK_NETWORK, type Point } from '../fairy/walkNetwork';
 import SheetFrame from '../SheetFrame';
+import SoftSprite from '../rendering/SoftSprite';
 import {
   AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, pointAlong, sitDown, visitDistance, visitPose, walkableEdges,
   type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds,
@@ -769,9 +770,11 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
       </Circle>
     </Group> : null}
     {fade ? null : <Group transform={shadow} opacity={shadowOpacity}>
-      <Oval x={-spec.size * 0.4} y={-spec.size * 0.06} width={spec.size * 0.8} height={spec.size * 0.12} color="rgba(30, 44, 26, 0.22)">
-        <BlurMask blur={3} style="normal" />
-      </Oval>
+      <SoftSprite name={`shadow ${spec.size}`} x={-spec.size * 0.4 - 10} y={-spec.size * 0.06 - 10} width={spec.size * 0.8 + 20} height={spec.size * 0.12 + 20}>
+        <Oval x={-spec.size * 0.4} y={-spec.size * 0.06} width={spec.size * 0.8} height={spec.size * 0.12} color="rgba(30, 44, 26, 0.22)">
+          <BlurMask blur={3} style="normal" />
+        </Oval>
+      </SoftSprite>
     </Group>}
     {frames.trail ? <PetalTrail visit={visit} clock={clock} source={frames.trail} reduced={!!reduced} /> : null}
     <Group transform={transform}>

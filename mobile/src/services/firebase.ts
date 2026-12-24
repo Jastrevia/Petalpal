@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // Metro selects Firebase's React Native export, which provides this persistence.
 import * as FirebaseAuth from 'firebase/auth';
 import { assertNativeSecurityClient, nativeSecurityEnabled } from './nativeSecurity';
+import { installGoogleRoute } from './googleRoute';
 let auth: Auth | undefined;
 export function firebaseAuth(): Auth {
   assertNativeSecurityClient();
@@ -20,6 +21,8 @@ export function firebaseAuth(): Auth {
   if (nativeSecurityEnabled && app.options.projectId !== 'petalpal-native-security-test') {
     throw new Error('Native security Firebase app boundary mismatch');
   }
+  // Before Firebase first speaks: where Google cannot be reached, its calls go through PetalPal's server.
+  if (!nativeSecurityEnabled) installGoogleRoute();
   if (Platform.OS === 'web') auth = getAuth(app);
   else {
     const native = FirebaseAuth as typeof FirebaseAuth & {

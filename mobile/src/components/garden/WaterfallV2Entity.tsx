@@ -73,6 +73,7 @@ half4 main(float2 position) {
   // Match WATERFALL_V2_CONTENT_OFFSET_Y; no artwork or alpha deformation.
   float2 p=position-float2(0,192);
   half4 original=painting.eval(position);
+  if(original.a<=0.0) return half4(0); // About half of this rectangle is empty around the falls.
   // Feather only the painted pool skirt, never the falling sheet or rocks.
   // Static and animated views use the same stationary edge blend.
   float3 skirtColor=original.rgb/max(original.a,0.001);

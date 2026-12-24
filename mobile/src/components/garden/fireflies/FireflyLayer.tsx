@@ -1,9 +1,10 @@
 import { Circle, Group, Points, RadialGradient, vec } from '@shopify/react-native-skia';
 import { memo, useEffect } from 'react';
 import {
-  useDerivedValue, useFrameCallback, useReducedMotion,
+  useDerivedValue, useReducedMotion,
   useSharedValue, type SharedValue,
 } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import { FIREFLIES, fireflyAt, type Firefly, type FireflySettings } from './fireflyMotion';
 
 const ORIGIN=vec(0,0);
@@ -117,7 +118,8 @@ export default function FireflyLayer({clock,light,settings}:{
   const seconds=useSharedValue(0);
   const speed=useSharedValue(settings.speed);
   useEffect(()=>{speed.value=settings.speed;},[settings.speed,speed]);
-  const frame=useFrameCallback(info=>{
+  const frame=useGardenFrame(info => {
+    'worklet';
     if(reduced) return;
     const dt=Math.min(.064,Math.max(0,(info.timeSincePreviousFrame??16.667)/1000));
     seconds.value+=dt*speed.value+clock.value*0;

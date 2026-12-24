@@ -1,5 +1,14 @@
 # PetalPal Security
 
+## Sign-in where Google cannot be reached, and Chinese account names, 2026-12-24
+
+Local branch; not deployed.
+
+- **Relay** (`lib/firebase-relay.js`, `POST /auth/firebase/*`, public like `POST /auth/register`): the app sends its Firebase Auth calls here only when it finds Google out of reach (`mobile/src/services/googleRoute.ts`). Six named account calls and the token refresh are passed on, to two fixed Google addresses, without following redirects; only the body, the content type and the language go along. Accounts, tokens and their checks are unchanged. Passwords for email sign-in and tokens pass through this server in memory: never logged, never stored (`no-store`).
+- **Limits.** Google sees one address for everyone here, so this server counts: 200 calls per network and 15 minutes, 30 email sign-ins or reset mails per network, 10 per email. Tokens of another Firebase project are refused both ways.
+- **Names** (`lib/accounts.js`): Chinese characters are allowed (Han only, a character counts as two of 4–20). No other script, so no look-alike Latin letters. Uniqueness is still the database's normalized index.
+- **Evidence.** `test/back/firebase-relay.test.js`, `mobile/test/googleRoute.test.mjs`, `account-signup.route.test.js`. **Open:** the reset and verification links in Firebase's mails open a Google page, which mainland China may block.
+
 ## Garden items, DIY, pet homes and live weather, 2026-11-18
 
 Local branch `feat/w27-backend`; not deployed.

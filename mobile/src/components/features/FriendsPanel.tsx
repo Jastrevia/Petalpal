@@ -2,7 +2,7 @@ import { onboardingTarget } from '../onboarding/onboardingTargets';
 import { SafetyActions } from './SafetyActions';
 import { usePanelTheme, type PanelTheme } from './PanelTheme';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { router } from 'expo-router';
 import { useAuth } from '../../services/auth';
@@ -99,6 +99,9 @@ export function FriendsPanel({ addingFriend = false, onClose = () => {} }: {
   const [removing, setRemoving] = useState<FriendUser | null>(null);
   // The list shows Home buttons; "Delete friends" swaps them for remove and report circles.
   const [managing, setManaging] = useState(false);
+  // On the narrowest phones the three tabs have room for their words only ("Requests" was cut at 360 points), and the
+  // answers to a request go under the person's name, which they had squeezed to a few letters.
+  const narrow = useWindowDimensions().width < 390, tabIcons = !narrow;
   const [tab, setTab] = useState<Tab>(addingFriend ? 'requests' : 'friends');
   const [requestView, setRequestView] = useState<'incoming' | 'outgoing'>('incoming');
   const [sentTo, setSentTo] = useState<FriendUser | null>(null);
@@ -352,10 +355,12 @@ export function FriendsPanel({ addingFriend = false, onClose = () => {} }: {
         {heading(copy.receivedTitle, requests.incoming.length)}
         {!busy && !requests.incoming.length ? <Text style={styles.caption}>{copy.noReceived}</Text> : null}
         {/* eslint-disable-next-line react-hooks/refs -- rows read refs only in their press handlers */}
-        {requests.incoming.map(request => <View key={request.id} style={styles.listRow}>
-          {identity(request.sender, request.createdAt ? copy.requestedYou(when(request.createdAt)) : undefined)}
-          {pill(copy.accept(request.sender?.name || 'friend request'), copy.acceptText, () => void respond(request, 'accept'), { disabled: !!busy, tone: 'cream', compact: true })}
-          {pill(copy.reject(request.sender?.name || 'friend request'), copy.rejectText, () => void respond(request, 'reject'), { disabled: !!busy, compact: true })}
+        {requests.incoming.map(request => <View key={request.id} style={[styles.listRow, narrow && styles.stackedRow]}>
+          <View style={[styles.asker, !narrow && styles.askerBeside]}>{identity(request.sender, request.createdAt ? copy.requestedYou(when(request.createdAt)) : undefined)}</View>
+          <View style={styles.answers}>
+            {pill(copy.accept(request.sender?.name || 'friend request'), copy.acceptText, () => void respond(request, 'accept'), { disabled: !!busy, tone: 'cream', compact: true })}
+            {pill(copy.reject(request.sender?.name || 'friend request'), copy.rejectText, () => void respond(request, 'reject'), { disabled: !!busy, compact: true })}
+          </View>
         </View>)}
       </> : <>
         {heading(copy.sentTitle, requests.outgoing.length)}
@@ -393,9 +398,9 @@ export function FriendsPanel({ addingFriend = false, onClose = () => {} }: {
         const selected = tab === id;
         return <Pressable key={id} accessibilityRole="tab" accessibilityLabel={copy.tabs[id]} accessibilityState={{ selected }} disabled={false} onPress={() => { setTab(id); setManaging(false); setRemoving(null); }}
           style={({ pressed }) => [styles.tab, selected && styles.tabSelected, pressed && ui.pressed]}>
-          <SymbolView name={id === 'friends' ? { ios: 'person.fill', android: 'person', web: 'person' }
+          {tabIcons ? <SymbolView name={id === 'friends' ? { ios: 'person.fill', android: 'person', web: 'person' }
             : id === 'requests' ? { ios: 'person.badge.plus', android: 'person_add', web: 'person_add' } : { ios: 'clock', android: 'schedule', web: 'schedule' }}
-            size={16} tintColor={selected ? '#1E4F4C' : theme.muted} />
+            size={16} tintColor={selected ? '#1E4F4C' : theme.muted} /> : null}
           <Text numberOfLines={1} style={[styles.tabText, selected && styles.darkText]}>{copy.tabs[id]}</Text>
           {(id === 'requests' && requests.incoming.length > 0) || (id === 'friends' && newFriends.length > 0 && !selected) ? <View testID={`friends-tab-dot-${id}`} style={styles.tabDot} /> : null}
         </Pressable>;
@@ -474,6 +479,10 @@ const createStyles = (theme: PanelTheme, light: boolean) => StyleSheet.create({
   list: { gap: 12 },
   caption: { fontSize: 12, lineHeight: 18, color: theme.muted },
   presenceDot: { position: 'absolute', right: 0, bottom: 0, width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  stackedRow: { flexDirection: 'column', alignItems: 'stretch' },
+  asker: { flexDirection: 'row' },
+  askerBeside: { flex: 1, minWidth: 0 },
+  answers: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 10,
     borderWidth: 1, borderRadius: 16, borderColor: light ? theme.gold : theme.border, backgroundColor: theme.surface },
   listRowNew: { borderColor: '#E9C766', borderWidth: 1.5, backgroundColor: light ? '#FFF6D8' : '#25524C', boxShadow: '0 0 10px #E9C76666' },

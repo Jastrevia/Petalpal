@@ -11,6 +11,8 @@ import { clearEventDraft, draftAnswered, loadAnsweredDrafts, loadEventDraft, mar
 import { answerQuestion } from '../services/reflections';
 import { takeAnswer } from '../services/questionAnswer';
 
+export const EVENT_NOT_SAVED = 'EVENT_NOT_SAVED';
+
 // Existing Event orchestration, kept independent of the replaceable panel.
 export function useEventJournal(onGardenChanged?: () => void) {
   const { session } = useAuth();
@@ -109,7 +111,8 @@ export function useEventJournal(onGardenChanged?: () => void) {
       if (!mounted.current) return;
       // The day's Events are used up. What they wrote stays on the page.
       if ((err as ApiError).code === 'DAILY_EVENT_LIMIT') { setEventLimitHit(true); void refresh(); }
-      else setError((err as Error).message);
+      // The server's own words for a fault are English and say nothing useful: the page says it in its language.
+      else setError((err as ApiError).status < 500 ? (err as Error).message : EVENT_NOT_SAVED);
     } finally { if (mounted.current) setBusy(false); }
   }
   // Still pending after the last check: say so plainly (the Event and flower are saved) instead

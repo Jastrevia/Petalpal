@@ -5,6 +5,7 @@ import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
 import { HOLIDAY_NAMES, HOLIDAY_PIECES, HOLIDAYS, STAMP_ART, holidayCollection, nextHolidayDate } from '../mailbox/holidayArt';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useBarClearance } from '../../hooks/useBarClearance';
 
 // The Holiday album (节日纪念册), in Collection: the stamp each holiday letter brought (with the years
 // it came) and the dogs' holiday pieces. A holiday not collected yet shows faintly with the day its
@@ -32,6 +33,7 @@ export function useHolidayCollection() {
 }
 
 export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
+  const clear = useBarClearance(14);
   const copy = ALBUM_COPY[locale];
   const { theme, light } = usePanelTheme();
   const styles = useMemo(() => makeStyles(theme), [theme, light]);
@@ -40,11 +42,12 @@ export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; l
   useEffect(() => { if (visible) void syncMailbox(); }, [visible]);
   const today = localToday();
   const sheet = Math.min(400, width - 28);
-  const cell = Math.floor((sheet - 36 - 3 * 8) / 4);
-  const piece = Math.floor((sheet - 36 - 2 * 8) / 3) - 1;
+  // (38: the sheet's padding and its border, or the fourth stamp would not fit its row.)
+  const cell = Math.floor((sheet - 38 - 3 * 8) / 4);
+  const piece = Math.floor((sheet - 38 - 2 * 8) / 3);
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, clear]}>
       <View accessibilityViewIsModal accessibilityLabel={copy.title} style={[styles.sheet, { width: sheet }]} testID="holiday-album">
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
           <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>

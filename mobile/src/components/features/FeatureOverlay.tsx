@@ -1,3 +1,4 @@
+import { KEYBOARD_BEHAVIOR } from '../keyboardPadding';
 import { AccountRecoverySettings, SignOutButton } from './AccountRecovery';
 import { dispatchOnboarding } from '../onboarding/onboardingSignals';
 import { onboardingScrollHandler, onboardingTarget, registerOnboardingScroller } from '../onboarding/onboardingTargets';
@@ -88,7 +89,7 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
   if (!feature) return null;
   const title = FEATURE_LABELS[locale][feature.id] ?? feature.label;
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
+    <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={styles.overlay}>
       {/* A tap anywhere around the panel closes it, like the × does. */}
       <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={[StyleSheet.absoluteFill, styles.backdrop]} />
       <View accessibilityViewIsModal accessibilityLabel={title}
