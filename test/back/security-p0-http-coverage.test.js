@@ -101,6 +101,11 @@ const routes = [
   ["POST /users", "answers 410 only"]
 ];
 
+// A deployment's own routes are listed beside this file (the China mainland build: security-routes.china.json).
+for (const name of fs.readdirSync(new URL(".", import.meta.url)).filter(file => /^security-routes\..+\.json$/.test(file))) {
+  routes.push(...JSON.parse(fs.readFileSync(new URL(name, import.meta.url), "utf8")));
+}
+
 test("every route that writes has an explicit security disposition, and nothing listed is gone", () => {
   // Both ways: a new write route fails here until someone has checked whose data it touches and said so above.
   const found = new Set();
