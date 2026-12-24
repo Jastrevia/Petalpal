@@ -360,7 +360,7 @@ test("holiday pieces: worn once the letter that gives them is opened, alone, and
   Object.assign(letter, { claimedAt: now, granted: { pieces: [{ petId: "puppy", id: "holly-wreath" }, { petId: "maltese", id: "christmas-bell" }] } });
   seedPoints(db, 3230); // Lv 20
   const have = await gardenPets(db, who);
-  assert.deepEqual(plain(have.holidayPieces), { puppy: [{ id: "holly-wreath", row: "collar", name: "冬青花环" }], maltese: [{ id: "christmas-bell", row: "pendant", name: "圣诞铃铛" }] });
+  assert.deepEqual(plain(have.holidayPieces), { puppy: [{ id: "holly-wreath", row: "collar", name: "圣诞星星" }], maltese: [{ id: "christmas-bell", row: "pendant", name: "圣诞铃铛" }] });
   assert.deepEqual(plain(have.holidayWorn), { puppy: null, maltese: null });
   assert.deepEqual(plain(await wear("puppy", { hat: "flower-sprig", collar: "holly-wreath" })), { outfit: { hat: null, collar: "holly-wreath", pendant: null } }, "worn alone");
   assert.deepEqual(plain(await wear("puppy", { pendant: "holly-wreath" })), { error: "UNKNOWN_ACCESSORY" }, "only in its slot");

@@ -45,6 +45,8 @@ export const OWN_PIECE_ICONS: Record<string, Record<string, number>> = {
     'midnight-cape': require('@/assets/garden/pets/wardrobe/puppy-midnight-cape.webp'),
     'crystal-drop': require('@/assets/garden/pets/wardrobe/puppy-crystal-drop.webp'),
     'crystal-spire': require('@/assets/garden/pets/wardrobe/puppy-crystal-spire.webp'),
+    // Holiday pieces: the picture their letter shows.
+    'holly-wreath': require('@/assets/mailbox/holiday-outfits/puppy-christmas-star.webp'),
   },
   maltese: {
     'flower-sprig': require('@/assets/garden/pets/wardrobe/maltese-flower-clip.webp'),
@@ -53,5 +55,6 @@ export const OWN_PIECE_ICONS: Record<string, Record<string, number>> = {
     'golden-circlet': require('@/assets/garden/pets/wardrobe/maltese-noble-headpiece.webp'),
     'midnight-cape': require('@/assets/garden/pets/wardrobe/maltese-noble-capelet.webp'),
     'crystal-spire': require('@/assets/garden/pets/wardrobe/maltese-noble-pendant.webp'),
+    'christmas-bell': require('@/assets/mailbox/holiday-outfits/maltese-christmas-bell.webp'),
   },
 };

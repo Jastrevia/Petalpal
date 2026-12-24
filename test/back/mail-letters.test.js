@@ -177,7 +177,7 @@ test("every personal letter has text in both languages in the app", async () => 
   const art = await readFile(path.join(root, "mobile/src/components/mailbox/holidayArt.ts"), "utf8");
   for (const id of HOLIDAY_IDS) assert.match(art, new RegExp(`assets/mailbox/stamps/${id}\\.webp`), `${id} has a stamp`);
   for (const pieces of Object.values(HOLIDAY_PIECES)) for (const piece of pieces)
-    assert.match(art, new RegExp(`assets/mailbox/holiday-outfits/${piece.petId}-${piece.id}\\.webp`), `${piece.id} has art`);
+    assert.match(art, new RegExp(`petId: '${piece.petId}', id: '${piece.id}'[^\n]*assets/mailbox/holiday-outfits/${piece.petId}-[a-z-]+\\.webp`), `${piece.id} has art`);
 });
 
 test("holiday calendar: each holiday's letter window is its local day and the six days after", () => {

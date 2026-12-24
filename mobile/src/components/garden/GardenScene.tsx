@@ -132,6 +132,7 @@ import Letterwing from './Letterwing';
 import MemoryOtter from './spirits/MemoryOtter';
 import Bluebird from './spirits/Bluebird';
 import Butterfly from './critters/Butterfly';
+import HolidayGlow from './critters/HolidayGlow';
 import DogHouseBubble, { dogBubbleBox } from './critters/DogHouseBubble';
 import GardenCritters, { type GardenPetsHandle } from './critters/GardenCritters';
 import { SilktailNote } from './SilktailNote';
@@ -1895,6 +1896,8 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             {/* A glowing spirit: drawn after the night grade, like the lanterns, or the grade dims it into the dark water. */}
             {showLandmarks && <MemoryOtter clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} night={worldTime.phase !== 'day'} lotusOccluders={lotusVisible && perf.Lotus ? lotusOccluders : undefined} />}
             {showLandmarks && perf.Landmarks && nightLighting.active && <ExistingWindowLights light={nightLighting.amount} treehouse={treehousePlacement} swing={swingPlacement} />}
+            {/* The dogs' holiday star and bell, glowing after dark. */}
+            {showLandmarks && nightLighting.active && <HolidayGlow clock={surfaceFlow.seconds} light={nightLighting.amount} />}
             {showLandmarks && perf.Landmarks && <DogHouseBubble clock={surfaceFlow.seconds} />}
             {nightLighting.active && worldActive && !weatherSheltering && fireflies.enabled && fireflies.count > 0 && fireflies.brightness > 0 &&
               <FireflyLayer clock={surfaceFlow.seconds} light={nightLighting.amount} settings={fireflies} />}

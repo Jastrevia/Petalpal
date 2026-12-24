@@ -15,6 +15,7 @@ import {
   type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds,
 } from './critterVisits';
 import { dogHouse, doorSpot } from '../dogHouseState';
+import { dogLights, type DogLight } from './dogLights';
 import { HOUSE_ENTER_SECONDS } from './DogHouseOccupants';
 import type { FoxReason } from './silktailDays';
 import { useGardenLoadState, type GardenLoadStore } from '../loading/gardenReadiness';
@@ -69,6 +70,9 @@ const MALTESE_LOOKS: Record<MalteseLook, Frames & { source: number }> = {
     require('@/assets/garden/critters/maltese-looks/run-hat.webp')),
   necklace: malteseBare(require('@/assets/garden/critters/maltese-looks/walk-necklace.webp'), require('@/assets/garden/critters/maltese-looks/sit-necklace.webp'),
     require('@/assets/garden/critters/maltese-looks/run-necklace.webp')),
+  // Its Christmas Bell, laid onto the bare clips on its neck (2026-12-24, ~/dev/petalpal-motion/holiday/overlay_collar.py).
+  bell: malteseBare(require('@/assets/garden/critters/maltese-looks/walk-bell.webp'), require('@/assets/garden/critters/maltese-looks/sit-bell.webp'),
+    require('@/assets/garden/critters/maltese-looks/run-bell.webp')),
   'hat-necklace': malteseBare(require('@/assets/garden/critters/maltese-looks/walk-hat-necklace.webp'), require('@/assets/garden/critters/maltese-looks/sit-hat-necklace.webp'),
     require('@/assets/garden/critters/maltese-looks/run-hat-necklace.webp')),
   cape: malteseCape(require('@/assets/garden/critters/maltese-looks/walk-cape.webp'), require('@/assets/garden/critters/maltese-looks/sit-cape.webp'),
@@ -128,6 +132,11 @@ const ART: Record<CritterId, { source: number; frames?: Frames; w: number; h: nu
     frames: { columns: 8, count: 47, ground: 167, loop: 394, trail: require('@/assets/garden/spirits/silktail-petal.webp'),
       arrive: { source: require('@/assets/garden/spirits/silktail-arrive.webp'), count: 62 },
       rest: { source: require('@/assets/garden/spirits/silktail-sit.webp'), count: 62, rise: 24, always: true } } },
+};
+// The dogs in their glowing holiday pieces, as HolidayGlow.tsx needs them: which sheets, and how big.
+export const WALKERS = {
+  star: { frames: PUPPY_LOOKS.star as Frames, w: ART.puppy.w, scale: CRITTERS.puppy.size / Math.max(ART.puppy.w, ART.puppy.h) },
+  bell: { frames: MALTESE_LOOKS.bell as Frames, w: ART.maltese.w, scale: CRITTERS.maltese.size / Math.max(ART.maltese.w, ART.maltese.h) },
 };
 const REST_FPS = 12;
 // From the end of a run to sitting still: the longest settling-down sheet (16 frames at REST_FPS)
@@ -308,6 +317,12 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
     settle();
     return () => { clearTimeout(timer); lookPending.current = false; };
   }, [look, malteseLook, clock]);
+  // Their holiday pieces glow after dark (HolidayGlow.tsx, drawn above the night grade).
+  useEffect(() => {
+    dogLights.set(visits.flatMap((visit): DogLight[] => (visit.id === 'puppy' && shownLook === 'star' ? [{ visit, look: 'star' }]
+      : visit.id === 'maltese' && shownMaltese === 'bell' ? [{ visit, look: 'bell' }] : [])));
+  }, [visits, shownLook, shownMaltese]);
+  useEffect(() => () => dogLights.set([]), []);
   const unplanted = useMemo(() => {
     const planted = new Set(placements.filter(p => !awaitsPlanting(p)).map(p => p.month));
     return Array.from({ length: 12 }, (_, i) => i + 1).filter(month => !planted.has(month));
@@ -387,8 +402,8 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
           const here = { x: m.x, y: m.y }, mate = { x: p.x, y: p.y };
           if (distance(here, mate) <= PLAY_NEAR * 1.6) {
             // Which game: chasing each other (either one runs), tug-of-war, or a hug.
-            // (The tug and hug clips paint the puppy bare: dressed, it only plays chase, in its outfit.)
-            const dressedUp = shownLookRef.current !== 'bare';
+            // (The tug and hug clips paint both dogs bare: with either dressed, they only play chase, in their outfits.)
+            const dressedUp = shownLookRef.current !== 'bare' || shownMalteseRef.current !== 'bare';
             const kind = dressedUp ? 'chase' : forceKind.current ?? (['chase', 'chase', 'tug', 'hug'] as const)[Math.floor(Math.random() * 4)];
             if (kind === 'chase') {
               const runner: PairLeader = Math.random() < 0.5 ? 'maltese' : 'puppy';
@@ -688,35 +703,16 @@ function PuppyLookWalker({ visit, clock, look, phase, fade, onReady }: { visit: 
     actions={PUPPY_ACTIONS[look]} />;
 }
 
-// A walker in painted frames: which frame shows is set by how far it has come (over all its legs),
-// so each stride covers the same ground however the pace changes; standing still, it holds its
-// frame and carries on from it.
-// `phase`: a fraction of the stride to start the walk from; `fade`: drawn fading out over another
-// look (no shadow of its own then); `onReady`: told once all its sheets are in.
-function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onReady, actions }: { visit: Visit; clock: SharedValue<number>; sheet: SkImage; frames: Frames; w: number; h: number; phase?: number; fade?: DerivedValue<number>; onReady?: () => void; actions?: Record<PuppyAction, ActionFrames> }) {
-  const spec = CRITTERS[visit.id];
-  const reduced = useReducedMotion();
-  const scale = spec.size / Math.max(w, h);
-  // (Hidden while the pair's scene clip shows them both.)
-  const opacity = useDerivedValue(() => visitPose(visit, clock.value).opacity * (fade ? fade.value : 1) * (1 - sceneShown(visit.inScene, clock.value)), [visit, fade]);
-  const transform = useDerivedValue(() => {
-    const pose = visitPose(visit, clock.value);
-    return [{ translateX: pose.x }, { translateY: pose.y }, { scaleX: (pose.dx < 0 ? -1 : 1) * scale }, { scaleY: scale },
-      { translateX: -w / 2 }, { translateY: -frames.ground }];
-  }, [visit, scale, w, frames]);
+// Which cell of its sheets a walker shows now: `frame` of its walk (or its run while `running`), or,
+// where they are 0 or more, of its rest and arrival sheets; `actionShown`, how much of its eating or
+// patting clip shows over the sitting frame.
+export function useWalkerCells(visit: Visit, clock: SharedValue<number>, frames: Frames, { phase = 0, reduced, actions }: { phase?: number; reduced: boolean; actions?: Record<PuppyAction, ActionFrames> }) {
   const running = Boolean((visit.chase || visit.running) && frames.run);
   const stride = running ? frames.run! : frames;
   const frame = useDerivedValue(() => {
     const along = reduced ? 0 : (visit.walked + visitDistance(visit, clock.value)) / stride.loop + (running ? 0 : phase);
     return Math.floor((along - Math.floor(along)) * stride.count) % stride.count;
   }, [visit, stride, reduced, running, phase]);
-  const runSheet = useImage(frames.run?.source ?? null);
-  // Resting between legs (with a rest sheet): settling down, sitting, then getting up again; or,
-  // getting up only (`rising`, before a chase).
-  const restSheet = useImage(frames.rest?.source ?? null);
-  const arriveSheet = useImage(frames.arrive?.source ?? null);
-  const loaded = (!frames.run || !!runSheet) && (!frames.rest || !!restSheet) && (!frames.arrive || !!arriveSheet);
-  useEffect(() => { if (loaded) onReady?.(); }, [loaded, onReady]);
   // Arriving (the Silktail Fox): its arrival clip, then sitting where it appeared until it gets up.
   // With motion reduced it is simply sitting there.
   const arriveFrame = useDerivedValue(() => {
@@ -750,6 +746,33 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
     if (e < 0 || e >= length) return 0;
     return Math.min(1, e / ACTION_FADE, (length - e) / ACTION_FADE);
   }, [visit, actions]);
+  return { running, frame, arriveFrame, restFrame, actionShown };
+}
+
+// A walker in painted frames: which frame shows is set by how far it has come (over all its legs),
+// so each stride covers the same ground however the pace changes; standing still, it holds its
+// frame and carries on from it.
+// `phase`: a fraction of the stride to start the walk from; `fade`: drawn fading out over another
+// look (no shadow of its own then); `onReady`: told once all its sheets are in.
+function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onReady, actions }: { visit: Visit; clock: SharedValue<number>; sheet: SkImage; frames: Frames; w: number; h: number; phase?: number; fade?: DerivedValue<number>; onReady?: () => void; actions?: Record<PuppyAction, ActionFrames> }) {
+  const spec = CRITTERS[visit.id];
+  const reduced = useReducedMotion();
+  const scale = spec.size / Math.max(w, h);
+  // (Hidden while the pair's scene clip shows them both.)
+  const opacity = useDerivedValue(() => visitPose(visit, clock.value).opacity * (fade ? fade.value : 1) * (1 - sceneShown(visit.inScene, clock.value)), [visit, fade]);
+  const transform = useDerivedValue(() => {
+    const pose = visitPose(visit, clock.value);
+    return [{ translateX: pose.x }, { translateY: pose.y }, { scaleX: (pose.dx < 0 ? -1 : 1) * scale }, { scaleY: scale },
+      { translateX: -w / 2 }, { translateY: -frames.ground }];
+  }, [visit, scale, w, frames]);
+  const { running, frame, arriveFrame, restFrame, actionShown } = useWalkerCells(visit, clock, frames, { phase, reduced: !!reduced, actions });
+  const runSheet = useImage(frames.run?.source ?? null);
+  // Resting between legs (with a rest sheet): settling down, sitting, then getting up again; or,
+  // getting up only (`rising`, before a chase).
+  const restSheet = useImage(frames.rest?.source ?? null);
+  const arriveSheet = useImage(frames.arrive?.source ?? null);
+  const loaded = (!frames.run || !!runSheet) && (!frames.rest || !!restSheet) && (!frames.arrive || !!arriveSheet);
+  useEffect(() => { if (loaded) onReady?.(); }, [loaded, onReady]);
   const walkOpacity = useDerivedValue(() => (restFrame.value < 0 && arriveFrame.value < 0 ? 1 : 0), [restFrame, arriveFrame]);
   const arriveOpacity = useDerivedValue(() => (arriveFrame.value < 0 ? 0 : 1), [arriveFrame]);
   const arriveCell = useDerivedValue(() => Math.max(0, arriveFrame.value), [arriveFrame]);
@@ -780,7 +803,7 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
     <Group transform={transform}>
       <Group opacity={walkOpacity}>{running && runSheet
         ? (frames.run!.cell ? <Group transform={[{ translateX: frames.run!.cell.x }, { translateY: frames.run!.cell.y }, { scale: 0.9986 }]}>
-            <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={374} h={237} /></Group>
+            <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={395} h={237} /></Group>
           : <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={w} h={h} />)
         : <SheetFrame sheet={sheet} frame={frame} columns={frames.columns} count={frames.count} w={w} h={h} />}</Group>
       {restSheet && frames.rest ? <Group opacity={restOpacity}><SheetFrame sheet={restSheet} frame={restCell} columns={frames.columns} count={frames.rest.count} w={w} h={h} /></Group> : null}

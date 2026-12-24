@@ -7,9 +7,10 @@ import { dressPet, feedPet, loadPets, petsChanged, type PetId, type PetsSummary 
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from './accessoryIcons';
 import { FOOD_ICONS, FOOD_TIPS, NEVER_FEED, NEVER_FEED_NOTE, NEVER_FEED_TITLE } from './foodArt';
 import {
-  arcOffset, forPet, isWorn, malteseHiddenPieces, outfitWith, petShelf, puppyHiddenPieces, ringArc, ringLayout, ringPoint, ringSpot, RING_ACTIONS, SHELVES,
-  type Piece, type PetSpot, type RingAction, type RingLayout, type Shelf, type Viewport,
+  arcOffset, closetShelf, closetShelves, isWorn, malteseHiddenPieces, outfitWith, puppyHiddenPieces, ringArc, ringLayout, ringPoint, ringSpot, RING_ACTIONS,
+  type ClosetShelf, type Piece, type PetSpot, type RingAction, type RingLayout, type Viewport,
 } from './petRing';
+import { HOLIDAY_NAMES } from '../../mailbox/holidayArt';
 
 // A tapped pet's ring menu (the owner's mock-up): a translucent mauve one-third ring with a gold
 // rim stands beside the pet, in three segments: feed, pat its head, dress up. Feed and dress up
@@ -25,13 +26,13 @@ import {
 
 const COPY = {
   en: { feed: 'Feed', pat: 'Pat', dress: 'Dress up', back: 'Back', close: 'Close the menu', closeShort: 'Close', loading: 'Opening…',
-    shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants' } as Record<Shelf, string>,
+    shelves: { hat: 'Hats', collar: 'Capes', pendant: 'Pendants', holiday: 'Holiday' } as Record<ClosetShelf, string>, fromLetter: 'Holiday pieces come in holiday letters',
     noFood: 'No food yet: check-ins and new Bond levels bring some.', noneLeft: 'None left',
     locked: 'Opens at a higher Bond level', opensAt: (level: number) => `Opens at Bond Lv ${level}`, takeOff: 'Tap a worn piece again to take it off',
     hidden: 'not shown', failed: "That didn't go through. Try again.", off: 'Pets are not open for this account yet.',
     up: 'Scroll up', down: 'Scroll down', worn: 'worn', lockedShort: 'locked', notYet: 'Almost ready. Check back soon.' },
   'zh-Hans': { feed: '喂食', pat: '摸头', dress: '换装', back: '返回', close: '关闭菜单', closeShort: '关闭', loading: '正在打开…',
-    shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰' } as Record<Shelf, string>,
+    shelves: { hat: '帽子', collar: '披肩', pendant: '挂饰', holiday: '节日' } as Record<ClosetShelf, string>, fromLetter: '节日的衣服在节日来信里领',
     noFood: '还没有食物：每天签到、亲密度升级都会得到。', noneLeft: '吃完了',
     locked: '亲密度升级后打开', opensAt: (level: number) => `亲密度 Lv ${level} 开放`, takeOff: '再点一次穿着的那件就脱下',
     hidden: '暂不显示', failed: '没有成功，再试一次。', off: '这个账号还没有开放宠物。',
@@ -261,11 +262,12 @@ function Panel({ layout, viewport, copy, locale, mode, pets, petId, busy, note, 
   layout: RingLayout; viewport: Viewport; copy: Copy; locale: 'en' | 'zh-Hans'; mode: 'feed' | 'dress'; pets: PetsSummary | null | undefined; petId: PetId; busy: boolean; note: string | null; tip?: string | null;
   onBack: () => void; onFeed: (foodId: string) => void; onDress: (piece: Piece) => void;
 }) {
-  const [shelf, setShelf] = useState<Shelf>('hat');
+  const [shelf, setShelf] = useState<ClosetShelf>('hat');
   // The feed panel's "never give dogs" card (foodArt.ts NEVER_FEED), opened from its chip.
   const [never, setNever] = useState(false);
   const { cx, cy, side, inner, outer } = layout;
-  const headerWidth = 268;
+  const shelves = closetShelves(pets, petId, locale);
+  const headerWidth = Math.min(viewport.width - 16, mode === 'dress' && shelves.length > 3 ? 304 : 268);
   const headerLeft = Math.max(8, Math.min(viewport.width - headerWidth - 8, cx + side * outer * 0.5 - headerWidth / 2));
   const headerTop = cy - outer * 0.87 - layout.header;
   const tone = useContext(ToneContext);
@@ -276,15 +278,15 @@ function Panel({ layout, viewport, copy, locale, mode, pets, petId, busy, note, 
   const cards: CardSpec[] = !pets ? [] : mode === 'feed'
     ? pets.foods.map(food => ({ key: food.id, label: food.name, icon: FOOD_ICONS[food.id] ?? '🍽️', badge: `×${food.count}`, dim: food.count === 0,
       a11y: `${food.name} ×${food.count}`, onPress: food.count > 0 && known ? () => onFeed(food.id) : undefined }))
-    : petShelf(forPet(pets, petId), shelf, petId, locale).map(piece => {
+    : closetShelf(pets, shelf, petId, locale).map(piece => {
       const worn = isWorn(outfit, piece);
       return { key: piece.id, label: piece.name, icon: OWN_PIECE_ICONS[petId]?.[piece.id] ?? ACCESSORY_ICONS[piece.id], locked: !piece.unlocked, worn,
-        // A locked piece says the level it opens at.
-        sub: worn && hidden.has(piece.id) ? copy.hidden : !piece.unlocked && piece.opensAtLevel ? `Lv ${piece.opensAtLevel}` : undefined, dim: !piece.unlocked,
+        // A locked piece says the level it opens at, or whose letter brings it.
+        sub: worn && hidden.has(piece.id) ? copy.hidden : !piece.unlocked && piece.holiday ? HOLIDAY_NAMES[locale][piece.holiday] : !piece.unlocked && piece.opensAtLevel ? `Lv ${piece.opensAtLevel}` : undefined, dim: !piece.unlocked,
         a11y: `${piece.name}${worn ? `, ${copy.worn}` : ''}${piece.unlocked ? '' : `, ${copy.lockedShort}`}`, onPress: known ? () => onDress(piece) : undefined };
     });
   const empty = pets && mode === 'feed' && pets.foods.every(food => food.count === 0) ? copy.noFood : null;
-  const sub = note ?? tip ?? (pets === null ? copy.off : !known ? copy.notYet : empty) ?? (mode === 'dress' && pets ? (outfit && (outfit.hat || outfit.collar || outfit.pendant) ? copy.takeOff : copy.locked) : null);
+  const sub = note ?? tip ?? (pets === null ? copy.off : !known ? copy.notYet : empty) ?? (mode === 'dress' && pets ? (shelf === 'holiday' && cards.every(card => card.locked) ? copy.fromLetter : outfit && (outfit.hat || outfit.collar || outfit.pendant) ? copy.takeOff : shelf === 'holiday' ? copy.fromLetter : copy.locked) : null);
   return <>
     <View style={[styles.header, { left: headerLeft, top: headerTop, width: headerWidth }]}>
       {/* Back sits on the panel itself, beside its title: one step back to the ring (then × closes it). */}
@@ -299,10 +301,10 @@ function Panel({ layout, viewport, copy, locale, mode, pets, petId, busy, note, 
         </View>
       </View>
       {mode === 'dress' ? <View style={styles.tabs}>
-        {SHELVES.map(row => {
-          const all = pets ? petShelf(forPet(pets, petId), row, petId, locale) : [];
+        {shelves.map(row => {
+          const all = pets ? closetShelf(pets, row, petId, locale) : [];
           return <Pressable key={row} onPress={() => setShelf(row)} accessibilityRole="tab" accessibilityState={{ selected: shelf === row }}
-            testID={`pet-shelf-${row}`} style={[styles.tab, { backgroundColor: tone.shade }, shelf === row && [styles.tabOn, { backgroundColor: tone.on }]]}>
+            testID={`pet-shelf-${row}`} style={[styles.tab, shelves.length > 3 && styles.tabSlim, { backgroundColor: tone.shade }, shelf === row && [styles.tabOn, { backgroundColor: tone.on }]]}>
             <Text style={[styles.tabText, shelf === row && styles.tabTextOn]}>{copy.shelves[row]} {all.filter(p => p.unlocked).length}/{all.length}</Text>
           </Pressable>;
         })}
@@ -380,7 +382,7 @@ function ArcCard({ card, index, scrollY, busy, geometry }: { card: CardSpec; ind
       {card.badge ? <View style={[styles.badge, { backgroundColor: tone.badge }]}><Text style={styles.badgeText}>{card.badge}</Text></View> : null}
       {card.worn ? <View style={styles.check}><Text style={styles.checkText}>✓</Text></View> : null}
       {card.locked ? <View style={[styles.lock, { backgroundColor: tone.fill }]}><Text style={styles.lockText}>🔒</Text></View> : null}
-      <Text numberOfLines={1} style={[styles.cardLabel, { textShadowColor: tone.shadow }, card.dim && styles.cardLabelDim]}>{card.label}</Text>
+      <Text numberOfLines={1} style={[styles.cardLabel, { textShadowColor: tone.shadow }, card.sub ? styles.cardLabelTight : null, card.dim && styles.cardLabelDim]}>{card.label}</Text>
       {card.sub ? <Text numberOfLines={1} style={styles.cardSub}>{card.sub}</Text> : null}
     </Pressable>
   </Reanimated.View>;
@@ -423,6 +425,7 @@ const styles = StyleSheet.create({
   title: { ...text, fontSize: 14, letterSpacing: 1 },
   tabs: { flexDirection: 'row', gap: 6, marginTop: 6 },
   tab: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(60, 38, 78, 0.72)', borderWidth: 1, borderColor: 'rgba(233, 201, 121, 0.45)' },
+  tabSlim: { paddingHorizontal: 6, marginHorizontal: -1 },
   tabOn: { backgroundColor: 'rgba(124, 88, 140, 0.92)', borderColor: GOLD },
   tabText: { ...text, fontSize: 11, opacity: 0.8 },
   tabTextOn: { opacity: 1 },
@@ -439,9 +442,11 @@ const styles = StyleSheet.create({
   cardDim: { opacity: 0.5 },
   cardEmoji: { fontSize: 16 },
   cardImage: { width: CARD - 4, height: CARD - 4 },
-  cardLabel: { ...text, fontSize: 9.5, marginTop: 1, maxWidth: CARD + 24, textShadowColor: '#2A1638', textShadowRadius: 3 },
+  // A little wider than its card, so "Christmas Star" fits; two lines (a name and its holiday) never squeeze each other.
+  cardLabel: { ...text, fontSize: 9.5, lineHeight: 12, flexShrink: 0, marginTop: 1, marginHorizontal: -8, maxWidth: CARD + 40, textShadowColor: '#2A1638', textShadowRadius: 3 },
   cardLabelDim: { opacity: 0.7 },
-  cardSub: { ...text, fontSize: 9, opacity: 0.75 },
+  cardLabelTight: { lineHeight: 10.5, marginTop: 0 },
+  cardSub: { ...text, fontSize: 8.5, lineHeight: 9.5, flexShrink: 0, opacity: 0.75 },
   badge: { position: 'absolute', right: 6, top: CARD - 12, minWidth: 18, paddingHorizontal: 2, borderRadius: 9, backgroundColor: '#6B3F7E', borderWidth: 1, borderColor: GOLD, alignItems: 'center' },
   badgeText: { ...text, fontSize: 8.5 },
   check: { position: 'absolute', right: 8, top: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: '#E2B84E', borderWidth: 1, borderColor: '#FFF3D6', alignItems: 'center', justifyContent: 'center' },

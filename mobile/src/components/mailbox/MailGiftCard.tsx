@@ -58,7 +58,7 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
         {busy ? <ActivityIndicator size="small" color="#234A3F" accessibilityLabel={copy.claiming} /> : <Text style={styles.buttonText}>{copy.claim}</Text>}
       </Pressable>}
     </View>
-    {pieces.length ? <Text style={[styles.note, { color: inkSoft }]}>{copy.notWearable}</Text> : null}
+    {pieces.length ? <Text style={[styles.note, { color: inkSoft }]}>{pieces.some(piece => holidayPiece(piece)?.wearable) ? copy.wearable : copy.notWearable}</Text> : null}
     {failed ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: inkSoft }]}>{copy.failed}</Text> : null}
   </View>;
 }

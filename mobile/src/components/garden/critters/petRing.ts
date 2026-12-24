@@ -1,5 +1,7 @@
 import type { PetId, PetOutfit, PetsSummary } from '@/services/gardenPets';
-import { MALTESE_NOBLE, PUPPY_SET_2 } from './puppyLooks';
+import { MALTESE_HOLIDAY_LOOKS, MALTESE_NOBLE, PUPPY_HOLIDAY_LOOKS, PUPPY_SET_2 } from './puppyLooks';
+import { HOLIDAY_PIECES } from '../../mailbox/holidayArt';
+import type { HolidayId } from '../../mailbox/mailLetters';
 
 // The pet's ring menu (PetRingMenu.tsx, the owner's mock-up): a one-third ring (120°) standing
 // beside the pet that was tapped, in three segments (feed, pat, dress up), which widens into one
@@ -80,7 +82,8 @@ export const arcOffset = (r: number, dy: number) => {
 
 // ---- The wardrobe ----
 
-export type Piece = PetsSummary['accessories'][number] & { opensAtLevel?: number | null };
+// `holiday`: a holiday piece, which a holiday letter brings (no Bond level opens it).
+export type Piece = PetsSummary['accessories'][number] & { opensAtLevel?: number | null; holiday?: HolidayId };
 // The two looks each dressing pet's pieces come in (the server's `collection`), named so an owner
 // can tell them apart: the lighter flower set and the Noble set.
 export const PIECE_SETS = {
@@ -94,6 +97,8 @@ export const ownPieceName = (petId: PetId, id: string, locale: 'en' | 'zh-Hans')
   Object.values(PET_OWN_PIECES[petId] ?? {}).flat().find(item => item.id === id)?.name[locale] ?? null;
 export const SHELVES = ['hat', 'collar', 'pendant'] as const;
 export type Shelf = typeof SHELVES[number];
+// The closet's tabs: the three shelves, then the holiday pieces (each worn in its own slot, alone).
+export type ClosetShelf = Shelf | 'holiday';
 export const NO_OUTFIT: PetOutfit = { hat: null, collar: null, pendant: null };
 
 // One shelf of the closet: every piece of that row, in catalog order, opened or not.
@@ -145,11 +150,30 @@ export function petShelf(accessories: readonly Piece[], shelf: Shelf, petId: Pet
     .map(piece => ({ ...piece, name: own[ids.indexOf(piece.id)].name[locale] }));
 }
 
+// The holiday pieces that can be worn, the ones whose letter was opened and the ones still to come;
+// none on a server from before them.
+export function holidayShelf(pets: Pick<PetsSummary, 'holidayPieces'>, petId: PetId, locale: 'en' | 'zh-Hans'): Piece[] {
+  const mine = pets.holidayPieces?.[petId];
+  if (!mine) return [];
+  return HOLIDAY_PIECES.filter(item => item.petId === petId && item.wearable).map(item => {
+    const have = mine.find(piece => piece.id === item.id);
+    return { id: item.id, row: have?.row ?? 'collar', collection: 'holiday', name: item.name[locale], unlocked: Boolean(have), unlockedAtLevel: null, holiday: item.holiday };
+  });
+}
+export const closetShelves = (pets: PetsSummary | null | undefined, petId: PetId, locale: 'en' | 'zh-Hans'): readonly ClosetShelf[] =>
+  (pets && holidayShelf(pets, petId, locale).length ? [...SHELVES, 'holiday'] : SHELVES);
+/** One tab of `petId`'s closet. */
+export const closetShelf = (pets: PetsSummary, shelf: ClosetShelf, petId: PetId, locale: 'en' | 'zh-Hans'): Piece[] =>
+  (shelf === 'holiday' ? holidayShelf(pets, petId, locale) : petShelf(forPet(pets, petId), shelf, petId, locale));
+const isHoliday = (id: string | null) => Boolean(id && (Object.hasOwn(PUPPY_HOLIDAY_LOOKS, id) || Object.hasOwn(MALTESE_HOLIDAY_LOOKS, id)));
+
 // The whole outfit after choosing `piece` (the PUT sends all three slots): it goes on in its own
-// slot, or comes off when it is already on. A piece not yet opened cannot be chosen (null).
+// slot, or comes off when it is already on. A piece not yet opened cannot be chosen (null). A holiday
+// piece is worn alone: it takes the rest off, and anything else put on takes it off.
 export function outfitWith(outfit: PetOutfit | null, piece: Piece): PetOutfit | null {
   if (!piece.unlocked) return null;
   const now = outfit ?? NO_OUTFIT;
+  if (piece.holiday || SHELVES.some(slot => isHoliday(now[slot]))) return { ...NO_OUTFIT, [piece.row]: now[piece.row] === piece.id ? null : piece.id };
   return { ...now, [piece.row]: now[piece.row] === piece.id ? null : piece.id };
 }
 

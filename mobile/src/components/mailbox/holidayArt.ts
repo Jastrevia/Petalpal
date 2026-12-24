@@ -2,7 +2,8 @@ import type { HolidayId, HolidayPiece, MailDelivery } from './mailLetters';
 
 // The holidays' stamps and the dogs' holiday pieces (lib/mail-letters.js gives them in holiday
 // letters). Stamps painted in the keepsake style (2026-12-16); the pieces are the dogs' holiday
-// outfits, kept in the Holiday album until each has its painted dressed animation.
+// outfits: `wearable` once its dressed animations are painted (lib/garden-pets.js HOLIDAY_WEAR), else
+// kept in the Holiday album until then.
 export const HOLIDAYS: readonly HolidayId[] = ['new-year', 'valentines', 'spring-festival', 'lantern', 'dragon-boat', 'qixi', 'mid-autumn', 'christmas'];
 
 export const STAMP_ART: Readonly<Record<HolidayId, number>> = {
@@ -23,7 +24,7 @@ export const HOLIDAY_NAMES: Readonly<Record<'en' | 'zh-Hans', Record<HolidayId, 
     'dragon-boat': '端午', qixi: '七夕', 'mid-autumn': '中秋', christmas: '圣诞' },
 };
 
-type PieceInfo = HolidayPiece & { holiday: HolidayId; art: number; name: { en: string; 'zh-Hans': string } };
+type PieceInfo = HolidayPiece & { holiday: HolidayId; art: number; wearable?: true; name: { en: string; 'zh-Hans': string } };
 // In calendar order, each holiday's piece for the golden puppy then the Maltese.
 export const HOLIDAY_PIECES: readonly PieceInfo[] = [
   { holiday: 'spring-festival', petId: 'puppy', id: 'spring-capelet', art: require('@/assets/mailbox/holiday-outfits/puppy-spring-capelet.webp'),
@@ -34,9 +35,10 @@ export const HOLIDAY_PIECES: readonly PieceInfo[] = [
     name: { en: 'Moon Jade Pendant', 'zh-Hans': '月玉坠' } },
   { holiday: 'mid-autumn', petId: 'maltese', id: 'osmanthus-capelet', art: require('@/assets/mailbox/holiday-outfits/maltese-osmanthus-capelet.webp'),
     name: { en: 'Osmanthus Capelet', 'zh-Hans': '桂花小披肩' } },
-  { holiday: 'christmas', petId: 'puppy', id: 'holly-wreath', art: require('@/assets/mailbox/holiday-outfits/puppy-holly-wreath.webp'),
-    name: { en: 'Holly Wreath', 'zh-Hans': '冬青花环' } },
-  { holiday: 'christmas', petId: 'maltese', id: 'christmas-bell', art: require('@/assets/mailbox/holiday-outfits/maltese-christmas-bell.webp'),
+  // (The puppy's keeps the id its first letters went out with; it was redrawn as the star to match the bell.)
+  { holiday: 'christmas', petId: 'puppy', id: 'holly-wreath', wearable: true, art: require('@/assets/mailbox/holiday-outfits/puppy-christmas-star.webp'),
+    name: { en: 'Christmas Star', 'zh-Hans': '圣诞星星' } },
+  { holiday: 'christmas', petId: 'maltese', id: 'christmas-bell', wearable: true, art: require('@/assets/mailbox/holiday-outfits/maltese-christmas-bell.webp'),
     name: { en: 'Christmas Bell', 'zh-Hans': '圣诞铃铛' } },
 ];
 export const holidayPiece = (piece: HolidayPiece) => HOLIDAY_PIECES.find(item => item.petId === piece.petId && item.id === piece.id) ?? null;

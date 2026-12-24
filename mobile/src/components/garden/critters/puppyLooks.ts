@@ -10,8 +10,8 @@ import type { PetOutfit } from '@/services/gardenPets';
 // sits down where it caught up (`rest`, from a run-to-sit clip that starts on the gallop's first
 // frame), painted the same way. `loop` is in Garden units (cell pixels × 113 / 418).
 export type PuppyLook = 'bare' | 'hat' | 'necklace' | 'hat-necklace' | 'cape' | 'cape-hat'
-  | 'hat2' | 'necklace2' | 'hat-necklace2' | 'cape2' | 'cape2-hat';
-export type Clip = 'walk' | 'cape' | 'cape2';
+  | 'hat2' | 'necklace2' | 'hat-necklace2' | 'cape2' | 'cape2-hat' | 'star';
+export type Clip = 'walk' | 'cape' | 'cape2' | 'star';
 export type LookFrames = { source: number; clip: Clip; columns: number; count: number; ground: number; loop: number;
   run: { source: number; columns: number; count: number; loop: number }; rest: { source: number; count: number; rise: number } };
 const BARE_CLIP = { clip: 'walk' as const, columns: 6, count: 33, ground: 279, loop: 123.7 };
@@ -23,20 +23,33 @@ const capeMoves = (run: number, sit: number) => ({ run: { source: run, columns: 
 // step half again too fast); 34 steps it at the velvet cape's cadence, at the cost of a little slide.
 const CAPE2_CLIP = { clip: 'cape2' as const, columns: 4, count: 12, ground: 277, loop: 34 };
 const cape2Moves = (run: number, sit: number) => ({ run: { source: run, columns: 5, count: 14, loop: 79.1 }, rest: { source: sit, count: 12, rise: 1 } });
+// The Christmas Star (2026-12-24): the red ribbon, bow and gold star painted on the bare puppy's own
+// still, then its own oil-motion clips from that still, their fur matched to the bare walk's
+// (~/dev/petalpal-motion/holiday/worn); its walk is one stride.
+const STAR_CLIP = { clip: 'star' as const, columns: 6, count: 34, ground: 280, loop: 50.1 };
+const starMoves = (run: number, sit: number) => ({ run: { source: run, columns: 5, count: 25, loop: 172 }, rest: { source: sit, count: 16, rise: 1 } });
 // For each frame of one clip, the frame of another whose legs are closest (compared on the leg
 // silhouettes), so a change between the clips carries on in the same step.
 export const MATCHING_FRAME: Record<Clip, Partial<Record<Clip, readonly number[]>>> = {
   walk: {
     cape: [9, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 6, 7, 1, 2, 3, 4, 5, 6, 8, 9, 11, 4, 5, 6, 7, 8, 9, 11, 12, 5, 6, 8],
     cape2: [4, 10, 11, 1, 1, 3, 9, 10, 10, 11, 1, 2, 3, 3, 4, 5, 0, 1, 2, 3, 10, 11, 11, 1, 2, 3, 9, 10, 10, 11, 1, 2, 3],
+    star: [7, 10, 12, 14, 16, 19, 23, 25, 28, 30, 33, 1, 3, 6, 9, 11, 32, 15, 1, 4, 7, 11, 13, 15, 17, 20, 24, 26, 29, 31, 33, 1, 4],
   },
   cape: {
     walk: [12, 13, 14, 15, 22, 23, 4, 5, 6, 7, 8, 28, 29, 10, 11],
     cape2: [3, 3, 4, 6, 6, 1, 2, 3, 3, 4, 10, 11, 11, 8, 2],
+    star: [3, 4, 9, 11, 13, 14, 17, 19, 20, 25, 27, 11, 31, 33, 1],
   },
   cape2: {
     walk: [3, 30, 31, 12, 1, 15, 15, 23, 10, 25, 1, 9],
     cape: [3, 5, 6, 7, 2, 3, 3, 5, 6, 8, 10, 11],
+    star: [14, 15, 1, 3, 30, 30, 13, 14, 33, 26, 10, 30],
+  },
+  star: {
+    walk: [11, 11, 31, 12, 19, 19, 13, 20, 20, 1, 1, 21, 2, 22, 3, 23, 4, 24, 24, 5, 25, 6, 6, 6, 26, 7, 27, 8, 8, 28, 9, 29, 16, 10],
+    cape: [6, 14, 14, 0, 1, 8, 8, 9, 9, 2, 11, 11, 4, 4, 5, 5, 6, 6, 6, 7, 8, 8, 8, 8, 8, 9, 9, 10, 11, 11, 11, 12, 13, 13],
+    cape2: [2, 2, 2, 3, 3, 3, 3, 10, 9, 10, 10, 10, 4, 0, 8, 1, 1, 2, 2, 3, 3, 3, 9, 9, 9, 9, 9, 10, 10, 10, 10, 4, 8, 8],
   },
 };
 export const PUPPY_LOOKS: Record<PuppyLook, LookFrames> = {
@@ -62,6 +75,8 @@ export const PUPPY_LOOKS: Record<PuppyLook, LookFrames> = {
     ...cape2Moves(require('@/assets/garden/critters/puppy-looks/run-cape2.webp'), require('@/assets/garden/critters/puppy-looks/sit-cape2.webp')) },
   'cape2-hat': { source: require('@/assets/garden/critters/puppy-looks/walk-cape2-hat.webp'), ...CAPE2_CLIP,
     ...cape2Moves(require('@/assets/garden/critters/puppy-looks/run-cape2-hat.webp'), require('@/assets/garden/critters/puppy-looks/sit-cape2-hat.webp')) },
+  star: { source: require('@/assets/garden/critters/puppy-looks/walk-star.webp'), ...STAR_CLIP,
+    ...starMoves(require('@/assets/garden/critters/puppy-looks/run-star.webp'), require('@/assets/garden/critters/puppy-looks/sit-star.webp')) },
 };
 
 // Eating and being patted (the ring menu's Feed and Pat), for every look: oil-motion clips
@@ -93,6 +108,7 @@ export const PUPPY_ACTIONS: Record<PuppyLook, Record<PuppyAction, ActionFrames>>
   'hat-necklace2': actions(require('@/assets/garden/critters/puppy-looks/eat-hat-necklace2.webp'), require('@/assets/garden/critters/puppy-looks/pat-hat-necklace2.webp')),
   cape2: actions(require('@/assets/garden/critters/puppy-looks/eat-cape2.webp'), require('@/assets/garden/critters/puppy-looks/pat-cape2.webp')),
   'cape2-hat': actions(require('@/assets/garden/critters/puppy-looks/eat-cape2-hat.webp'), require('@/assets/garden/critters/puppy-looks/pat-cape2-hat.webp')),
+  star: actions(require('@/assets/garden/critters/puppy-looks/eat-star.webp'), require('@/assets/garden/critters/puppy-looks/pat-star.webp')),
 };
 export const actionSeconds = (frames: ActionFrames) => frames.count / ACTION_FPS;
 
@@ -124,16 +140,26 @@ export const MALTESE_ACTIONS: Record<MalteseLook, Record<PuppyAction, ActionFram
   'noble-hat-necklace': malteseActions(require('@/assets/garden/critters/maltese-actions/eat-noble-hat-necklace.webp'), require('@/assets/garden/critters/maltese-actions/pat-noble-hat-necklace.webp')),
   'noble-cape': malteseActions(require('@/assets/garden/critters/maltese-actions/eat-noble-cape.webp'), require('@/assets/garden/critters/maltese-actions/pat-noble-cape.webp')),
   noble: malteseActions(require('@/assets/garden/critters/maltese-actions/eat-noble.webp'), require('@/assets/garden/critters/maltese-actions/pat-noble.webp')),
+  bell: malteseActions(require('@/assets/garden/critters/maltese-actions/eat-bell.webp'), require('@/assets/garden/critters/maltese-actions/pat-bell.webp')),
 };
 
 // Set 2's pieces (catalog ids, lib/garden-pets.js); every other piece the puppy wears is set 1.
 export const PUPPY_SET_2: ReadonlySet<string> = new Set(['flower-sprig', 'petal-capelet', 'crystal-drop']);
 const setOf = (id: string | null) => (id ? (PUPPY_SET_2.has(id) ? 2 : 1) : 0);
 
+// The dogs' holiday pieces that have a painted look (lib/garden-pets.js HOLIDAY_WEAR): each is worn
+// alone. The puppy's keeps the catalog id its Christmas letters gave it under; it is now the star.
+export const PUPPY_HOLIDAY_LOOKS: Readonly<Record<string, PuppyLook>> = { 'holly-wreath': 'star' };
+export const MALTESE_HOLIDAY_LOOKS: Readonly<Record<string, MalteseLook>> = { 'christmas-bell': 'bell' };
+const holidayLook = <T,>(looks: Readonly<Record<string, T>>, outfit: PetOutfit): T | undefined =>
+  [outfit.collar, outfit.hat, outfit.pendant].map(id => (id && Object.hasOwn(looks, id) ? looks[id] : undefined)).find(Boolean);
+
 // The look for an outfit (null: not known, nothing on). Looks are painted one set at a time:
 // the cape's set wins, else the hat's, and a piece of the other set is left off.
 export function puppyLookOf(outfit: PetOutfit | null): PuppyLook {
   if (!outfit) return 'bare';
+  const holiday = holidayLook(PUPPY_HOLIDAY_LOOKS, outfit);
+  if (holiday) return holiday;
   const set = setOf(outfit.collar) || setOf(outfit.hat) || setOf(outfit.pendant);
   if (!set) return 'bare';
   const hat = setOf(outfit.hat) === set, pendant = setOf(outfit.pendant) === set, n = set === 2 ? '2' : '';
@@ -153,7 +179,8 @@ export function puppyLookOf(outfit: PetOutfit | null): PuppyLook {
 // is worn at a time, as the puppy wears its sets: the cape's set wins, else the hat's, else the
 // pendant's, and a piece of the other set is left off.
 export type MalteseLook = 'bare' | 'hat' | 'necklace' | 'hat-necklace' | 'cape' | 'cape-hat' | 'cape-necklace' | 'petal'
-  | 'noble-hat' | 'noble-necklace' | 'noble-hat-necklace' | 'noble-cape' | 'noble';
+  | 'noble-hat' | 'noble-necklace' | 'noble-hat-necklace' | 'noble-cape' | 'noble'
+  | 'bell'; // its Christmas Bell, laid onto the bare clips like its necklaces
 export const MALTESE_NOBLE: ReadonlySet<string> = new Set(['golden-circlet', 'midnight-cape', 'crystal-spire']);
 const MALTESE_BY_PIECES: Record<string, MalteseLook> = {
   '': 'bare', h: 'hat', n: 'necklace', hn: 'hat-necklace', c: 'cape', ch: 'cape-hat', cn: 'cape-necklace', chn: 'petal',
@@ -166,12 +193,15 @@ const malteseLookWith = (cape: boolean, hat: boolean, necklace: boolean, noble =
 const malteseSetOf = (id: string | null) => (id ? (MALTESE_NOBLE.has(id) ? 2 : 1) : 0);
 export function malteseLookOfOutfit(outfit: PetOutfit | null): MalteseLook {
   if (!outfit) return 'bare';
+  const holiday = holidayLook(MALTESE_HOLIDAY_LOOKS, outfit);
+  if (holiday) return holiday;
   const set = malteseSetOf(outfit.collar) || malteseSetOf(outfit.hat) || malteseSetOf(outfit.pendant);
   const on = (id: string | null) => !!id && malteseSetOf(id) === set;
   return malteseLookWith(on(outfit.collar), on(outfit.hat), on(outfit.pendant), set === 2);
 }
 // From a puppy look alone (the preview's chosen look): what it shows (a cape hides its necklace).
 export function malteseLookOf(look: PuppyLook): MalteseLook {
+  if (look === 'star') return 'bell';
   const cape = look.startsWith('cape');
   return malteseLookWith(cape, look.includes('hat'), !cape && look.includes('necklace'));
 }
