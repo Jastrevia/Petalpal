@@ -470,16 +470,19 @@
         pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }; saveMailbox(); }
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
         const granted = mailbox[`gift:${id}`] ?? null;
-        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
+        // Valentine's: two of its three small tasks done; the Spring Festival's: enough.
+        const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
+        const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
+        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
           ...(item[5] ? { details: item[5] } : {}) }; };
       if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
       const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
       if (claim && method === 'POST') {
         const letter = delivered(claim[1]);
         if (!letter) return json({ error: 'Unsupported request' }, 400);
-        if (letter.claimed) return json({ created: false, letter });
+        if (letter.claimed && !(letter.tasks?.done.length >= 3)) return json({ created: false, letter });
         mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
-          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.gift.pieces ?? [] } : {}) };
+          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.tasks && letter.tasks.done.length < 3 ? [] : letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
       }
       const mail = p.match(/^\/mailbox\/letters\/([^/]+)(\/read)?$/);

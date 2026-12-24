@@ -4,6 +4,8 @@ import type { Letter } from './types';
 // letter, when, and what gift it holds). Written as the PetalPal team, never pushy: no streaks, no
 // "don't miss out". Chinese copy calls the fairy 小花仙 PPL.
 export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern' | 'dragon-boat' | 'qixi' | 'mid-autumn' | 'christmas';
+export type HolidayTask = 'check-in' | 'feed' | 'tea' | 'event';
+export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'tea', 'event'];
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
 export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[] };
 /** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
@@ -12,6 +14,8 @@ export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
   granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[] } | null;
   holiday?: HolidayId; year?: number; details?: MailDetails;
+  /** A holiday letter whose pieces are earned: what was done in the holiday's week, until they are given. */
+  tasks?: { done: HolidayTask[]; needed: number; until: string; open: boolean };
 }
 type Words = Pick<Letter, 'sender' | 'subject' | 'snippet' | 'headline' | 'body' | 'signoff' | 'signature' | 'footerQuote' | 'postmarkText'>;
 type Look = Pick<Letter, 'category' | 'botanicalIcon' | 'paperTone' | 'illustrationType' | 'estimatedHeight'>;
@@ -67,8 +71,8 @@ const ART: Record<string, number> = {
 
 // The dogs' Spring Festival and Mid-Autumn pieces cannot be worn yet: each needs its own painting of the
 // dog dressed. The Christmas pair can (holidayArt.ts `wearable`).
-const piecesEn = (what: string) => `For the dogs there is ${what}. They cannot wear them just yet: we are still painting how they look dressed. Until then the pieces wait in your Holiday album, in Collection.`;
-const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。它们暂时还穿不上：穿上的样子我们还在画。在那之前，先收在「收藏」里的节日纪念册。`;
+const piecesEn = (what: string) => `For the dogs there is ${what}. Any three of the four small things below, whenever you like this week, and it is theirs. They cannot wear it just yet: we are still painting how they look dressed, so it waits in your Holiday album, in Collection.`;
+const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。这一周里，下面四件小事随意做三件，礼物就是它们的了。它们暂时还穿不上：穿上的样子我们还在画，先收在「收藏」里的节日纪念册。`;
 const WEAR_EN = 'There is something for the dogs too: a gold star on a red ribbon for the golden puppy, and a gold bell to match for the Maltese. To put them on, tap a dog in the Garden, then Dress up, Holiday. After dark they glow, so you can find the dogs at night.';
 const WEAR_ZH = '还有给两只狗狗的礼物：小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛。在花园里点一下狗狗，选「换装」，再选「节日」就能戴上。天黑以后它们会发光，晚上也能看清狗狗在哪儿。';
 
@@ -311,13 +315,21 @@ export const MAIL_GIFT_COPY = {
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
     piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them',
-    wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday' },
+    wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday',
+    tasksTitle: (done: number, needed: number, until: string) => `For the outfits: any ${needed} by ${until} (${done} / ${needed})`,
+    tasksReady: 'All done. The outfits are ready.', tasksOver: "This week is over. The outfits come again with next year's letter.", claimOutfits: 'Claim outfits', taskDone: 'done',
+    tasks: { 'check-in': 'Check in with PPL', feed: 'Feed a dog', tea: 'Have tea with PPL', event: 'Save an Event' },
+    day: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
     piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上',
-    wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上' },
+    wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上',
+    tasksTitle: (done: number, needed: number, until: string) => `领新衣：到${until}为止，任选 ${needed} 件（${done} / ${needed}）`,
+    tasksReady: '都做好了，新衣可以领了。', tasksOver: '这一周过去了，明年的信会再带新衣来。', claimOutfits: '领取新衣', taskDone: '已完成',
+    tasks: { 'check-in': '和 PPL 签到', feed: '喂一次狗狗', tea: '和 PPL 喝杯茶', event: '记一件事' },
+    day: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 
 // A companion letter's sentence about the owner's own numbers, leaving out what is zero.

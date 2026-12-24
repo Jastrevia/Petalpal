@@ -62,6 +62,8 @@ const isDelivery = (value: unknown): value is MailDelivery => {
 };
 // Asking for the owner's letters is also what delivers a new one that is due (the server decides).
 // An older server or a failure leaves the letters already loaded as they are.
+/** Asks for the letters again, e.g. to see how far a holiday letter's small tasks are. */
+export const refreshMail = () => syncMail(generation);
 async function syncMail(started: number) {
   try {
     const result = await apiRequest<{ letters?: unknown }>('/mailbox/mail');
@@ -73,7 +75,12 @@ async function syncMail(started: number) {
 export const mailDeliveries = () => mail;
 export const mailDelivery = (id: string) => mail.find(item => item.id === id) ?? null;
 /** A personal letter whose gift is still waiting: it cannot be put away yet. */
-export const hasUnclaimedGift = (id: string) => Boolean(mailDelivery(id)?.gift && !mailDelivery(id)?.claimed);
+export const hasUnclaimedGift = (id: string) => {
+  const item = mailDelivery(id);
+  return Boolean(item?.gift && (!item.claimed || (item.tasks && item.tasks.done.length >= item.tasks.needed)));
+};
+/** The same, or a holiday letter whose pieces can still be earned: it stays in the mailbox. */
+export const mustKeepLetter = (id: string) => hasUnclaimedGift(id) || Boolean(mailDelivery(id)?.tasks?.open);
 /** Opens a letter's gift. Throws when the server refuses; repeating it gives nothing twice. */
 export async function claimMailGift(id: string): Promise<MailDelivery> {
   const started = generation;

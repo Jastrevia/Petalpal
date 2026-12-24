@@ -7,7 +7,7 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite/vector";
 import { avatarTier, avatarsOfTier } from "../../lib/avatars.js";
-import { BETA_LETTER, COMPANION_LETTERS, FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, STAFF_GIFTS, STAFF_NOTE_CHARS, WELCOME_SERIES, dueComeBackLetter, dueCompanionLetter, dueWelcomeLetter, mailAvatar, mailLetterById, sendStaffLetter, staffLetterStates } from "../../lib/mail-letters.js";
+import { BETA_LETTER, COMPANION_LETTERS, FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, HOLIDAY_TASKS, HOLIDAY_TASKS_NEEDED, STAFF_GIFTS, STAFF_NOTE_CHARS, WELCOME_SERIES, dueComeBackLetter, dueCompanionLetter, dueWelcomeLetter, mailAvatar, mailLetterById, sendStaffLetter, staffLetterStates } from "../../lib/mail-letters.js";
 import { HOLIDAY_IDS, HOLIDAY_WINDOW_DAYS, holidaysOpen } from "../../lib/holidays.js";
 import { installMailbox } from "../../lib/mailbox.js";
 
@@ -18,6 +18,10 @@ const at = (localDate, time = "20:00") => new Date(`${localDate}T${time}:00.000Z
 // In-memory tables behind the calls lib/mail-letters.js and lib/mailbox.js make.
 function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} } = {}) {
   const mail = [], avatars = [], foods = [], states = [];
+  // What the owner did, one row per act: { userId, task, localDate } (the four HOLIDAY_TASKS).
+  const did = [];
+  const first = (task, ok = () => true) => async ({ where }) => did.find(row => row.task === task && row.userId === (where.userId ?? where.ownerId)
+    && row.localDate >= where.localDate.gte && row.localDate <= where.localDate.lte && ok(where, row)) ?? null;
   const tx = {
     $queryRaw: async () => [{ locked: "" }],
     user: {
@@ -32,7 +36,9 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
       }
     },
     flower: { count: async ({ where }) => flowers[where.userId] ?? 0 },
-    event: { count: async ({ where }) => events[where.ownerId] ?? 0 },
+    event: { count: async ({ where }) => events[where.ownerId] ?? 0, findFirst: first("event") },
+    fairyCheckIn: { findFirst: first("check-in") },
+    fairyTeaSession: { findFirst: first("tea", (where, row) => where.status === (row.status ?? "FINISHED")) },
     appFeedback: { findUnique: async ({ where }) => feedback[where.id] ?? null },
     mailDelivery: {
       findMany: async ({ where }) => mail.filter(row => (where.letterId?.in ? where.letterId.in.includes(row.letterId) : row.userId === where.userId)
@@ -54,6 +60,7 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
       createMany: async ({ data }) => { for (const row of data) if (!avatars.some(item => item.userId === row.userId && item.avatarId === row.avatarId)) avatars.push(row); }
     },
     gardenPetFood: {
+      findFirst: first("feed", where => where.reason === "FEED"),
       findMany: async ({ where }) => foods.filter(row => row.userId === where.userId && where.awardKey.in.includes(row.awardKey)),
       createMany: async ({ data }) => { foods.push(...data); }
     },
@@ -72,7 +79,7 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
       }
     }
   };
-  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods, claims };
+  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods, claims, did };
 }
 
 async function client(t, users, extra) {
@@ -235,6 +242,61 @@ test("routes: a holiday letter missed on the day still comes that week; a piece 
   assert.equal(granted.stamp, "christmas");
   assert.deepEqual(granted.pieces, []);
   assert.equal(granted.foods.length, HOLIDAY_FOODS + FALLBACK_FOODS);
+});
+
+test("earned pieces: the stamp and treats come at once, the pieces after any three small things in the holiday's week", async t => {
+  assert.equal(HOLIDAY_TASKS.length, 4); assert.equal(HOLIDAY_TASKS_NEEDED, 3);
+  assert.equal(mailLetterById("mail-holiday-christmas-2026").earned, undefined, "Christmas asks for nothing");
+  for (const id of ["valentines", "spring-festival", "mid-autumn"]) assert.equal(mailLetterById(`mail-holiday-${id}-2027`).earned, true, id);
+  assert.equal(mailLetterById("mail-holiday-new-year-2027").earned, undefined, "no pieces, no tasks");
+  const api = await client(t, { alice: { timezone: "America/Vancouver" }, bob: { timezone: "America/Vancouver" } }), id = "mail-holiday-spring-festival-2027";
+  const letterOf = async user => (await api.mail(user)).letters.find(letter => letter.id === id);
+  // The day before the holiday does not count, nor does another person's day.
+  api.did.push({ userId: "alice", task: "event", localDate: "2027-02-05" }, { userId: "bob", task: "event", localDate: "2027-02-06" });
+  api.setNow(at("2027-02-06"));
+  assert.deepEqual((await letterOf("alice")).tasks, { done: [], needed: 3, until: "2027-02-12", open: true });
+  const first = await (await api.claim("alice", id)).json();
+  assert.equal(first.created, true); assert.equal(first.letter.granted.stamp, "spring-festival");
+  assert.equal(first.letter.granted.foods.length, HOLIDAY_FOODS); assert.deepEqual(first.letter.granted.pieces, []);
+  assert.deepEqual(first.letter.tasks.done, []);
+  await api.read("alice", id);
+  assert.equal((await api.remove("alice", id)).status, 409, "kept while its pieces can still be earned");
+  // An unfinished tea does not count; two done are not enough and give nothing twice.
+  api.did.push({ userId: "alice", task: "check-in", localDate: "2027-02-07" }, { userId: "alice", task: "feed", localDate: "2027-02-09" }, { userId: "alice", task: "tea", localDate: "2027-02-09", status: "STARTED" });
+  const early = await (await api.claim("alice", id)).json();
+  assert.equal(early.created, false); assert.deepEqual(early.letter.tasks.done, ["check-in", "feed"]); assert.deepEqual(early.letter.granted.pieces, []);
+  assert.equal(api.foods.filter(row => row.userId === "alice").length, HOLIDAY_FOODS);
+  // The last day still counts, and what was earned can be fetched after the week.
+  api.did.push({ userId: "alice", task: "event", localDate: "2027-02-12" });
+  api.setNow(at("2027-03-01"));
+  assert.deepEqual((await letterOf("alice")).tasks, { done: ["check-in", "feed", "event"], needed: 3, until: "2027-02-12", open: false });
+  assert.equal((await api.remove("alice", id)).status, 409, "kept until the earned pieces are fetched");
+  const given = await (await api.claim("alice", id)).json();
+  assert.equal(given.created, true); assert.equal(given.letter.tasks, undefined);
+  assert.deepEqual(given.letter.granted.pieces, HOLIDAY_PIECES["spring-festival"].map(({ petId, id: pieceId }) => ({ petId, id: pieceId })));
+  assert.equal(given.letter.granted.stamp, "spring-festival"); assert.equal(given.letter.granted.foods.length, HOLIDAY_FOODS);
+  assert.equal((await (await api.claim("alice", id)).json()).created, false);
+  assert.equal(api.foods.filter(row => row.userId === "alice").length, HOLIDAY_FOODS, "treats once");
+  assert.equal((await api.remove("alice", id)).status, 200);
+});
+
+test("earned pieces: all in one claim when the tasks are done first; a missed week can be put away and next year asks again", async t => {
+  const api = await client(t, { alice: { timezone: "UTC" }, bob: { timezone: "UTC" } }), id = "mail-holiday-valentines-2027";
+  api.setNow(at("2027-02-14"));
+  await api.mail("alice"); await api.mail("bob");
+  for (const task of ["check-in", "tea", "feed"]) api.did.push({ userId: "alice", task, localDate: "2027-02-14" });
+  const all = (await (await api.claim("alice", id)).json()).letter;
+  assert.equal(all.granted.pieces.length, 2); assert.equal(all.tasks, undefined);
+  await api.claim("bob", id); await api.read("bob", id);
+  api.setNow(at("2027-02-21"));
+  const missed = (await api.mail("bob")).letters.find(letter => letter.id === id);
+  assert.deepEqual([missed.tasks.open, missed.tasks.done.length, missed.granted.pieces.length], [false, 0, 0]);
+  assert.equal((await api.remove("bob", id)).status, 200, "nothing left to earn: it can be put away");
+  // Next year: Alice has the pieces, so hers gives treats instead and asks for nothing; Bob can earn them again.
+  api.setNow(at("2028-02-14"));
+  const next = async user => (await api.mail(user)).letters.find(letter => letter.id === "mail-holiday-valentines-2028");
+  assert.equal((await next("alice")).tasks, undefined); assert.equal((await next("bob")).tasks.open, true);
+  assert.equal((await (await api.claim("alice", "mail-holiday-valentines-2028")).json()).letter.granted.foods.length, HOLIDAY_FOODS + FALLBACK_FOODS);
 });
 
 test("migration: one delivery per owner per letter, removed with the account", async () => {
