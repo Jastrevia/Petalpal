@@ -1,10 +1,14 @@
+import fieldData from './gardenGroundField.json';
 import mask from './gardenGroundMask.json';
+import { GroundField, MIXED } from './groundField';
 import { APPROVED_MASK_CALIBRATION, APPROVED_MASK_REFINEMENTS,
   isPointInApprovedMonthMaskWorld } from '../planting/approvedPlantingMasks';
 import { MONTH_REGION_METAS } from '../planting/plantingRegionData';
 import { getParentLand, maskLocalToLandLocal, landLocalToWorld } from '../planting/plantingRegionGeometry';
 import { getMaskRefinementOffset } from '../planting/plantingMaskRefinement';
-import { type Point } from './walkNetwork';
+import { type GroundBlocked, type Point } from './walkNetwork';
+
+const field = new GroundField(fieldData, point => isDryGardenGround(point));
 
 // Conservative broad-phase bounds skip the expensive stroke evaluator for
 // distant months. The final decision still uses the exact approved mask.
@@ -26,12 +30,21 @@ const flowerBounds = Array.from({ length: 12 }, (_, i) => {
 // A month's lawn: its broad bounds (world units) and whether a point is on it.
 export const monthLawnBounds = (month: number) => flowerBounds[month - 1];
 export const isOnMonthLawn = (month: number, point: Point) => {
+  const known = field.lawnAt(point.x, point.y);
+  return known === MIXED ? isOnMonthLawnExact(month, point) : known === month;
+};
+/** Asked of the approved masks themselves; what the baked field must agree with. */
+export const isOnMonthLawnExact = (month: number, point: Point) => {
   const b = flowerBounds[month - 1];
   return point.x >= b.minX && point.x <= b.maxX && point.y >= b.minY && point.y <= b.maxY &&
     isPointInApprovedMonthMaskWorld(month, point.x, point.y);
 };
 
 export function isGardenPlantable(point: Point): boolean {
+  const known = field.lawnAt(point.x, point.y);
+  return known === MIXED ? isGardenPlantableExact(point) : known !== 0;
+}
+export function isGardenPlantableExact(point: Point): boolean {
   return flowerBounds.some(b => point.x >= b.minX && point.x <= b.maxX &&
     point.y >= b.minY && point.y <= b.maxY && isPointInApprovedMonthMaskWorld(b.month,point.x,point.y));
 }
@@ -43,15 +56,15 @@ export function isDryGardenGround({ x, y }: Point): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(y) || x < mask.x || y < mask.y ||
       x >= mask.x + mask.width || y >= mask.y + mask.height) return false;
   const column = Math.floor((x - mask.x) / mask.cellSize);
-  const row = mask.rows[Math.floor((y - mask.y) / mask.cellSize)];
-  let low = 0, high = row.length / 2 - 1;
-  while (low <= high) {
-    const middle = (low + high) >>> 1;
-    if (column < row[middle * 2]) high = middle - 1;
-    else if (column >= row[middle * 2 + 1]) low = middle + 1;
-    else return true;
-  }
-  return false;
+  return dryCells()[Math.floor((y - mask.y) / mask.cellSize) * mask.columns + column] === 1;
+}
+// Unpacked once, when first asked: a walk looks here thousands of times.
+let dry: Uint8Array | null = null;
+function dryCells() {
+  if (dry) return dry;
+  const cells = new Uint8Array(mask.columns * mask.rows.length);
+  mask.rows.forEach((row, y) => { for (let i = 0; i < row.length; i += 2) cells.fill(1, y * mask.columns + row[i], y * mask.columns + row[i + 1]); });
+  return dry = cells;
 }
 
 export function gardenGroundKind(point: Point): 'ground' | 'water' | 'plantable' | 'outside' {
@@ -64,4 +77,5 @@ export function gardenGroundKind(point: Point): 'ground' | 'water' | 'plantable'
   return 'ground';
 }
 
-export const isGardenGroundBlocked = (point: Point) => gardenGroundKind(point) !== 'ground';
+// The path finders read the baked field through it.
+export const isGardenGroundBlocked: GroundBlocked = Object.assign((point: Point) => gardenGroundKind(point) !== 'ground', { field });

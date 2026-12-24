@@ -1,6 +1,7 @@
 import { Group, Image, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Platform } from 'react-native';
+import { keepGardenImage } from './gardenImageRelease';
 
 // Something blurred that moves, painted once and then only carried along. Skia keeps every mask blur it works out, one
 // for each place it was drawn at, and on Android each of those costs the graphics driver memory that Skia does not count:
@@ -20,7 +21,7 @@ export default function SoftSprite({ name, x, y, width, height, children }: {
     let live = true, made = painted.get(name);
     if (!made) {
       made = drawAsImage(<Group transform={[{ scale: PIXELS_PER_UNIT }, { translateX: -x }, { translateY: -y }]}>{children}</Group>,
-        { width: Math.ceil(width * PIXELS_PER_UNIT), height: Math.ceil(height * PIXELS_PER_UNIT) }).catch(() => null);
+        { width: Math.ceil(width * PIXELS_PER_UNIT), height: Math.ceil(height * PIXELS_PER_UNIT) }).then(next => { if (next) keepGardenImage(next); return next; }).catch(() => null);
       painted.set(name, made);
     }
     void made.then(next => { if (live) setImage(next); });

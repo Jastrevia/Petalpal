@@ -39,12 +39,13 @@ export function noteGardenMotion() { 'worklet'; uiGlobal().__skiaFrameGate?.move
 // keeps it at 5 to 20. It takes that thread about 10 ms, inside one resting frame, and never happens under a finger.
 const CLEAN_EVERY_MS = 20_000;
 const collect = () => { 'worklet'; (globalThis as unknown as { gc?: () => void }).gc?.(); };
+// What a closed Garden drew is held by its drawing list until both threads have collected.
+export function collectGardenMemory() { collect(); runOnUI(collect)(); }
 export function keepGardenMemoryLevel() {
   if (Platform.OS !== 'android') return () => {};
   const timer = globalThis.setInterval(() => {
     if (touching) return;
-    collect();
-    runOnUI(collect)();
+    collectGardenMemory();
   }, CLEAN_EVERY_MS);
   return () => globalThis.clearInterval(timer);
 }

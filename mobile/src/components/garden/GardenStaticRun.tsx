@@ -3,8 +3,10 @@ import { SkiaSGRoot } from '@shopify/react-native-skia/lib/module/sksg/Reconcile
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { PixelRatio, Platform } from 'react-native';
 import { useDerivedValue, useFrameCallback, useSharedValue, type DerivedValue } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import { LandImages } from './LandLayer';
 import { planSnapshotReach, sameCamera, SETTLE_MS, SNAPSHOT_SCREENS, snapshotReachAt, snapshotStandsIn, snapshotStillBest, type GardenCamera, type SnapshotReach } from './gardenStaticRuns';
+import { gardenImagesIn, releaseGardenImages } from './rendering/gardenImageRelease';
 import { GARDEN_WORLD_BOUNDS } from './rendering/gardenWorldBounds';
 
 // A snapshot reaches past each edge of the screen (planSnapshotReach), so a drag only slides it along and
@@ -107,15 +109,29 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
     if (old) requestAnimationFrame(() => requestAnimationFrame(() => { old.picture.dispose(); old.smooth?.dispose(); old.image.dispose(); }));
   });
   useEffect(() => {
-    const container = (root as unknown as { container: { redraw(): void } }).container, redraw = container.redraw;
+    const container = (root as unknown as { container: { root: Parameters<typeof gardenImagesIn>[0]; redraw(): void } }).container, redraw = container.redraw;
     let alive = true;
     container.redraw = function (this: unknown) {
       redraw.call(this);
       if (alive) { world.value = root.getPicture(); stale.value = true; }
     };
-    return () => { alive = false; void root.unmount(); };
+    return () => {
+      alive = false;
+      const images = Platform.OS === 'android' ? gardenImagesIn(container.root) : null;
+      void root.unmount();
+      if (images) releaseGardenImages(images);
+    };
   }, [root, stale, world]);
   useEffect(() => { stale.value = true; }, [stale, width, height]);
+  // Leaving this Garden frees its snapshot too: about 28 MB each that Hermes would keep until some later collection.
+  useEffect(() => () => {
+    scheduleOnUI(() => {
+      'worklet';
+      const last = snapshot.value;
+      snapshot.value = null;
+      if (last) requestAnimationFrame(() => requestAnimationFrame(() => { last.picture.dispose(); last.smooth?.dispose(); last.image.dispose(); }));
+    });
+  }, [snapshot]);
   useEffect(() => { void root.render(<LandImages.Provider value={landImages}>{children}</LandImages.Provider>); }, [root, landImages, children]);
   return <Group transform={transform}><Picture picture={picture} /></Group>;
 }

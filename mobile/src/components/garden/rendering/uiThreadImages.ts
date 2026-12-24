@@ -2,6 +2,7 @@ import type { SkImage } from '@shopify/react-native-skia';
 import { useEffect, useState } from 'react';
 import { makeMutable } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { keepGardenImage } from './gardenImageRelease';
 
 // Artwork worked out once and then only pasted. Skia's textures belong to the thread that made them, so `make`
 // (a worklet, kept with useMemo) runs on the UI thread that paints the Garden, like the land snapshots
@@ -15,7 +16,7 @@ export function useUIThreadImages(make: (() => SkImage[] | null) | null): SkImag
     // The UI thread keeps its own hold on what it made: the copies React gets can be drawn, but calling their
     // dispose() back on the UI thread throws, and that empties the whole app.
     const held = makeMutable<SkImage[] | null>(null);
-    const ready = (next: SkImage[]) => { if (live) setImages(next); };
+    const ready = (next: SkImage[]) => { next.forEach(keepGardenImage); if (live) setImages(next); };
     // Leaving the Garden can drop the source artwork before `make` has its turn. Nobody waits for that result, so it is no fault.
     const failed = (reason: string) => { if (live) console.warn('Garden artwork could not be drawn ahead', reason); };
     scheduleOnUI(() => {

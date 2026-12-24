@@ -351,6 +351,8 @@ export function isPointInStroke(lx: number, ly: number, stroke: MaskStroke): boo
   for (let i = 0; i < points.length - 1; i++) {
     const p1 = points[i];
     const p2 = points[i + 1];
+    // Wholly further than the radius to one side: no need to measure (most of a long stroke, for any one point).
+    if ((p1.x - lx > radius && p2.x - lx > radius) || (lx - p1.x > radius && lx - p2.x > radius) || (p1.y - ly > radius && p2.y - ly > radius) || (ly - p1.y > radius && ly - p2.y > radius)) continue;
     if (distSqToSegment(lx, ly, p1.x, p1.y, p2.x, p2.y) <= rSq) {
       return true;
     }
