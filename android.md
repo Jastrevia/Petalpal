@@ -10,6 +10,17 @@ Read first: `WARNING.md`, `AGENTS.md`, `CLAUDE.md`, `MOBILE.md`,
 quality). Building or submitting needs the owner's separate approval; nothing here was pushed,
 built in the cloud or submitted.
 
+## Status — 2026-12-25 (branch `feat/holiday-sets`, version 1.0.2, not pushed)
+
+| Area | Status |
+|---|---|
+| Google Play fields, texts and answers | Ready to paste: `docs/release/GOOGLE_PLAY_LISTING.md` |
+| Texture budget on Android | 1 GB ceiling (was 1.5 GB). Not measured on a phone yet |
+| Closed test (12 testers, 14 days in a row) | NOT STARTED — needs the owner's Play account; it decides the release date |
+| Store AAB with the 1.0.2 code | NOT BUILT — after the backend, then `eas build --platform android --profile production` |
+
+The older table below is kept as it was written.
+
 ## Status — 2026-12-16 (branch `feat/android-release-v2` from `main` 8d392128, local only)
 
 Goal: Android shows exactly what the released iOS 1.0 (build 4, released 2026-12-11) shows.
