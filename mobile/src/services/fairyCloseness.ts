@@ -22,8 +22,14 @@ export interface ClosenessSummary {
   monthly: { month: string; checkIns: number; needed: number; earned: boolean; keepsake: Keepsake } | null;
   collection: { owned: number; received: number; total: number };
   unlocks: { level: number; key: string; status: 'live' | 'coming_soon'; unlocked: boolean }[];
+  bondRewards?: { momentsLevel?: number }; // the level that opens her Moments
   // What each level from Lv 2 brings the pets (lib/garden-pets.js petLevelRewards); older servers omit it.
   levelRewards?: LevelReward[];
+}
+// The bond level her Moments still wait for, or null when the level does not hold them back.
+export function momentsOpenAt(closeness: Pick<ClosenessSummary, 'level' | 'bondRewards'> | null) {
+  const level = closeness?.bondRewards?.momentsLevel ?? 3;
+  return closeness && closeness.level < level ? level : null;
 }
 export interface CheckInResult {
   created: boolean; locale: 'en' | 'zh-Hans';

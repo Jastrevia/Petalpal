@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
-import type { ClosenessSummary } from '../../services/fairyCloseness';
+import { momentsOpenAt, type ClosenessSummary } from '../../services/fairyCloseness';
 import { fairyRuntimeBlock, refreshFairyRuntime } from '../../services/fairyRuntime';
 import { useFairyName, withFairyName } from '../../services/fairyName';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
@@ -14,6 +14,7 @@ const COPY = {
     bondSoon: (s: ClosenessSummary | null) => s ? `Lv ${s.level} · ${s.title}.` : 'Our Bond grows as you spend time together.',
     locked: 'Fairy Moments are still locked',
     onboarding: 'Fairy Moments open with your first flower: plant one and {fairy} starts sharing her days here.',
+    opensAt: (now: number, opens: number) => `Fairy Moments open at Our Bond Lv ${opens}. You’re at Lv ${now}: check in and note how you feel to get there.`,
     unavailable: 'Her Moments couldn’t open just now. Please try again in a moment.',
     bondLine: (s: ClosenessSummary) => `Our Bond Lv ${s.level} · ${s.title}.`,
     retry: 'Try again', back: 'Back' },
@@ -22,6 +23,7 @@ const COPY = {
     bondSoon: (s: ClosenessSummary | null) => s ? `Lv ${s.level} · ${s.title}。` : '和小花仙相处越久，亲密度越高。',
     locked: '朋友圈还未解锁',
     onboarding: '种下第一朵花后，小花仙的朋友圈就会打开，开始分享她的日常。',
+    opensAt: (now: number, opens: number) => `亲密度到 Lv ${opens} 就会打开朋友圈，现在是 Lv ${now}。每天签到、记心情都会加亲密度。`,
     unavailable: '朋友圈暂时打不开，请稍后再试。',
     bondLine: (s: ClosenessSummary) => `亲密度 Lv ${s.level} · ${s.title}。`,
     retry: '再试一次', back: '返回' },
@@ -40,6 +42,9 @@ export function FairyEntryCard({ visible, locale, closeness, closenessOn, moment
   // Fairy Moments always has a tile. Until the server serves them (no first flower yet, or the
   // request failed) the tile opens this locked view instead of her feed.
   const [locked, setLocked] = useState(false), [retrying, setRetrying] = useState(false);
+  // Her server answered but left the Moments out: they wait for a bond level, and trying again does not help.
+  const opensAt = momentsOpenAt(closenessOn ? closeness : null);
+  const waiting = fairyRuntimeBlock() === 'onboarding' ? 'onboarding' : fairyRuntimeBlock() === null && opensAt ? 'bond' : null;
   const bondDot = Boolean(closeness && !closeness.checkIn.checkedInToday);
   const close = () => { setNote(''); setLocked(false); onClose(); };
   async function retry() {
@@ -60,10 +65,10 @@ export function FairyEntryCard({ visible, locale, closeness, closenessOn, moment
             <Text style={styles.lock}>🔒</Text>
           </View>
           <Text accessibilityRole="header" style={styles.lockedTitle}>{copy.locked}</Text>
-          <Text accessibilityLiveRegion="polite" style={styles.note}>{fairyRuntimeBlock() === 'onboarding' ? copy.onboarding : copy.unavailable}</Text>
-          {closeness ? <Text style={styles.bondLine}>{copy.bondLine(closeness)}</Text> : null}
+          <Text accessibilityLiveRegion="polite" style={styles.note}>{waiting === 'onboarding' ? copy.onboarding : waiting === 'bond' && closeness && opensAt ? copy.opensAt(closeness.level, opensAt) : copy.unavailable}</Text>
+          {closeness && waiting !== 'bond' ? <Text style={styles.bondLine}>{copy.bondLine(closeness)}</Text> : null}
           <View style={styles.lockedActions}>
-            {fairyRuntimeBlock() === 'onboarding' ? null : <Pressable accessibilityRole="button" disabled={retrying} onPress={() => void retry()}
+            {waiting ? null : <Pressable accessibilityRole="button" disabled={retrying} onPress={() => void retry()}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}><Text style={styles.buttonText}>{retrying ? '…' : copy.retry}</Text></Pressable>}
             <Pressable accessibilityRole="button" onPress={() => setLocked(false)}
               style={({ pressed }) => [styles.button, styles.quiet, pressed && styles.pressed]}><Text style={styles.quietText}>{copy.back}</Text></Pressable>
