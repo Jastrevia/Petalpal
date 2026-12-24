@@ -1,7 +1,8 @@
 import { BlurMask, Circle, Group, Line, Oval, Path, Skia } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import type { FlowerPlacementRecord } from '../planting/plantingPersistence';
 import { getBlossomAnchors } from './blossomAnchors';
 import { getLocalCalendarDate, getNextLocalMidnight } from './dateHelpers';
@@ -52,7 +53,8 @@ export function gardenMoodEffectsFor(flowers: readonly FlowerPlacementRecord[], 
 
 function useEffectClock(running: boolean) {
   const seconds = useSharedValue(1);
-  const frame = useFrameCallback(info => {
+  const frame = useGardenFrame(info => {
+    'worklet';
     seconds.value += Math.min(0.05, Math.max(0, (info.timeSincePreviousFrame ?? 16.667) / 1000));
   }, false);
   useEffect(() => {

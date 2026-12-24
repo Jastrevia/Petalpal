@@ -1,7 +1,8 @@
 import { Group, Image, ImageShader, LinearGradient, Mask, Rect, Shader, Skia, useImage, vec } from '@shopify/react-native-skia';
 import { memo, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import { INITIAL_WATER_TOP_PLACEMENT, type WaterTopPlacement } from '../waterTopPlacement';
 import { WATER_TOP_ASSETS, WATER_TOP_CANVAS_HEIGHT as HEIGHT, WATER_TOP_CANVAS_WIDTH as WIDTH } from './waterTopAssets';
 
@@ -30,7 +31,8 @@ export function useWaterTopFlow(active: boolean, animate: boolean): WaterTopFlow
     const sub = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => sub.remove();
   }, []);
-  const frame = useFrameCallback(info => {
+  const frame = useGardenFrame(info => {
+    'worklet';
     seconds.value += Math.min(info.timeSincePreviousFrame ?? 0,64)/1000;
   }, false);
   useEffect(() => {

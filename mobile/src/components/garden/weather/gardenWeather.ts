@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  makeMutable, runOnJS, useAnimatedReaction, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, withTiming,
+  makeMutable, runOnJS, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import type { GardenWeather, GardenWeatherState } from './weatherPreview';
 
 // One description of the Garden's weather that every layer reads, so a change of weather is the
@@ -121,7 +122,8 @@ export function useWeatherClock(active: boolean, look: SharedValue<WeatherLook>)
   const reduced = useReducedMotion();
   const seconds = useSharedValue(0);
   const travel = useSharedValue(0);
-  const frame = useFrameCallback(info => {
+  const frame = useGardenFrame(info => {
+    'worklet';
     const dt = Math.min(0.064, Math.max(0, (info.timeSincePreviousFrame ?? 16.667) / 1000));
     seconds.value += dt;
     gardenWeatherSeconds.value = seconds.value;

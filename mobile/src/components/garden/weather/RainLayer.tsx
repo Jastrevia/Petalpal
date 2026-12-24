@@ -4,7 +4,8 @@ import {
   type SkImage, type Transforms3d,
 } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo } from 'react';
-import { useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import type { WeatherLook } from './gardenWeather';
 import { onWater, useSprite, useWaterGrid } from './weatherSprites';
 
@@ -185,7 +186,8 @@ export default function RainLayer({ cameraTransform, active, night, look, flash,
   const streak = useSprite(<StreakSprite />, STREAK_W, STREAK_H);
   const crown = useSprite(<CrownSprite />, CROWN_W, CROWN_H);
   const grid = useWaterGrid();
-  const frame = useFrameCallback(info => {
+  const frame = useGardenFrame(info => {
+    'worklet';
     const dt = Math.min(0.064, Math.max(0, (info.timeSincePreviousFrame ?? 16.667) / 1000));
     own.value += dt;
   }, false);

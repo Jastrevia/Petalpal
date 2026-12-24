@@ -1,7 +1,8 @@
 import { Atlas, BlurMask, drawAsPicture, FilterMode, Group, LinearGradient, MipmapMode, Path, Skia, useRSXformBuffer, vec, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState, PixelRatio, Platform } from 'react-native';
-import { useAnimatedReaction, useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useUIThreadImages } from '../rendering/uiThreadImages';
 import {
@@ -182,7 +183,8 @@ function StandalonePetals({ active = true, ...props }: FloatingPetalLayerProps) 
     const subscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
     return () => subscription.remove();
   }, []);
-  const frame = useFrameCallback(info => {
+  const frame = useGardenFrame(info => {
+    'worklet';
     seconds.value += Math.min(info.timeSincePreviousFrame ?? 0, 64) / 1000;
   }, false);
   useEffect(() => {

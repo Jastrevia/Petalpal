@@ -3,7 +3,8 @@ import { runtimeAudit } from '../performance/runtimeAudit';
 import { Group, ImageShader, Rect, Shader, Skia, useImage, type SkImage } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { useDerivedValue, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useGardenFrame } from '../useGardenFrame';
 import { getFishForDensity, getFishPose, type FishConfig, type FishDensity, type FishMotionPreset } from './fishMotion';
 export { FISH, getFishForDensity } from './fishMotion';
 export type { FishConfig, FishDensity, FishMotionPreset } from './fishMotion';
@@ -82,7 +83,8 @@ function FishLayer({ active, enabled=true, opacity=1, motionPreset='normal', den
   const running = active && enabled && foreground && !reducedMotion;
   const seconds = useSharedValue(0);
   const speed = SPEED[motionPreset];
-  const frame = useFrameCallback(frame => {
+  const frame = useGardenFrame(frame => {
+    'worklet';
     if (!running) return;
     seconds.value += Math.min(.05, Math.max(0, (frame.timeSincePreviousFrame ?? 16.667) / 1000)) * speed;
   }, false);

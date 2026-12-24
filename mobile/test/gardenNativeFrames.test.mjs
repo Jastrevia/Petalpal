@@ -100,3 +100,24 @@ test('a resting Garden keeps 30 frames a second however late in its frame it pai
   removeFrameGate();
   assert.equal(scope.__skiaFrameGate, undefined);
 });
+
+test('at rest the Garden\'s clocks move on once for each picture, and every frame while it is touched', () => {
+  for (const oncePerFrame of [true, false]) {
+    let time = 100_000, queue = [], ticked = 0, painted = 0;
+    const gate = createFrameGate(7, () => time, run => queue.push(run), oncePerFrame);
+    // A frame as the phone runs it: the clocks (two of them), what was put off, then the picture if a clock moved.
+    const frame = () => {
+      time += 16.7;
+      const moved = gate.ticks();
+      assert.equal(gate.ticks(), moved, 'one answer a frame');
+      const now = queue; queue = []; now.forEach(run => run());
+      if (moved) { ticked++; if (!gate.hold(7, () => { painted++; })) painted++; }
+    };
+    time += 10_000;
+    for (let i = 0; i < 60; i++) frame();
+    assert.equal(ticked, 30); assert.ok(painted >= 29 && painted <= 30, `painted ${painted}`);
+    gate.touch(true); ticked = painted = 0;
+    for (let i = 0; i < 60; i++) frame();
+    assert.equal(ticked, 60); assert.ok(painted >= 59, `painted ${painted}`);
+  }
+});

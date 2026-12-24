@@ -9,6 +9,7 @@ import { restingFrameSkipped } from './gardenRenderQuality';
 export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void, oncePerFrame: boolean) {
   'worklet';
   let lastPaint = 0, lastTouch = clock(), touching = false, held: (() => void) | null = null, waiting = false;
+  let asked = -1, lastTick = 0, tick = true;
   const flush = () => {
     waiting = false;
     if (!held) return;
@@ -32,6 +33,13 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
       held = null;
       lastPaint = now;
       return false;
+    },
+    // Whether the Garden's clocks move on in this frame (useGardenFrame.ts): at rest only as often as it is painted. One
+    // answer for all of them: they are asked one after another within the same frame.
+    ticks() {
+      const now = clock();
+      if (now !== asked) { asked = now; tick = !restingFrameSkipped(now, lastTouch, lastTick, touching); if (tick) lastTick = now; }
+      return tick;
     },
     touch(down: boolean) { touching = down; lastTouch = clock(); },
     moved() { lastTouch = clock(); },
