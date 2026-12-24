@@ -11,18 +11,19 @@ index a3b0e0e..174b455 100644
  #include "GrAHardwareBufferUtils.h"
  #include "OpenGLWindowContext.h"
  #include "gl/Display.h"
-@@ -201,6 +204,16 @@ private:
+@@ -201,6 +204,17 @@ private:
      if (_directContext == nullptr) {
        throw std::runtime_error("GrDirectContexts::MakeGL failed");
      }
 +    // PetalPal: as on iOS (apple/MetalContext.mm), the Garden's textures do not
 +    // fit Skia's default budget, so frames would evict and re-decode them. A
 +    // ceiling that fills on demand, not an allocation: a quarter of the device's
-+    // memory, 256 MB to 1.5 GB (Android phones often have less memory than iPhones).
++    // memory, 256 MB to 1 GB. The whole Garden keeps about 650 MB; above that is only
++    // what an earlier visit left behind, and the oldest of it goes first.
 +    const long pages = sysconf(_SC_PHYS_PAGES), pageSize = sysconf(_SC_PAGESIZE);
 +    if (pages > 0 && pageSize > 0) {
 +      const uint64_t quarter = static_cast<uint64_t>(pages) * static_cast<uint64_t>(pageSize) / 4;
-+      const uint64_t floorBytes = 256ull * 1024 * 1024, ceilingBytes = 1536ull * 1024 * 1024;
++      const uint64_t floorBytes = 256ull * 1024 * 1024, ceilingBytes = 1024ull * 1024 * 1024;
 +      _directContext->setResourceCacheLimit(static_cast<size_t>(std::min(ceilingBytes, std::max(floorBytes, quarter))));
 +    }
    }
