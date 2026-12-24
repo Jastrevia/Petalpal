@@ -215,11 +215,14 @@ Measured with fake data at phone size (390x844, 3x) in Chrome on this Mac, night
 | Script while dragging | 3226 ms | 1185 ms |
 | CanvasKit memory | 550 MB | 128 MB |
 | Frames over 34 ms, processor slowed 4x | 71 | 4 |
+| Shaders compiled again on coming back from the bookhouse (release build) | 84–86 | 0 |
+| Frames over 34 ms while coming back (behind the loading screen) | 11–15 | 8 |
+| Graphics textures while away in the bookhouse | 33 MB | 33 MB |
 | Graphics textures after three leave/return rounds | — | about 640–680 MB, level |
 
 What was done, and where the idea comes from:
 
-- **Shaders are compiled behind the loading screen**, on one graphics context that lives as long as the page. Every remount used to start a new one and compile again under the finger. Same idea as [Flutter's shader warm-up](https://flutter.googlesource.com/mirrors/flutter/+/7462c4a61d3cfc79b3bd690716266f276ad4be28%5E%21).
+- **Shaders are compiled behind the loading screen**, on one graphics context that also waits, without its textures, while another page is open (`openGardenRenderer`). Every remount used to start a new one and compile again under the finger. Same idea as [Flutter's shader warm-up](https://flutter.googlesource.com/mirrors/flutter/+/7462c4a61d3cfc79b3bd690716266f276ad4be28%5E%21).
 - **Pictures are decoded by the browser and kept only on the graphics card** (`rendering/gardenArt.web.ts`), as Flutter web does with texture-source images.
 - **Many small lights are one draw** (sprite sheets, the usual way in game engines): 48 fireflies were 144 circles and 240 computed values a frame, now 3 draws and 4 values; floating petals the same (Android already did). iOS keeps its own drawing until it is measured there.
 - **Skia's web player** (patch, checked pixel by pixel by `skiaWebReplay.test.mjs`) copies a paint only when something changes it, and keeps blurs, filters and picture shaders that do not move.

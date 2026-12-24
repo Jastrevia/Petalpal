@@ -6,7 +6,7 @@ import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 
 import { View } from 'react-native';
 import type { GardenCanvasProps } from './GardenCanvas';
 import { afterNextFrames, createStaticRunHost, StaticRunContext, type GardenCamera, type MakeOffscreen, type SnapshotReach } from './gardenStaticRuns';
-import { GardenWebRenderer, WARM_VIEWS } from './gardenWebRenderer';
+import { closeGardenRenderer, openGardenRenderer, WARM_VIEWS, type GardenWebRenderer } from './gardenWebRenderer';
 import { GardenQualitySelector, frameSample, qualityMode, type QualitySignals, restingFrameSkipped } from './gardenRenderQuality';
 import { ownGardenWebView } from './webCanvasCache';
 import { createFrameGate } from './gardenFrameGate';
@@ -24,7 +24,8 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
   const nativeId = useMemo(() => SkiaViewNativeId.current++, []);
   // The pinned package publishes two declaration paths for the same Skia binding.
   const root = useMemo(() => new SkiaSGRoot(Skia as unknown as ConstructorParameters<typeof SkiaSGRoot>[0], nativeId), [nativeId]);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeRef = useRef(active);
   // eslint-disable-next-line react-hooks/refs -- Garden canvas: the frame loop reads the latest active flag without re-rendering the canvas owner
   activeRef.current = active;
@@ -65,9 +66,16 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
 
   // eslint-disable-next-line react-hooks/immutability -- Garden canvas: the renderer's frame loop owns its local state for the canvas's life
   useLayoutEffect(() => {
-    const canvas = canvasRef.current!;
     const kit = (globalThis as unknown as { CanvasKit: CanvasKit }).CanvasKit;
-    const renderer = new GardenWebRenderer(kit, canvas);
+    // The canvas is not React's: it outlives this page, with its graphics context and compiled shaders (gardenWebRenderer.ts).
+    const renderer = openGardenRenderer(kit, () => {
+      const made = document.createElement('canvas');
+      Object.assign(made.style, { display: 'block', width: '100%', height: '100%', objectFit: 'cover' });
+      return made;
+    });
+    const canvas = renderer.canvas;
+    hostRef.current!.appendChild(canvas);
+    canvasRef.current = canvas;
     let awaitingPicture = false;
     // eslint-disable-next-line react-hooks/immutability -- Garden canvas: hands the live renderer to static-run snapshots (a holder made once in useState)
     runs.snapshotter.current = renderer;
@@ -198,9 +206,9 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
       // Retain the proven root/view ordering: gate late pictures, then root releases images.
       void root.unmount(); releaseView(); disposed = true;
       if (gates.__skiaWebFrameGate === gate) gates.__skiaWebFrameGate = undefined;
-      runs.snapshotter.current = null; renderer.onSurfaceChanged = undefined;
+      runs.snapshotter.current = null;
       picture = null; redrawRef.current = () => {};
-      cancelAnimationFrame(request); observer.disconnect(); renderer.dispose();
+      cancelAnimationFrame(request); observer.disconnect(); canvasRef.current = null; closeGardenRenderer(renderer);
       window.removeEventListener('pointerdown', pointerDown, true);
       window.removeEventListener('pointerup', pointerUp, true);
       window.removeEventListener('pointercancel', pointerUp, true);
@@ -209,5 +217,5 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
     };
   }, [loadStore, nativeId, root, runs]);
   useLayoutEffect(() => { void root.render(<StaticRunContext.Provider value={runs.value}>{children}</StaticRunContext.Provider>); }, [root, runs, children]);
-  return <View style={style}><canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} /></View>;
+  return <View style={style}><div ref={hostRef} style={{ width: '100%', height: '100%' }} /></View>;
 }

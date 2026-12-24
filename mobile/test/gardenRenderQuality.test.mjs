@@ -168,6 +168,23 @@ test('one graphics context lasts the canvas’s whole life: a new size or a paus
   assert.equal(operations.filter(x => x === 'end').length, 1); assert.equal(operations.filter(x => x === 'forget').length, 1);
 });
 
+test('leaving the Garden keeps its compiled shaders for the next visit, gives its textures back, and keeps no more than one', async () => {
+  const { openGardenRenderer, closeGardenRenderer } = load('../gardenWebRenderer');
+  const { kit, operations } = rendererFixture();
+  let lost = false; const removed = [];
+  const makeCanvas = () => { let canvas = null; const context = { MAX_TEXTURE_SIZE: 1, getParameter: () => 8192, isContextLost: () => lost, getExtension: () => null };
+    canvas = { width: 0, height: 0, remove() { removed.push(canvas); }, getContext: () => context }; return canvas; };
+  const contexts = () => operations.filter(x => x === 'context').length, ended = () => operations.filter(x => x === 'end').length;
+  const first = openGardenRenderer(kit, makeCanvas); first.resize('HIGH', retina); closeGardenRenderer(first);
+  assert.equal(operations.filter(x => x[0] === 'budget').at(-1)[1], 0); assert.equal(removed.length, 1); assert.equal(first.canvas.width, 1);
+  const asked = operations.length; await new Promise(done => setTimeout(done, 300)); assert.equal(operations.length, asked + 1, 'asked again once the pictures are gone');
+  const again = openGardenRenderer(kit, makeCanvas); assert.equal(again, first); again.resize('HIGH', retina); assert.equal(contexts(), 1);
+  const friend = openGardenRenderer(kit, makeCanvas); friend.resize('HIGH', retina); assert.notEqual(friend, first); assert.equal(contexts(), 2);
+  closeGardenRenderer(first); closeGardenRenderer(friend); assert.equal(ended(), 1, 'the second one is given up');
+  lost = true;
+  const fresh = openGardenRenderer(kit, makeCanvas); assert.notEqual(fresh, first); assert.equal(ended(), 2, 'a context the browser took away is not reused');
+});
+
 test('a snapshot reaches past the screen on whole device pixels, and never past one texture', () => {
   const { renderer, operations } = rendererFixture(), { reachOnPixels } = load('../gardenStaticRuns');
   renderer.resize('HIGH', { ...retina, dpr: 2.75 });

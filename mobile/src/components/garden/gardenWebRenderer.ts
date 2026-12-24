@@ -23,7 +23,7 @@ export class GardenWebRenderer {
   private scaleX = 1;
   private scaleY = 1;
   onSurfaceChanged?: () => void;
-  constructor(private kit: CanvasKit, private canvas: HTMLCanvasElement) {}
+  constructor(private kit: CanvasKit, readonly canvas: HTMLCanvasElement) {}
   resize(tier: GardenQuality, signals: QualitySignals) {
     if (this.disposed || !signals.width || !signals.height) return false;
     const size = backingSize(tier, signals);
@@ -118,8 +118,18 @@ export class GardenWebRenderer {
     this.onSurfaceChanged?.();
     this.surface.delete();
     this.surface = null;
-    this.context?.setResourceCacheLimitBytes(0);
+    this.freeTextures();
   }
+  freeTextures() { this.context?.setResourceCacheLimitBytes(0); }
+  // The page is left: textures go, the canvas shrinks to nothing, and the compiled shaders wait for the next visit.
+  // False when the browser took the context away meanwhile; it is of no use then.
+  rest() {
+    this.suspend();
+    this.canvas.remove();
+    this.canvas.width = this.canvas.height = 1;
+    return !this.disposed && !!this.context && !this.canvas.getContext('webgl2')?.isContextLost();
+  }
+  get usable() { return !this.disposed && !this.canvas.getContext('webgl2')?.isContextLost(); }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
@@ -129,4 +139,22 @@ export class GardenWebRenderer {
     if (this.handle) (this.kit as CanvasKit & { deleteContext(handle: number): void }).deleteContext(this.handle);
     this.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   }
+}
+
+// One Garden at a time is on screen, so one renderer is kept between visits: coming back from the bookhouse compiled all
+// 84 shaders again. A second Garden open at the same moment makes its own and gives it up when it closes.
+let resting: GardenWebRenderer | null = null;
+export function openGardenRenderer(kit: CanvasKit, makeCanvas: () => HTMLCanvasElement) {
+  const kept = resting;
+  resting = null;
+  if (kept?.usable) return kept;
+  kept?.dispose();
+  return new GardenWebRenderer(kit, makeCanvas());
+}
+export function closeGardenRenderer(renderer: GardenWebRenderer) {
+  renderer.onSurfaceChanged = undefined;
+  if (resting || !renderer.rest()) { renderer.dispose(); return; }
+  resting = renderer;
+  // The page's pictures are let go a little after the page is, and their textures only when the context is asked again.
+  for (const wait of [250, 1000, 4000]) setTimeout(() => { if (resting === renderer) renderer.freeTextures(); }, wait);
 }
