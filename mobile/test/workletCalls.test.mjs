@@ -70,3 +70,30 @@ test('every own function called from a UI-thread callback is a worklet', () => {
   }
   assert.deepEqual([...new Set(problems)], []);
 });
+
+// React Native's own modules live on the JS thread only: `PixelRatio.get()` in a reaction closed the Android app at once.
+test('no UI-thread callback calls a React Native module', () => {
+  const problems = [];
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const m of text.matchAll(HOOK)) {
+      if (m[1].startsWith('.')) continue; // gestures may be built to run on the JS thread; checked above
+      const body = balanced(text, m.index + m[0].length - 1);
+      for (const call of body.matchAll(/(?<![.\w$])(PixelRatio|Dimensions|AppState|Appearance|Keyboard|Linking|Alert|BackHandler)\.\w+\s*\(/g))
+        problems.push(`${path.relative(root, file)}: ${m[1]} calls ${call[1]}`);
+    }
+  }
+  assert.deepEqual([...new Set(problems)], []);
+});
+
+// A worklet's default parameter is not carried to the UI thread: `random = sprayRandom` closed the Android app.
+test('no worklet takes a default from outside itself', () => {
+  const problems = [];
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/function\s+(\w+)\s*\(([^)]*)\)[^{]*\{\s*['"]worklet['"]/g))
+      for (const d of m[2].matchAll(/=\s*([A-Za-z_$][\w$]*)/g))
+        if (!['true', 'false', 'null', 'undefined'].includes(d[1])) problems.push(`${path.relative(root, file)}: ${m[1]} defaults to ${d[1]}`);
+  }
+  assert.deepEqual(problems, []);
+});

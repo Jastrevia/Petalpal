@@ -1,4 +1,6 @@
-import { Group, Rect, Shader, Skia } from '@shopify/react-native-skia';
+import { Group, Rect, Shader, Skia, type SkRuntimeEffect } from '@shopify/react-native-skia';
+import { Platform } from 'react-native';
+import { isBottomSplash, MIST_SOURCE, mistParticles, SPLASH_SOURCE, splashParticles, sprayRandom } from './waterfallSprayParticles';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 // Contact points on compact-r2, not random emitters on the dry cliff faces.
@@ -102,6 +104,13 @@ half4 main(float2 p) {
 }
 `);
 
+// Android: the droplets are worked out once a frame, not once a pixel (waterfallSprayParticles.ts).
+const PARTICLES = Platform.OS === 'android' ? { splash: Skia.RuntimeEffect.Make(SPLASH_SOURCE), mist: Skia.RuntimeEffect.Make(MIST_SOURCE) } : null;
+function ParticleEmitter({ emitter:e, seconds, source }: { emitter: typeof SPRAY_EMITTERS[number]; seconds: SharedValue<number>; source: SkRuntimeEffect }) {
+  const uniforms=useDerivedValue(()=>isBottomSplash(e) ? splashParticles(e,seconds.value,sprayRandom) : mistParticles(e,seconds.value,sprayRandom),[e]);
+  return <Rect x={e.x} y={e.y} width={e.width} height={e.height}><Shader source={source} uniforms={uniforms} /></Rect>;
+}
+
 function Emitter({ emitter:e, seconds, enabled }: {
   emitter: typeof SPRAY_EMITTERS[number]; seconds: SharedValue<number>; enabled: boolean;
 }) {
@@ -114,5 +123,7 @@ function Emitter({ emitter:e, seconds, enabled }: {
 }
 
 export default function WaterfallV2Spray({seconds,enabled}:{seconds:SharedValue<number>;enabled:boolean}) {
+  if (PARTICLES?.splash && PARTICLES.mist && enabled) return <Group>{SPRAY_EMITTERS.map(e=>
+    <ParticleEmitter key={e.seed} emitter={e} seconds={seconds} source={isBottomSplash(e) ? PARTICLES.splash! : PARTICLES.mist!} />)}</Group>;
   return <Group>{SPRAY_EMITTERS.map(e=><Emitter key={e.seed} emitter={e} seconds={seconds} enabled={enabled} />)}</Group>;
 }

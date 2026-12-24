@@ -9,6 +9,7 @@ import { useAuth, type EmailToConnect } from '../services/auth';
 import { accountNameError, passwordError } from '../services/auth/registrationValidation';
 import { ConnectEmailScreen } from './features/AccountRecovery';
 import { LoginPreviewPage } from './auth/LoginPreviewPage';
+import { accountBackTarget, useAndroidBack } from './auth/accountBack';
 import { AccountFrame, AvatarChoice, Check, CornerButton, Field, FooterLinks, LanguageSwitch, Message, PrimaryButton, TextLink } from './auth/AccountPages';
 import { setSignedOutLocale, useSignedOutLocale } from '../services/signedOutLocale';
 import { LEGACY_AVATAR_IDS } from './avatars/avatarArt';
@@ -91,6 +92,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const copy = zh ? COPY.zh : COPY.en;
   const chooseLocale = (next: 'en' | 'zh-Hans') => { setSignedOutLocale(next); rememberDisplayLocale(next); };
 
+  const leaveToGarden = () => { setAccountScreen(false); go('signIn'); if (pathname !== '/') router.replace('/'); };
+  // While something is being sent the key does nothing, like the page's own buttons.
+  useAndroidBack(auth.phase === 'signedOut' && !auth.loading && accountScreen ? () => {
+    if (working || invitationSignIn) return;
+    if (connecting) { setConnecting(false); return; }
+    const target = accountBackTarget(mode);
+    if (target === 'garden') leaveToGarden(); else go(target);
+  } : null);
+
   if (auth.phase === 'signedIn' && auth.session) {
     if (!reveal || mode !== 'forgotName') return <>{children}</>;
     const user = auth.experience?.user ?? auth.session.user;
@@ -106,7 +116,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const overGarden = (page: ReactNode) => guestMode ? <GuestContext.Provider value={guest}><View style={{ flex: 1 }}>
     {children}{page ? <View style={StyleSheet.absoluteFill}>{page}</View> : null}</View></GuestContext.Provider> : page;
   if (guestMode && !accountScreen) return overGarden(null);
-  const leaveToGarden = () => { setAccountScreen(false); go('signIn'); if (pathname !== '/') router.replace('/'); };
   const backToGarden = auth.phase === 'signedOut' && !working
     ? <CornerButton label={copy.backToGarden} icon="back" onPress={leaveToGarden} /> : null;
   // Signed out, the sign-in (invitation) page comes first, with the English | 中文 switch at its top right; Create

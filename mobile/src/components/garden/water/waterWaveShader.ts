@@ -27,8 +27,8 @@ float4 wwPhases(float2 p,float t) {
     dot(p,float2(0.031,0.057))+b*5.5-a*1.8-t*1.61+1.1
   );
 }
-float2 waterRefraction(float2 p,float t) {
-  float4 phase=wwPhases(p,t);
+// The phases cost two noise fields; a shader that needs them twice passes them in.
+float2 waterRefractionAt(float2 p,float t,float4 phase) {
   // Three displacement scales, without changing the approved light field.
   // Large: very soft 11/13-second breathing, roughly 430-530 screen px wide.
   float2 broadPhase=float2((phase.x+t*0.67)*0.32-t*0.483,
@@ -67,8 +67,8 @@ float2 waterRefraction(float2 p,float t) {
   // to 3.84 px at the normal 0.4089 Garden fit. No discontinuous phase resets.
   return offset*min(1.0,9.4/max(length(offset),0.001));
 }
-float waterWaveLight(float2 p,float t) {
-  float4 phase=wwPhases(p,t);
+float2 waterRefraction(float2 p,float t) { return waterRefractionAt(p,t,wwPhases(p,t)); }
+float waterWaveLightAt(float2 p,float4 phase) {
   // Signed, bounded normal response of the same surface. Use at low gain;
   // do not threshold this into crests or add white contour/caustic lines.
   // Broad waves move the floor, but contribute little direct illumination.

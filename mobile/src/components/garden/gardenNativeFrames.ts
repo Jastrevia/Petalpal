@@ -1,4 +1,5 @@
 import { runOnUI } from 'react-native-reanimated';
+import { Platform } from 'react-native';
 import { createFrameGate } from './gardenFrameGate';
 
 export { createFrameGate } from './gardenFrameGate';
@@ -12,12 +13,30 @@ const uiGlobal = () => {
 };
 
 export function installFrameGate(gardenId: number) {
+  const oncePerFrame = Platform.OS === 'android';
   runOnUI(() => {
     'worklet';
-    uiGlobal().__skiaFrameGate = createFrameGate(gardenId, () => uiGlobal()._getAnimationTimestamp(), run => uiGlobal().requestAnimationFrame(run));
+    uiGlobal().__skiaFrameGate = createFrameGate(gardenId, () => uiGlobal()._getAnimationTimestamp(), run => uiGlobal().requestAnimationFrame(run), oncePerFrame);
   })();
 }
 export function removeFrameGate() { runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate = undefined; })(); }
-export function noteGardenTouch(down: boolean) { runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate?.touch(down); })(); }
+let touching = false;
+export function noteGardenTouch(down: boolean) { touching = down; runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate?.touch(down); })(); }
 // The camera moving, by a gesture or on its own, counts as being touched.
 export function noteGardenMotion() { 'worklet'; uiGlobal().__skiaFrameGate?.moved(); }
+
+// Android: what the Garden throws away while it runs (each frame's values, and the whole drawing list whenever an
+// animal changes what it is doing) holds native memory that Hermes counts too low, so it put off clearing it: in four
+// minutes the painting thread's own heap went from 8 to 120 MB on a Kirin 990. Asking for a collection now and then
+// keeps it at 5 to 20. It takes that thread about 10 ms, inside one resting frame, and never happens under a finger.
+const CLEAN_EVERY_MS = 20_000;
+const collect = () => { 'worklet'; (globalThis as unknown as { gc?: () => void }).gc?.(); };
+export function keepGardenMemoryLevel() {
+  if (Platform.OS !== 'android') return () => {};
+  const timer = globalThis.setInterval(() => {
+    if (touching) return;
+    collect();
+    runOnUI(collect)();
+  }, CLEAN_EVERY_MS);
+  return () => globalThis.clearInterval(timer);
+}

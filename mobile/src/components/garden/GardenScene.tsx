@@ -159,7 +159,6 @@ import { type WaterfallVersion } from './waterfallV2Placement';
 import SurfaceRippleLayer from './water/SurfaceRippleLayer';
 import FloatingPetalLayer from './water/FloatingPetalLayer';
 import GardenWaterField from './water/GardenWaterField';
-import GardenSubmergedRocks from './water/GardenSubmergedRocks';
 import WaterfallImpactUnderlay from './water/WaterfallImpactUnderlay';
 import FishLayer, { type FishDensity, type FishMotionPreset } from './water/FishLayer';
 import LotusLayer, { type LotusRenderMode, type LotusOccluder, type LotusOccluderListener } from './water/LotusLayer';
@@ -651,6 +650,8 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       if (cameraY.value !== next.y) cameraY.value = next.y;
       if (cameraZoom.value !== next.zoom) cameraZoom.value = next.zoom;
     }, [viewport.width, viewport.height, fit, baseX, baseY]);
+  const petalZoom = useMemo(() => ({ value: cameraZoom, widest: fit > 0 ? Math.max(viewport.width / GARDEN_WORLD_BOUNDS.width, viewport.height / GARDEN_WORLD_BOUNDS.height) / fit : 1 }),
+    [cameraZoom, fit, viewport.width, viewport.height]);
   const maximumCameraZoom = Math.max(3, fit > 0 ? Math.max(viewport.width / GARDEN_WORLD_BOUNDS.width, viewport.height / GARDEN_WORLD_BOUNDS.height) / fit * 3 : 3);
   // How many times the camera has been put back to the whole view; the tour frames its target again after each.
   const [cameraResets, setCameraResets] = useState(0);
@@ -1701,8 +1702,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
               <GardenProfile name="Water field" enabled={perf.Water}><GardenWaterField flow={surfaceFlow} weather={waterWeather} image={calmBaseImage} active={worldActive && perf.WaterAnimation} animated={waterRipplesVisible && perf.WaterAnimation} /></GardenProfile>
             )}
 
-            {/* Approved receiving-water floor/contact, below fish and all terrain. */}
-            {perf.Water && waterBaseVisible && <GardenSubmergedRocks flow={surfaceFlow} />}
+            {/* The water field also draws the submerged stones: approved receiving-water floor/contact, below fish and all terrain. */}
           </Group>
           {perf.Water && waterBaseVisible && perf.Land && shoreRun}
           <Group transform={cameraTransform}>
@@ -1725,7 +1725,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             /></GardenProfile>
 
             {/* Sparse floating petals sit on the surface, below lotus and terrain. */}
-            {perf.Water && waterBaseVisible && <FloatingPetalLayer flow={surfaceFlow} fit={fit} impactPlacement={waterfallImpactPlacement} />}
+            {perf.Water && waterBaseVisible && <FloatingPetalLayer flow={surfaceFlow} fit={fit} zoom={petalZoom} impactPlacement={waterfallImpactPlacement} />}
 
             {/* 5. Waterfall Impact Underlay (disturbed turquoise water & wake, above fish/ripples, below lotus/land/landmarks) */}
             <GardenProfile name="Impact underlay" enabled={perf.Waterfall}><WaterfallImpactUnderlay

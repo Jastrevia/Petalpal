@@ -85,7 +85,7 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
     // left alone paints only 30 of them: half the recordings were thrown away, and recording is the main script
     // cost at rest. Our patch to Skia's web container asks this gate first (patches/@shopify+react-native-skia),
     // as the native one does; a held frame is recorded on the next animation frame, with the newest values.
-    const gate = createFrameGate(nativeId, () => performance.now(), run => { requestAnimationFrame(run); });
+    const gate = createFrameGate(nativeId, () => performance.now(), run => { requestAnimationFrame(run); }, false);
     const gates = globalThis as unknown as { __skiaWebFrameGate?: typeof gate };
     gates.__skiaWebFrameGate = gate;
     let gated = false;
@@ -122,7 +122,20 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
       getSize: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }), redraw,
       makeImageSnapshot: (rect?: SkRect) => { if (picture) renderer.draw(picture); return renderer.makeImageSnapshot(rect); } });
     const releaseView = ownGardenWebView(api, nativeId);
-    const resize = () => { if (!disposed && !pointers.size && activeRef.current && document.visibilityState === 'visible') { renderer.resize(tier, signals()); redraw(); } };
+    // A window or fold can change size while a panel covers the Garden and it is paused. Its last frame was then
+    // stretched to the new shape until the panel closed, so a paused Garden repaints for a moment after a resize:
+    // long enough for the scene to lay itself out again and record the new picture.
+    let repaintUntil = 0;
+    const resize = () => {
+      if (disposed || pointers.size) return;
+      if (!activeRef.current) { repaintUntil = performance.now() + 600; dirty = true; return; }
+      if (document.visibilityState === 'visible') { renderer.resize(tier, signals()); redraw(); }
+    };
+    const repaintPaused = () => {
+      if (!dirty || !picture || awaitingPicture) return;
+      renderer.resize(tier, signals());
+      if (!awaitingPicture && renderer.draw(picture)) dirty = false;
+    };
     const pointerDown = (event: PointerEvent) => { lastTouch = performance.now(); gate.touch(true); pointers.add(event.pointerId); selector.resetSamples(); frames = []; draws = []; previous = 0; };
     const pointerUp = (event: PointerEvent) => { lastTouch = performance.now(); pointers.delete(event.pointerId); gate.touch(pointers.size > 0); if (!pointers.size) resize(); };
     const resetTiming = () => { frames = []; draws = []; previous = 0; windowStart = performance.now(); selector.resetSamples(); pointers.clear(); };
@@ -153,7 +166,8 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
             ...sample, heapMiB: (kit as CanvasKit & { HEAPU8: Uint8Array }).HEAPU8.byteLength / 1048576 });
           frames = []; draws = []; windowStart = now;
         }
-      } else { renderer.suspend(); resetTiming(); }
+      } else if (now < repaintUntil && document.visibilityState === 'visible') { repaintPaused(); resetTiming(); }
+      else { renderer.suspend(); resetTiming(); }
       request = requestAnimationFrame(tick);
     };
     resize(); request = requestAnimationFrame(tick);
@@ -172,5 +186,5 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
     };
   }, [nativeId, root]);
   useLayoutEffect(() => { void root.render(<StaticRunContext.Provider value={runs.value}>{children}</StaticRunContext.Provider>); }, [root, runs, children]);
-  return <View style={style}><canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%' }} /></View>;
+  return <View style={style}><canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} /></View>;
 }

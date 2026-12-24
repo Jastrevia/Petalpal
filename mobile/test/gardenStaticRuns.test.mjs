@@ -68,14 +68,14 @@ test('at the widest view one snapshot covers every place a phone can drag to, wi
   for (const [width, height] of [[393, 852], [430, 932], [375, 667], [852, 393]]) {
     const zoom = Math.max(width / BOUNDS.width, height / BOUNDS.height), r = range(width, height, zoom);
     for (const x of [r.minX, (r.minX + r.maxX) / 2 + .37, r.maxX]) for (const y of [r.minY, r.maxY]) {
-      const taken = { x, y, zoom }, reach = planSnapshotReach(taken, width, height, BOUNDS);
+      const taken = { x, y, zoom }, reach = planSnapshotReach(taken, width, height, BOUNDS, SNAPSHOT_SCREENS);
       assert.ok((width + reach.left + reach.right) * (height + reach.top + reach.bottom) <= SNAPSHOT_SCREENS * width * height);
       for (const value of Object.values(reach)) assert.ok(Number.isInteger(value) && value >= 0);
       for (const to of [r.minX, r.maxX, Math.min(r.maxX, x + 60.25)]) for (const toY of [r.minY, r.maxY]) {
         const left = snapshotReachAt(taken, reach, { x: to, y: toY, zoom });
         assert.ok(left, `${width}x${height}: still covered`);
         // Having slid there, the same snapshot is as good as a new one: nothing is taken again.
-        assert.ok(snapshotStillBest(left, planSnapshotReach({ x: to, y: toY, zoom }, width, height, BOUNDS)));
+        assert.ok(snapshotStillBest(left, planSnapshotReach({ x: to, y: toY, zoom }, width, height, BOUNDS, SNAPSHOT_SCREENS)));
       }
     }
   }
@@ -83,11 +83,11 @@ test('at the widest view one snapshot covers every place a phone can drag to, wi
 
 test('zoomed in, the budget is kept and shared around the screen, more on the side with room', () => {
   const width = 393, height = 852, zoom = 1.2, r = range(width, height, zoom);
-  const middle = planSnapshotReach({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2, zoom }, width, height, BOUNDS);
+  const middle = planSnapshotReach({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2, zoom }, width, height, BOUNDS, SNAPSHOT_SCREENS);
   assert.ok((width + middle.left + middle.right) * (height + middle.top + middle.bottom) <= SNAPSHOT_SCREENS * width * height);
   assert.ok(middle.left >= width * .2 && middle.top >= height * .2, 'no less than the old fifth of a screen');
   assert.ok(Math.abs(middle.left - middle.right) <= 1 && Math.abs(middle.top - middle.bottom) <= 1);
-  const corner = planSnapshotReach({ x: r.maxX, y: r.maxY, zoom }, width, height, BOUNDS);
+  const corner = planSnapshotReach({ x: r.maxX, y: r.maxY, zoom }, width, height, BOUNDS, SNAPSHOT_SCREENS);
   assert.ok(corner.left <= 1 && corner.top <= 1 && corner.right > middle.right && corner.bottom > middle.bottom);
 });
 
@@ -99,4 +99,21 @@ test('a snapshot stops covering past its reach or at another zoom, and is then t
   assert.equal(snapshotReachAt(taken, reach, { ...taken, zoom: 1.21 }), null);
   assert.equal(snapshotStillBest(null, reach), false);
   assert.equal(snapshotStillBest(snapshotReachAt(taken, reach, { x: -60, y: -50, zoom: 1.2 }), reach), false, 'off centre: taken again at rest');
+});
+
+test('a pinch scales the snapshot only while it fills the screen, and every spot stays under the fingers', () => {
+  const { snapshotStandsIn } = load('../gardenStaticRuns'), width = 360, height = 800;
+  const zoom = Math.max(width / BOUNDS.width, height / BOUNDS.height), r = range(width, height, zoom);
+  const taken = { x: (r.minX + r.maxX) / 2, y: r.minY, zoom }, reach = planSnapshotReach(taken, width, height, BOUNDS, 2.7);
+  for (const x of [r.minX, r.maxX]) assert.ok(snapshotReachAt(taken, reach, { x, y: r.maxY, zoom }), 'a 20:9 phone holds the whole Garden');
+  const at = (scale, focus = 180) => ({ x: focus - (focus - taken.x) * scale, y: 400 - (400 - taken.y) * scale, zoom: zoom * scale });
+  const camera = at(1.3), shown = snapshotStandsIn(taken, reach, camera, width, height);
+  assert.ok(shown);
+  // World point (900, 500) lies where the live layers would draw it.
+  for (const [axis, world] of [['x', 900], ['y', 500]])
+    assert.ok(Math.abs((world * taken.zoom + taken[axis]) * shown.scale + shown[axis] - (world * camera.zoom + camera[axis])) < 1e-6);
+  assert.equal(snapshotStandsIn(taken, reach, at(1.4), width, height), null, 'never enlarged far');
+  const near = { x: -900, y: -400, zoom: 1 }, tight = { left: 50, right: 50, top: 80, bottom: 80 };
+  assert.equal(snapshotStandsIn(near, tight, { x: 180 - 1080 * .7, y: 400 - 800 * .7, zoom: .7 }, width, height), null, 'zooming out past its edge draws the layers');
+  assert.equal(snapshotStillBest(snapshotReachAt(taken, reach, camera), reach), false, 'at rest a sharp one is taken');
 });

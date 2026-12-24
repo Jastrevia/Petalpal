@@ -3,7 +3,10 @@ import { restingFrameSkipped } from './gardenRenderQuality';
 // Shared by native (gardenNativeFrames.ts) and web (GardenCanvas.web.tsx). The app's canvas belongs to Skia, which paints whenever an animated value changes. Our patch to its
 // container asks this gate first (patches/@shopify+react-native-skia), so a Garden left alone paints at
 // 30 frames a second, as on the web. A frame held back is painted next, so the last one is never lost.
-export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void) {
+// `oncePerFrame` (Android): a drag moves the camera while the phone hands out touches, then the Garden's clock ticks in the
+// same frame, and each used to paint the whole Garden: 32 frames a second on a phone that can show 60. There every
+// paint waits for the frame's animation step, which draws the newest state once, touches of that same frame included.
+export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void, oncePerFrame: boolean) {
   'worklet';
   let lastPaint = 0, lastTouch = clock(), touching = false, held: (() => void) | null = null, waiting = false;
   const flush = () => {
@@ -21,7 +24,7 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
     hold(id: number, paint: () => void) {
       if (id !== gardenId) return false;
       const now = clock();
-      if (restingFrameSkipped(now, lastTouch, lastPaint, touching)) {
+      if (oncePerFrame || restingFrameSkipped(now, lastTouch, lastPaint, touching)) {
         held = paint;
         if (!waiting) { waiting = true; nextFrame(flush); }
         return true;

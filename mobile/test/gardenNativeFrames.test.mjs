@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
-const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native-reanimated': { runOnUI: run => run } });
+const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } });
 const { createFrameGate } = load('../gardenNativeFrames');
 
 const setup = () => {
   let time = 100_000; const queue = [], painted = [];
-  const gate = createFrameGate(7, () => time, run => queue.push(run));
+  const gate = createFrameGate(7, () => time, run => queue.push(run), false);
   const frame = name => { time += 16.7; queue.splice(0).forEach(run => run()); if (!gate.hold(7, () => painted.push(name))) painted.push(name); };
   return { gate, frame, painted, advance: ms => { time += ms; }, runQueued: () => queue.splice(0).forEach(run => run()), queue };
 };
@@ -51,4 +51,34 @@ test('the last frame before everything stops is still painted', () => {
   advance(20);
   runQueued();
   assert.deepEqual(painted, ['last']);
+});
+
+test('on Android a touch and the clock in one frame paint once, with the touch already in it', () => {
+  let time = 100_000, queue = [], camera = 0;
+  const painted = [], gate = createFrameGate(7, () => time, run => queue.push(run), true), paint = () => painted.push(camera);
+  gate.touch(true);
+  for (let i = 1; i <= 30; i++) {
+    time += 16.7;
+    camera = i; gate.moved(); gate.hold(7, paint);                             // the touch, before the frame's animation step
+    const now = queue; queue = []; now.forEach(run => run()); gate.hold(7, paint); // the animation step, then the clock's repaint
+  }
+  assert.deepEqual(painted, Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.equal(gate.hold(8, () => {}), false, 'other canvases are never held');
+});
+
+test('Android clears what the Garden threw away on both threads, never under a finger', () => {
+  // As the module sees them: the timer it sets, and Hermes' own collection.
+  let tick = null, collections = 0;
+  const scope = { gc: () => { collections++; }, setInterval: run => { tick = run; return 1; }, clearInterval: () => { tick = null; } };
+  const { keepGardenMemoryLevel, noteGardenTouch } = loadPlantingModules(undefined, undefined, undefined, true, {
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+  const stop = keepGardenMemoryLevel();
+  tick();
+  assert.equal(collections, 2);
+  noteGardenTouch(true); tick();
+  assert.equal(collections, 2);
+  noteGardenTouch(false); tick();
+  assert.equal(collections, 4);
+  stop();
+  assert.equal(tick, null);
 });

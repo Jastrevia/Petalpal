@@ -30,16 +30,16 @@ export type SnapshotReach = { left: number; right: number; top: number; bottom: 
 export const SNAPSHOT_SCREENS = 2.5;
 // `camera` is the scene's own transform (its zoom is the full scale), `bounds` the Garden in world units.
 export function planSnapshotReach(camera: GardenCamera, width: number, height: number,
-  bounds: { x: number; y: number; width: number; height: number }): SnapshotReach {
+  bounds: { x: number; y: number; width: number; height: number }, screens: number): SnapshotReach {
   'worklet';
   // One point more than the camera can travel, so rounding never leaves the last point uncovered.
   const want = (travel: number) => Math.ceil(Math.max(0, travel)) + 1;
   const left = want(-bounds.x * camera.zoom - camera.x), right = want(camera.x - (width - (bounds.x + bounds.width) * camera.zoom));
   const top = want(-bounds.y * camera.zoom - camera.y), bottom = want(camera.y - (height - (bounds.y + bounds.height) * camera.zoom));
-  const area = SNAPSHOT_SCREENS * width * height;
+  const area = screens * width * height;
   let extraX = left + right, extraY = top + bottom;
   if ((width + extraX) * (height + extraY) > area) {
-    extraY = Math.min(extraY, Math.floor(height * (Math.sqrt(SNAPSHOT_SCREENS) - 1)));
+    extraY = Math.min(extraY, Math.floor(height * (Math.sqrt(screens) - 1)));
     extraX = Math.max(0, Math.min(extraX, Math.floor(area / (height + extraY) - width)));
     extraY = Math.max(0, Math.min(top + bottom, Math.floor(area / (width + extraX) - height)));
   }
@@ -59,6 +59,17 @@ export function snapshotReachAt(taken: GardenCamera, reach: SnapshotReach, camer
   const left = reach.left - dx, right = reach.right + dx, top = reach.top - dy, bottom = reach.bottom + dy;
   // Half a point to spare: the slide lands on whole device pixels.
   return left >= .5 && right >= .5 && top >= .5 && bottom >= .5 ? { left, right, top, bottom } : null;
+}
+// While fingers pinch, a snapshot taken at a nearby zoom can stand in, scaled: `scale`, or null when it does not fill the
+// screen or would be enlarged too far. The sharp one is taken as soon as the camera rests.
+const MOST_ENLARGED = 1.35, MOST_REDUCED = 0.6;
+export function snapshotStandsIn(taken: GardenCamera, reach: SnapshotReach, camera: GardenCamera, width: number, height: number) {
+  'worklet';
+  const scale = camera.zoom / taken.zoom;
+  if (!(scale >= MOST_REDUCED && scale <= MOST_ENLARGED)) return null;
+  const x = camera.x - taken.x * scale, y = camera.y - taken.y * scale;
+  return x - reach.left * scale <= 0 && x + (width + reach.right) * scale >= width
+    && y - reach.top * scale <= 0 && y + (height + reach.bottom) * scale >= height ? { x, y, scale } : null;
 }
 // True when a new snapshot here would reach no further than the one held, so taking it would be wasted work.
 export function snapshotStillBest(left: SnapshotReach | null, plan: SnapshotReach) {
