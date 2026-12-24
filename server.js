@@ -141,7 +141,6 @@ import http from "http";
 import { Server } from "socket.io";
 import {
   authenticateRequest,
-  endFirebaseSessions,
   issueFirebaseSignInToken,
   signedInRecently,
   authenticateSocket,
@@ -157,6 +156,7 @@ import {
   PASSWORD_RULE, spendPasswordTime, usernameProblem, validNewPassword, verifyPassword
 } from "./lib/accounts.js";
 import { deleteFirebaseUser } from "./lib/firebase-admin.js";
+import { endSessions } from "./lib/session-ender.js";
 import { firebaseRelay } from "./lib/firebase-relay.js";
 import { verifyFirebaseIdToken, findFirebaseUserByEmail } from './lib/firebase-admin.js';
 import { createNativeSecurityHarnessBridge, nativeSecurityHarnessRouter, assertNativeTestDeletion } from './lib/native-security-harness.js';
@@ -1333,8 +1333,8 @@ app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyField
     if (!existing || endOtherSessions !== true) return res.json({ hasPassword: true });
     try {
       // The token first: if it cannot be made, this device keeps its sign-in too.
-      const signInToken = await issueFirebaseSignInToken(req.auth.firebaseUid);
-      await endFirebaseSessions(req.auth.firebaseUid);
+      const before = new Date(), signInToken = await issueFirebaseSignInToken(req.auth.firebaseUid);
+      await endSessions(req.auth.firebaseUid, before);
       return res.json({ hasPassword: true, signInToken });
     } catch (error) {
       // The new password is saved either way; only the other sign-ins stay until they are ended by hand.

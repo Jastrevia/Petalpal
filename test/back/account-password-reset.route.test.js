@@ -3,7 +3,8 @@ import test from "node:test";
 
 import prisma from "../../lib/prisma.js";
 import { hashPassword, verifyPassword } from "../../lib/accounts.js";
-import { setFirebaseSessionEnderForTests, setFirebaseSignInTokenIssuerForTests, setFirebaseTokenVerifierForTests } from "../../lib/auth.js";
+import { setSessionEnderForTests } from "../../lib/session-ender.js";
+import { setFirebaseSignInTokenIssuerForTests, setFirebaseTokenVerifierForTests } from "../../lib/auth.js";
 import { app } from "../../server.js";
 
 // A forgotten password is set again only through the account's email: a reset link, then a
@@ -72,11 +73,11 @@ test("replacing a password ends every other sign-in, and this device carries on"
   prisma.accountPassword.findUnique = async () => (hash ? { hash } : null);
   prisma.accountPassword.upsert = async ({ update }) => { hash = update.hash; };
   setFirebaseTokenVerifierForTests(async () => ({ uid: "fb1", firebase: { sign_in_provider: "custom" } }));
-  setFirebaseSessionEnderForTests(async uid => { ended.push(uid); });
+  setSessionEnderForTests(async uid => { ended.push(uid); });
   setFirebaseSignInTokenIssuerForTests(async uid => issuer(uid));
   t.after(() => {
     prisma.user.findUnique = originals.user; prisma.accountPassword.findUnique = originals.find; prisma.accountPassword.upsert = originals.upsert;
-    setFirebaseTokenVerifierForTests(); setFirebaseSessionEnderForTests(); setFirebaseSignInTokenIssuerForTests();
+    setFirebaseTokenVerifierForTests(); setSessionEnderForTests(); setFirebaseSignInTokenIssuerForTests();
   });
   const change = async body => { const response = await fetch(`${url}/auth/password`, { method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: "Bearer t" }, body: JSON.stringify(body) }); return [response.status, await response.json()]; };
