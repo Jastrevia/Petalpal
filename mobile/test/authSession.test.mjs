@@ -359,6 +359,10 @@ test('Phase 1 auth gate: guest Garden, create account (name and password), welco
   assert.equal(field(tree, 'Password').props.secret, true); assert.equal(field(tree, 'Confirm Password').props.secret, true);
   assert.ok(byId(tree, 'forgot-password')); assert.ok(byId(tree, 'forgot-username'));
   assert.equal(nodes(tree).find((n) => n.type === 'AccountFrame').props.left.props.label, 'Back to the Garden');
+  // With nothing typed the button still answers, and says what is missing.
+  assert.ok(!byId(tree, 'create-account').props.disabled);
+  byId(tree, 'create-account').props.onPress(); tree = hooks.render();
+  assert.match(nodes(tree).find((n) => n.type === 'Message').props.text, /4–20/);
   // The rules are checked before the welcome page: a bad name, a weak password, two different passwords.
   field(tree, 'Account Name').props.onChangeText('ab'); field(tree, 'Password').props.onChangeText('petals2026');
   field(tree, 'Confirm Password').props.onChangeText('petals2026'); tree = hooks.render();

@@ -223,7 +223,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     <Field label={copy.confirm} icon="lock" narrow secret value={confirm} onChangeText={setConfirm} editable={!working}
       autoComplete="new-password" placeholder={copy.confirmPlaceholder} onSubmitEditing={next} />
     {feedback}
-    <PrimaryButton label={copy.create} disabled={working || !name.trim() || !password || !confirm} onPress={next} testID="create-account" />
+    {/* Never greyed out for an empty field: it may be scrolled out of sight, and pressing says which one is missing. */}
+    <PrimaryButton label={copy.create} disabled={working} onPress={next} testID="create-account" />
     {forgotLinks}
     <View style={styles.policy}><PrivacyLinks /></View>
   </AccountFrame>);
