@@ -18,7 +18,7 @@ function setup({ google = true, relay = 200, saved = null }) {
     store: { getItem: async () => kept.value, setItem: async (_key, value) => { kept.value = value; } },
     send: async (url, options) => {
       calls.push([options.method, url, options]);
-      if (url.startsWith('https://server.test')) return new Response('{}', { status: net.relay });
+      if (new URL(url).host === 'server.test') return new Response('{}', { status: net.relay });
       if (!net.google) throw new TypeError('Network request failed');
       return new Response('{}', { status: 200 });
     },

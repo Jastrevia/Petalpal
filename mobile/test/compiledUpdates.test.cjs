@@ -21,7 +21,7 @@ test('no compiled component updates an imported counter', () => {
     if (!updates.length) continue;
     const code = compile(source, file);
     for (const update of updates) {
-      const name = update[0].replace(/\s*(\+\+|--|[-+*/]=)$/, '').replace(/[$.]/g, '\\$&');
+      const name = update[0].replace(/\s*(\+\+|--|[-+*/]=)$/, '').replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
       if (new RegExp(`${name} = `).test(code)) found.push(`${path.relative(root, file)}: ${update[0]}`);
     }
   }
