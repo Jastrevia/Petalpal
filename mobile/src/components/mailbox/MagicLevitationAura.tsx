@@ -122,18 +122,12 @@ const styles = StyleSheet.create({
     width: 190,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(250, 228, 170, 0.38)',
     ...Platform.select({
-      ios: {
-        shadowColor: '#FFE5A3',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.6,
-        shadowRadius: 18,
-      },
-      android: {
-        elevation: 4,
+      default: {
+        experimental_backgroundImage: 'radial-gradient(ellipse at 50% 50%, rgba(250, 228, 170, 0.75) 0%, rgba(250, 228, 170, 0.30) 40%, rgba(250, 228, 170, 0) 70%)',
       },
       web: {
+        backgroundColor: 'rgba(250, 228, 170, 0.38)',
         filter: 'blur(14px)',
         boxShadow: '0 0 28px rgba(250, 228, 170, 0.55)',
       },
@@ -144,18 +138,12 @@ const styles = StyleSheet.create({
     width: 250,
     height: 70,
     borderRadius: 35,
-    backgroundColor: 'rgba(180, 230, 195, 0.22)',
     ...Platform.select({
-      ios: {
-        shadowColor: '#B4E6C3',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0.45,
-        shadowRadius: 24,
-      },
-      android: {
-        elevation: 3,
+      default: {
+        experimental_backgroundImage: 'radial-gradient(ellipse at 50% 50%, rgba(180, 230, 195, 0.5) 0%, rgba(180, 230, 195, 0.20) 40%, rgba(180, 230, 195, 0) 70%)',
       },
       web: {
+        backgroundColor: 'rgba(180, 230, 195, 0.22)',
         filter: 'blur(22px)',
         boxShadow: '0 0 40px rgba(180, 230, 195, 0.35)',
       },
@@ -169,9 +157,6 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 0 },
         shadowOpacity: 0.8,
         shadowRadius: 3,
-      },
-      android: {
-        elevation: 2,
       },
       web: {
         boxShadow: '0 0 4px rgba(255, 255, 255, 0.8)',

@@ -84,10 +84,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: 'rgba(255, 215, 95, 0.16)',
     ...Platform.select({
       web: {
+        backgroundColor: 'rgba(255, 215, 95, 0.16)',
         filter: 'blur(2px)',
+      },
+      default: {
+        experimental_backgroundImage: 'radial-gradient(circle at 50% 50%, rgba(255, 215, 95, 0.55) 0%, rgba(255, 215, 95, 0.18) 45%, rgba(255, 215, 95, 0) 70%)',
       },
     }),
   },

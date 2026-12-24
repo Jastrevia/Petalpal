@@ -1302,10 +1302,10 @@ const styles = StyleSheet.create({
 
       },
 
+      // `backgroundImage` and `filter` are the web's: a flat colour here showed as a box with hard sides.
       default: {
-
-        backgroundColor: 'rgba(255, 175, 45, 0.14)',
-
+        experimental_backgroundImage:
+          'radial-gradient(ellipse at 50% 100%, rgba(255, 175, 45, 0.30) 0%, rgba(255, 160, 40, 0.11) 38%, rgba(255, 160, 40, 0) 70%)',
       },
 
     }),
@@ -1537,8 +1537,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
 
     gap: 8,
-
-    marginRight: Platform.OS === 'web' ? 140 : 68,
 
     zIndex: 25,
 

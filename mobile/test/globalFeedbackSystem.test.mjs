@@ -190,7 +190,8 @@ test('MailboxPage delegates to global trigger and prevents duplicate buttons', (
   const content = fs.readFileSync(mailboxPath, 'utf8');
 
   // Must not render duplicate HelpFeedbackTrigger inside MailboxPage JSX
-  assert.ok(content.includes('marginRight: Platform.OS === \'web\' ? 140 : 68'), 'Must offset topRightActions for global trigger');
+  // The panel opens from Me now and has no button of its own: room kept for one pushed the letter button onto the title.
+  assert.ok(!/topRightActions: \{[^}]*marginRight/.test(content), 'Must not keep room for the button that is gone');
   assert.ok(content.includes('HelpFeedbackTrigger and HelpFeedbackPanel are now globally mounted'), 'Must document global delegation');
 });
 

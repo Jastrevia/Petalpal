@@ -485,6 +485,7 @@ export const OpenReadEnvelope = memo(function OpenReadEnvelope({
   const pocketHeight = isPeekingBehind ? Math.round(envelopeHeight * 0.62) : 98;
   const paperSheetWidth = width - 18;
   const paperSheetHeight = isPeekingBehind ? envelopeHeight * 0.72 : 115;
+  // (clipPath is the web's: the phones draw both flaps as border triangles.)
   const flapHeight = isPeekingBehind ? 36 : 48;
 
   return (
@@ -522,6 +523,7 @@ export const OpenReadEnvelope = memo(function OpenReadEnvelope({
                 backgroundImage:
                   'linear-gradient(to top, rgba(160, 130, 90, 0.22) 0%, rgba(255, 255, 255, 0.40) 100%)',
               },
+              default: { backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 0, borderLeftWidth: width / 2, borderRightWidth: width / 2, borderBottomWidth: flapHeight, borderBottomColor: tone.flapBg },
             }),
           },
         ]}
@@ -737,6 +739,7 @@ export const ClosedUnreadEnvelope = memo(function ClosedUnreadEnvelope({
                 transformOrigin: 'top center',
                 transition: 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
               },
+              default: { backgroundColor: 'transparent', borderColor: 'transparent', borderWidth: 0, borderLeftWidth: width / 2, borderRightWidth: width / 2, borderTopWidth: flapHeight, borderTopColor: tone.flapBg },
             }),
           },
         ]}
