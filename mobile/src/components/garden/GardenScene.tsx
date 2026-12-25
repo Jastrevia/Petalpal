@@ -59,7 +59,7 @@ import {DEFAULT_ISOLATION,type GardenIsolation,runtimeAudit} from './performance
 import { productionQARecords } from './planting/productionGrowthQAData';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { GardenLoadingOverlay } from './loading/GardenLoadingOverlay';
+import { GardenLoadingOverlay, WhenGardenShown } from './loading/GardenLoadingOverlay';
 import { createGardenLoadStore } from './loading/gardenReadiness';
 import Canvas from './GardenCanvas';
 import PlantingRegionOverlay from './planting/PlantingRegionOverlay';
@@ -2590,7 +2590,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
           />
         )
       )}
-      {renderOverlay && !readOnly ? renderOverlay(cameraApi) : null}
+      {renderOverlay && !readOnly ? <WhenGardenShown store={loadStore}>{() => renderOverlay(cameraApi)}</WhenGardenShown> : null}
     </View>
   );
 }

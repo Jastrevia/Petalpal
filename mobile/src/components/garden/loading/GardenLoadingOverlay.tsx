@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useGardenLoadState, type GardenLoadStore } from './gardenReadiness';
 import { WakingFlowerFacts } from '../../loading/WakingFlowerFacts';
@@ -39,7 +39,9 @@ export function GardenLoadingOverlay({ store, title }: { store: GardenLoadStore;
     window.addEventListener('unhandledrejection', onRejection);
     return () => window.removeEventListener('unhandledrejection', onRejection);
   }, [ready, store]);
-  if (ready && (exited || elapsed >= 30_000)) return null;
+  const uncovered = ready && (exited || elapsed >= 30_000);
+  useEffect(() => { if (uncovered) store.publishUncovered(); }, [uncovered, store]);
+  if (uncovered) return null;
   const progress = `${zh ? '水面' : 'Water'} ${load.water === 'ready' ? '✓' : load.water === 'failed' ? '✕' : '…'} · ${zh ? '小岛' : 'Islands'} ${load.landsLoaded}/${load.landsTotal}`;
   const failures = load.failures.length ? `${zh ? '加载失败：' : 'Couldn’t load: '}${load.failures.join(', ')}` : null;
   const reload = Platform.OS === 'web' && typeof window !== 'undefined'
@@ -64,6 +66,11 @@ export function GardenLoadingOverlay({ store, title }: { store: GardenLoadStore;
     </>}>
     {compactHeight ? null : <WakingFlowerFacts delayMs={4000} showNote={false} />}
   </PigeonLoadingScreen>;
+}
+
+/** The first-time tour, only once the Garden is in view: over a Garden still loading it pointed at nothing and covered Reload. */
+export function WhenGardenShown({ store, children }: { store: GardenLoadStore; children: () => ReactNode }) {
+  return useGardenLoadState(store).uncovered ? children() : null;
 }
 
 export const gardenLoadingStyles = StyleSheet.create({

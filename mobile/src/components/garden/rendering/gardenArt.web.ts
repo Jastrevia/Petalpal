@@ -3,6 +3,7 @@ import { Platform } from '@shopify/react-native-skia/lib/module/Platform';
 import { JsiSkImage } from '@shopify/react-native-skia/lib/module/skia/web/JsiSkImage';
 import type { CanvasKit, Image as KitImage } from 'canvaskit-wasm';
 import { useEffect, useState } from 'react';
+import { downloadSteadily } from './steadyDownload';
 
 // Large artwork that is only ever painted, never read. Skia decodes a picture inside its own memory, on the thread that
 // paints, and keeps those pixels beside the graphics card's copy: 550 MB of a phone browser's memory, and the page stood
@@ -15,10 +16,12 @@ const forgotten = typeof FinalizationRegistry === 'undefined' ? null
 
 async function load(source: number): Promise<SkImage> {
   const kit = (globalThis as unknown as { CanvasKit: CanvasKit }).CanvasKit;
+  // Downloaded first, so a dropped connection is tried again; an <img> gives up and cannot say why.
+  const file = URL.createObjectURL(new Blob([await downloadSteadily(Platform.resolveAsset(source))]));
   const element = new window.Image();
   element.decoding = 'async';
-  element.src = Platform.resolveAsset(source);
-  await element.decode();
+  element.src = file;
+  try { await element.decode(); } finally { URL.revokeObjectURL(file); }
   const info = { width: element.naturalWidth, height: element.naturalHeight, colorType: kit.ColorType.RGBA_8888,
     // Colours are multiplied by their transparency on the way to the card, as Skia's own decoder does, so edges stay clean.
     alphaType: kit.AlphaType.Premul, colorSpace: kit.ColorSpace.SRGB };
@@ -50,9 +53,7 @@ export function useGardenArt(source: number | null, onError?: (error: Error) => 
 async function loadClip(source: number): Promise<{ image: SkImage; close?: () => void }> {
   try {
     const kit = (globalThis as unknown as { CanvasKit: CanvasKit }).CanvasKit;
-    const answer = await fetch(Platform.resolveAsset(source));
-    if (!answer.ok) throw new Error(`Could not load data (${answer.status})`);
-    const bitmap = await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+    const bitmap = await createImageBitmap(new Blob([await downloadSteadily(Platform.resolveAsset(source))]), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
     const handle = kit.MakeLazyImageFromTextureSource(bitmap, { width: bitmap.width, height: bitmap.height, colorType: kit.ColorType.RGBA_8888,
       alphaType: kit.AlphaType.Premul, colorSpace: kit.ColorSpace.SRGB }, true);
     const image = new JsiSkImage(kit, handle);
