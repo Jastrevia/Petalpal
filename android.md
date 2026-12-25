@@ -141,7 +141,7 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
   - An Event with a mood only was refused (migration `202612240001_mood_only_events`); sign-in without Google.
   - Letters, locked Moments, and panels under the status bar: see the commits of this date.
   - Held sideways, a phone hides its status bar on Android too (`SidewaysStatusBar.tsx`; iOS does it by itself): it took 45 of 360
-    points and the taps of the buttons under it. The Fairy's card and Our Bond keep their upright width there; the mailbox keeps
+    points and the taps of the buttons under it. Every panel (Events, Friends, Me, Collection, the Fairy's...) keeps its upright width there (`uprightWidth.ts`, iOS too); the mailbox keeps
     clear of the navigation keys. Checked on the HONOR V30 PRO.
   - Opened on the phone signed in, all without a crash: Events, Friends, Fairy, Me, tarot, letters, Collection,
     calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.

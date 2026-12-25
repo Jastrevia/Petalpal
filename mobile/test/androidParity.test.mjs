@@ -75,3 +75,12 @@ test('a phone held sideways hides its status bar on Android, as iOS does by itse
   };
   assert.deepEqual([at(800, 360), at(360, 800), at(1280, 800), at(800, 360, 'ios')], [[true], [false], [false], []]);
 });
+
+test('the panels keep their upright width on a phone held sideways, and their full width on a tablet', () => {
+  const at = (width, height, most) => loadPlantingModules({}, {}, {}, false,
+    { 'react-native': { useWindowDimensions: () => ({ width, height }) } })('../../../hooks/uprightWidth').useUprightWidth(most, 12);
+  assert.deepEqual([at(360, 800, 680), at(800, 360, 680), at(852, 393, 440), at(1180, 820, 680), at(820, 1180, 440)], [336, 336, 369, 680, 440]);
+  for (const file of ['features/FeatureOverlay', 'collection/CollectionPanel', 'moments/FairyMomentsPanel', 'fairy/FairyEntryCard', 'bond/OurBondPanel']) {
+    assert.match(read(`../src/components/${file}.tsx`), /useUprightWidth\(/, file);
+  }
+});

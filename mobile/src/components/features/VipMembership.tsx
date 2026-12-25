@@ -7,6 +7,7 @@ import { useAppLocale, type AppLocale } from '../../services/locale';
 import { loadBilling, loadServerPlans, plansToShow, storeNames, syncBilling, vipShown, type BillingSummary, type ShownPlan } from '../../services/billing';
 import { buyPackage, manageSubscription, restoreStorePurchases, storeAvailable, storePackages } from '../../services/purchases';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 // PetalPal VIP (docs/billing/BILLING.md): Me shows where the owner stands and opens the membership
 // sheet, which offers the two plans the server has on sale with the store's own prices, restores
@@ -171,6 +172,7 @@ export function VipSheet({ ownerId, summary, onSummary, onClose }: {
   };
   const openUrl = (url?: string) => { if (url) void Linking.openURL(url); };
 
+  const maxWidth = useUprightWidth(460, 12);
   const offer = !summary.vip;
   const cards = offer && Boolean(plans?.length);
   const empty = plans && !plans.length;
@@ -180,7 +182,7 @@ export function VipSheet({ ownerId, summary, onSummary, onClose }: {
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={styles.overlay}>
       <Pressable accessibilityRole="button" accessibilityLabel={copy.close} onPress={onClose} style={[StyleSheet.absoluteFill, styles.backdrop]} />
-      <View testID="vip-sheet" style={[styles.panel, { backgroundColor: theme.background }]}>
+      <View testID="vip-sheet" style={[styles.panel, { maxWidth, backgroundColor: theme.background }]}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           {/* The painted garden over the title, fading into the panel. */}
           <View style={styles.hero} accessible={false}>

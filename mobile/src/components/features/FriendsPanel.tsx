@@ -2,7 +2,7 @@ import { onboardingTarget } from '../onboarding/onboardingTargets';
 import { SafetyActions } from './SafetyActions';
 import { usePanelTheme, type PanelTheme } from './PanelTheme';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { router } from 'expo-router';
 import { useAuth } from '../../services/auth';
@@ -15,6 +15,7 @@ import { GardenVisitLog } from './GardenVisitLog';
 import { subscribeUserRealtime, userRealtimeConnected } from '../../services/userRealtime';
 import { markNewFriendsSeen, noteFriendAcceptedHere, syncFriendAlerts, useFriendAlerts } from '../../services/friendAlerts';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 const ART = {
   banner: { dark: require('@/assets/friends/banner-dark.webp'), light: require('@/assets/friends/banner-light.webp') },
@@ -101,7 +102,7 @@ export function FriendsPanel({ addingFriend = false, onClose = () => {} }: {
   const [managing, setManaging] = useState(false);
   // On the narrowest phones the three tabs have room for their words only ("Requests" was cut at 360 points), and the
   // answers to a request go under the person's name, which they had squeezed to a few letters.
-  const narrow = useWindowDimensions().width < 390, tabIcons = !narrow;
+  const narrow = useUprightWidth(440, 0) < 390, tabIcons = !narrow;
   const [tab, setTab] = useState<Tab>(addingFriend ? 'requests' : 'friends');
   const [requestView, setRequestView] = useState<'incoming' | 'outgoing'>('incoming');
   const [sentTo, setSentTo] = useState<FriendUser | null>(null);

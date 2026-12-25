@@ -14,6 +14,7 @@ import { HOLIDAYS, STAMP_ART } from '../mailbox/holidayArt';
 import { PET_IMAGES, PetWardrobeCollection, usePetsSummary, WARDROBE_COPY, wardrobeCount } from './PetWardrobeCollection';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 // Collection (收藏), opened from the Garden dock under Letters: the keepsakes her check-ins give
 // and the avatar collection, moved here from Our Bond (owner, 2026-11-06). Today's new keepsakes
@@ -33,6 +34,7 @@ export const COLLECTION_COPY = {
 
 export function CollectionPanel({ visible, locale, alerts, onClose }: { visible: boolean; locale: BondLocale; alerts: CollectionAlerts; onClose: () => void }) {
   const clear = useBarClearance(14);
+  const maxWidth = useUprightWidth(400, 14);
   const copy = COLLECTION_COPY[locale];
   const { theme, light } = usePanelTheme();
   const styles = useMemo(() => makeStyles(theme), [theme, light]);
@@ -53,7 +55,7 @@ export function CollectionPanel({ visible, locale, alerts, onClose }: { visible:
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={[styles.backdrop, clear]}>
-      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={styles.sheet} testID="collection-panel">
+      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={[styles.sheet, { maxWidth }]} testID="collection-panel">
         {/* On a short screen (a phone held sideways) the tiles scroll; the × stays in its corner. */}
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Image source={CASKET} style={styles.casket} resizeMode="contain" accessible={false} />
