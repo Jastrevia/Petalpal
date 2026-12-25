@@ -370,6 +370,11 @@ test("holiday pieces: worn once the letter that gives them is opened, alone, and
   assert.deepEqual(plain(worn.outfits.puppy), { hat: null, collar: null, pendant: null }, "an older app sees nothing on");
   await wear("puppy", { hat: "flower-sprig", collar: null, pendant: null });
   assert.deepEqual(plain((await gardenPets(db, who)).holidayWorn), { puppy: null, maltese: null }, "another piece takes its place");
+  // The sets both dogs share: each dog wears its own once that holiday's letter is opened.
+  assert.deepEqual(plain(await wear("maltese", { hat: "mooncake-clip" })), { error: "ACCESSORY_LOCKED" });
+  db.tables.mailDelivery.push({ ...letter, letterId: "mail-holiday-mid-autumn-2026", granted: { pieces: [{ petId: "puppy", id: "mooncake-clip" }, { petId: "maltese", id: "mooncake-clip" }] } });
+  for (const petId of ["puppy", "maltese"]) assert.deepEqual(plain(await wear(petId, { hat: "mooncake-clip" })), { outfit: { hat: "mooncake-clip", collar: null, pendant: null } });
+  assert.deepEqual(plain((await gardenPets(db, who)).holidayWorn), { puppy: "mooncake-clip", maltese: "mooncake-clip" });
 });
 
 test("pet names: the puppy and Xiaobai can be renamed, once per pet every 7 days, 1–12 characters", async () => {

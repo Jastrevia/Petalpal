@@ -69,10 +69,9 @@ const ART: Record<string, number> = {
   'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
 
-// The dogs' Spring Festival and Mid-Autumn pieces cannot be worn yet: each needs its own painting of the
-// dog dressed. The Christmas pair can (holidayArt.ts `wearable`).
-const piecesEn = (what: string) => `For the dogs there is ${what}. Any three of the four small things below, whenever you like this week, and it is theirs. They cannot wear it just yet: we are still painting how they look dressed, so it waits in your Holiday album, in Collection.`;
-const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。这一周里，下面四件小事随意做三件，礼物就是它们的了。它们暂时还穿不上：穿上的样子我们还在画，先收在「收藏」里的节日纪念册。`;
+// Every holiday's pieces can be worn (holidayArt.ts `wearable`).
+const piecesEn = (what: string) => `For the dogs there is ${what}. Any three of the four small things below, whenever you like this week, and it is theirs. To put it on, tap a dog in the Garden, then Dress up, Holiday.`;
+const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。这一周里，下面四件小事随意做三件，礼物就是它们的了。在花园里点一下狗狗，选「换装」，再选「节日」就能穿上。`;
 const WEAR_EN = 'There is something for the dogs too: a gold star on a red ribbon for the golden puppy, and a gold bell to match for the Maltese. To put them on, tap a dog in the Garden, then Dress up, Holiday. After dark they glow, so you can find the dogs at night.';
 const WEAR_ZH = '还有给两只狗狗的礼物：小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛。在花园里点一下狗狗，选「换装」，再选「节日」就能戴上。天黑以后它们会发光，晚上也能看清狗狗在哪儿。';
 

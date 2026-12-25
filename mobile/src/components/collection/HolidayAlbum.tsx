@@ -14,11 +14,11 @@ const MEDALLION = '#EAE8D7';
 export const ALBUM_COPY = {
   en: { title: 'Holiday album', close: 'Close', stamps: 'Stamps', outfits: 'Holiday outfits', count: (owned: number, total: number) => `${owned} / ${total}`,
     arrives: (date: string) => `Letter on ${date}`, due: (date: string) => date, kept: 'Kept', wear: 'Wearable', pets: { puppy: 'Golden pup', maltese: 'Maltese' },
-    note: 'Each holiday sends a letter with its stamp, on the date shown. To put on the Christmas pieces, tap a dog in the Garden, then Dress up, Holiday. The others cannot be worn yet: we are still painting how the dogs look in them.',
+    note: 'Each holiday sends a letter with its stamp, on the date shown. To put on a piece you have, tap a dog in the Garden, then Dress up, Holiday.',
     tile: 'Holiday album', date: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '节日纪念册', close: '关闭', stamps: '邮票', outfits: '节日新衣', count: (owned: number, total: number) => `${owned} / ${total}`,
     arrives: (date: string) => `${date}来信`, due: (date: string) => `${date}来信`, kept: '已收藏', wear: '可以穿了', pets: { puppy: '小金毛', maltese: '马尔济斯' },
-    note: '每个节日都会寄来一封信，带着它的邮票。圣诞的两件现在就能穿：在花园里点一下狗狗，选「换装」，再选「节日」。其他几件暂时还穿不上，穿上的样子我们还在画。',
+    note: '每个节日都会寄来一封信，带着它的邮票。收到的节日装这样穿：在花园里点一下狗狗，选「换装」，再选「节日」。',
     tile: '节日纪念册', date: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 
@@ -35,8 +35,8 @@ export function useHolidayCollection() {
 export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
   const clear = useBarClearance(14);
   const copy = ALBUM_COPY[locale];
-  const { theme, light } = usePanelTheme();
-  const styles = useMemo(() => makeStyles(theme), [theme, light]);
+  const { theme } = usePanelTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const { width } = useWindowDimensions();
   const { stamps, pieces } = useHolidayCollection();
   useEffect(() => { if (visible) void syncMailbox(); }, [visible]);

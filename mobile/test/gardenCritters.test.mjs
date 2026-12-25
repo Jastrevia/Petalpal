@@ -422,9 +422,14 @@ test('a holiday piece whose letter was opened is worn alone, in its own closet t
   assert.deepEqual(plain(pets.outfits.maltese), none);
   assert.equal(looks.puppyLookOf(pets.outfits.puppy), 'star');
   assert.equal(looks.malteseLookOfOutfit({ ...none, pendant: 'christmas-bell' }), 'bell');
+  // The sets the two dogs share look the same on both.
+  for (const [outfit, look] of [[{ ...none, collar: 'rose-garland' }, 'rose'], [{ ...none, collar: 'spring-cape' }, 'spring'], [{ ...none, hat: 'mooncake-clip' }, 'mooncake']])
+    assert.deepEqual([looks.puppyLookOf(outfit), looks.malteseLookOfOutfit(outfit)], [look, look]);
   // The tab: the piece that came, and the other dog's still in its letter. An older server: no tab.
   assert.deepEqual(plain(ring.closetShelves(pets, 'puppy', 'en')), ['hat', 'collar', 'pendant', 'holiday']);
-  const [star] = ring.closetShelf(pets, 'holiday', 'puppy', 'zh-Hans'), [bell] = ring.closetShelf(pets, 'holiday', 'maltese', 'en');
+  const shelf = (pet, locale) => ring.closetShelf(pets, 'holiday', pet, locale), christmas = item => item.holiday === 'christmas';
+  assert.deepEqual(plain(shelf('puppy', 'en').map(item => item.id)), ['rose-garland', 'spring-cape', 'mooncake-clip', 'holly-wreath'], 'in calendar order');
+  const star = shelf('puppy', 'zh-Hans').find(christmas), bell = shelf('maltese', 'en').find(christmas);
   assert.deepEqual([star.id, star.name, star.unlocked, star.row], ['holly-wreath', '圣诞星星', true, 'collar']);
   assert.deepEqual([bell.name, bell.unlocked, bell.holiday], ['Christmas Bell', false, 'christmas']);
   assert.deepEqual(plain(ring.closetShelves({ accessories: [], outfits: {} }, 'puppy', 'en')), ['hat', 'collar', 'pendant']);
@@ -437,7 +442,7 @@ test('a holiday piece whose letter was opened is worn alone, in its own closet t
   assert.equal(ring.puppyHiddenPieces(pets.outfits.puppy).size, 0);
   // What the server lets a dog wear is what the app calls wearable, with the same names, a look and a picture.
   const { HOLIDAY_PIECES } = load('../../mailbox/holidayArt');
-  assert.deepEqual(plain(HOLIDAY_PIECES.filter(item => item.wearable).map(item => [item.petId, item.id, item.name])),
+  assert.deepEqual(['puppy', 'maltese'].flatMap(pet => plain(HOLIDAY_PIECES.filter(item => item.petId === pet && item.wearable).map(item => [item.petId, item.id, item.name]))),
     Object.entries(HOLIDAY_WEAR).flatMap(([petId, pieces]) => pieces.map(piece => [petId, piece.id, { ...piece.name }])));
   for (const item of HOLIDAY_PIECES) {
     assert.ok(fs.existsSync(new URL(`../${item.art.replace('@/', '')}`, import.meta.url)), item.art);
@@ -575,7 +580,7 @@ test('the Maltese eats and is patted in every look: each has both painted sheets
   const fs = await import('node:fs');
   const looks = load('../critters/puppyLooks');
   const all = ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal',
-    'noble-hat', 'noble-necklace', 'noble-hat-necklace', 'noble-cape', 'noble', 'bell'];
+    'noble-hat', 'noble-necklace', 'noble-hat-necklace', 'noble-cape', 'noble', 'bell', 'rose', 'spring', 'mooncake'];
   assert.deepEqual(Object.keys(looks.MALTESE_ACTIONS).sort(), [...all].sort());
   for (const look of all) {
     for (const kind of ['eat', 'pat']) {
@@ -592,7 +597,7 @@ test('the Maltese walks, sits and runs in every look, about half the puppy\'s si
   const fs = await import('node:fs');
   const source = fs.readFileSync(new URL('../src/components/garden/critters/GardenCritters.tsx', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('const MALTESE_LOOKS'), source.indexOf('const ART:'));
-  for (const look of ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal', 'noble', 'bell']) {
+  for (const look of ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal', 'noble', 'bell', 'rose', 'spring', 'mooncake']) {
     const at = block.search(new RegExp(`\\n  '?${look}'?: `));
     assert.ok(at >= 0, `${look} is drawn`);
     const sheets = [...block.slice(at).matchAll(/require\('@\/(assets\/garden\/critters\/[^']+)'\)/g)].slice(0, 3).map(m => m[1]);
@@ -627,7 +632,8 @@ test('the Maltese wears the kinds of piece its friend wears: hat, necklace, cape
   assert.equal(malteseLookOfOutfit(outfit('golden-circlet', null, 'crystal-drop')), 'noble-hat');
   // From a puppy look alone (the preview), what the puppy shows: its cape hides a necklace.
   const expected = { bare: 'bare', hat: 'hat', hat2: 'hat', necklace: 'necklace', necklace2: 'necklace', 'hat-necklace': 'hat-necklace',
-    'hat-necklace2': 'hat-necklace', cape: 'cape', 'cape-hat': 'cape-hat', cape2: 'cape', 'cape2-hat': 'cape-hat', star: 'bell' };
+    'hat-necklace2': 'hat-necklace', cape: 'cape', 'cape-hat': 'cape-hat', cape2: 'cape', 'cape2-hat': 'cape-hat', star: 'bell',
+    rose: 'rose', spring: 'spring', mooncake: 'mooncake' };
   assert.deepEqual(Object.keys(expected).sort(), Object.keys(PUPPY_LOOKS).sort());
   for (const [look, maltese] of Object.entries(expected)) assert.equal(malteseLookOf(look), maltese, look);
 });

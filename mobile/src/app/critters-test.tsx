@@ -26,7 +26,7 @@ const PREVIEW_IDS: CritterId[] = [...CRITTER_IDS, 'maltese', 'silktail'];
 // The puppy beside the Maltese wears the look the Maltese matches (malteseLookOf).
 const MATE_LOOK: Record<MalteseLook, PuppyLook> = { bare: 'bare', hat: 'hat', necklace: 'necklace', 'hat-necklace': 'hat-necklace',
   cape: 'cape', 'cape-hat': 'cape-hat', 'cape-necklace': 'cape', petal: 'cape2-hat',
-  'noble-hat': 'hat', 'noble-necklace': 'necklace', 'noble-hat-necklace': 'hat-necklace', 'noble-cape': 'cape', noble: 'cape-hat', bell: 'star' };
+  'noble-hat': 'hat', 'noble-necklace': 'necklace', 'noble-hat-necklace': 'hat-necklace', 'noble-cape': 'cape', noble: 'cape-hat', bell: 'star', rose: 'rose', spring: 'spring', mooncake: 'mooncake' };
 
 const NIGHT = nightColorMatrix(1);
 const LOOK_LABEL: Partial<Record<MalteseLook, string>> = { petal: 'petal 花仙装', 'noble-hat': 'noble 头饰', 'noble-necklace': 'noble 水晶扣',
