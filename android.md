@@ -144,6 +144,15 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
     calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
   - About 300-400 MB more after each return to the Garden from another page: Skia's cache ceiling on Android is now
     1 GB, not 1.5 GB (the Garden itself keeps about 650 MB). In the next cloud build; to measure on the phone.
+  - 2026-12-25, measured with that ceiling: resting, dragging and the mailbox (three visits) add nothing, but each time the
+    Garden is built anew (the Refresh button; a friend's Garden is built the same way) memory grew by 250-580 MB, 3.3 GB after
+    six. Part one, fixed: the closed canvas's native view kept its last picture until Java collected it, so
+    `closeGardenCanvas` takes the picture away first. After six: 2.6 GB, native heap 364 MB instead of 504.
+    Part two, open: about 200 MB of graphics memory each time. About 370 MB stayed after closing, with every land
+    snapshot, water page and recorder freed and the painting thread flushed; Android's own views hold 27 MB. JavaScript cannot
+    empty Skia's cache, so the next step is native: purge it when a Garden closes (`purgeUnlockedResources`), and measure.
+    Two traps when measuring: `runOnUISync` runs on the JS thread, which has a graphics context of its own; and about
+    20 Garden openings in 15 minutes reach the server's request limit.
   - Open: rotation, voice entry, photos and friend visits not tried on the phone.
   - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
 - 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config

@@ -48,6 +48,8 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
       if (now !== asked) { asked = now; tick = !restingFrameSkipped(now, lastTouch, lastTick, touching); if (tick) lastTick = now; }
       return tick;
     },
+    /** The canvas is closing: the frame it still waits to paint is not painted. */
+    drop(id: number) { if (id === gardenId) held = null; },
     touch(down: boolean) { touching = down; lastTouch = clock(); },
     moved() { lastTouch = clock(); },
     rest(next: GardenRest) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
-const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } });
+const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run }, 'react-native-worklets': {} });
 const { createFrameGate } = load('../gardenNativeFrames');
 
 const setup = () => {
@@ -71,7 +71,7 @@ test('Android clears what the Garden threw away on both threads, never under a f
   let tick = null, collections = 0;
   const scope = { gc: () => { collections++; }, setInterval: run => { tick = run; return 1; }, clearInterval: () => { tick = null; } };
   const { keepGardenMemoryLevel, noteGardenTouch } = loadPlantingModules(undefined, undefined, undefined, true, {
-    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run }, 'react-native-worklets': {} })('../gardenNativeFrames');
   const stop = keepGardenMemoryLevel();
   tick();
   assert.equal(collections, 2);
@@ -87,7 +87,7 @@ test('a resting Garden keeps 30 frames a second however late in its frame it pai
   let vsync = 100_000, late = 0, queue = [];
   const scope = { get __frameTimestamp() { return vsync; }, _getAnimationTimestamp: () => vsync + late, requestAnimationFrame: run => queue.push(run) };
   const { installFrameGate, removeFrameGate } = loadPlantingModules(undefined, undefined, undefined, true, {
-    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run } })('../gardenNativeFrames');
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run }, 'react-native-worklets': {} })('../gardenNativeFrames');
   installFrameGate(7);
   vsync += 10_000;
   const painted = [];
@@ -98,7 +98,37 @@ test('a resting Garden keeps 30 frames a second however late in its frame it pai
   }
   assert.ok(painted.length >= 28 && painted.length <= 32, `painted ${painted.length} of 60`);
   removeFrameGate();
-  assert.equal(scope.__skiaFrameGate, undefined);
+  assert.equal(scope.__skiaFrameGate.hold(7, () => {}), false, 'without a Garden nothing is held back');
+  assert.equal(scope.__skiaFrameGate.ticks(), true);
+});
+
+test('Android: a Garden that closes gives up its last picture, and no later frame puts one back', () => {
+  let queue = [];
+  const sent = [], painted = [];
+  const scope = { __frameTimestamp: 100_000, _getAnimationTimestamp: () => 100_000, requestAnimationFrame: run => queue.push(run),
+    SkiaViewApi: { setJsiProperty: (...what) => sent.push(what) } };
+  const { installFrameGate, removeFrameGate, closeGardenCanvas } = loadPlantingModules(undefined, undefined, undefined, true, {
+    globalThis: scope, 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run },
+    'react-native-worklets': { runOnUISync: run => run() } })('../gardenNativeFrames');
+  const flush = () => { const now = queue; queue = []; now.forEach(run => run()); };
+  const paint = id => { if (!scope.__skiaFrameGate.hold(id, () => painted.push(id))) painted.push(id); };
+  installFrameGate(7);
+  paint(7);
+  closeGardenCanvas(7);
+  assert.deepEqual(sent, [[7, 'picture', null]]);
+  flush(); paint(7); flush();
+  assert.deepEqual(painted, [], 'neither the frame that waited nor one that comes late');
+  removeFrameGate(); paint(7);
+  assert.deepEqual(painted, [], 'its animations may outlive the gate');
+  paint(8);
+  assert.deepEqual(painted, [8], 'other canvases paint as before');
+  installFrameGate(9); paint(7); flush();
+  assert.deepEqual(painted, [8], 'nor under the next Garden');
+  paint(9); flush();
+  assert.deepEqual(painted, [8, 9]);
+  // React may run the effects of one canvas twice.
+  closeGardenCanvas(9); installFrameGate(9); paint(9); flush();
+  assert.deepEqual(painted, [8, 9, 9]);
 });
 
 test('at rest the Garden\'s clocks move on once for each picture, and every frame while it is touched', () => {
