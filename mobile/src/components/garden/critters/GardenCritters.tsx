@@ -214,7 +214,7 @@ function comeOut(key: number, id: 'puppy' | 'maltese', now: number): Visit {
 
 // The Silktail Fox comes a few seconds after the Garden opens on its days (`fox`, silktailDays.ts).
 const FOX_DELAY_MS = 6000;
-const NO_LOAD_STORE: GardenLoadStore = { publishLandsLoaded() {}, publishWater() {}, reportFailure() {}, publishWarmed() {}, subscribe: () => () => {}, getState: () => ({ landsLoaded: 1, landsTotal: 1, water: 'ready', failures: [], warmed: true }) };
+const NO_LOAD_STORE: GardenLoadStore = { publishLandsLoaded() {}, publishWater() {}, reportFailure() {}, publishWarmed() {}, publishUncovered() {}, subscribe: () => () => {}, getState: () => ({ landsLoaded: 1, landsTotal: 1, water: 'ready', failures: [], warmed: true, uncovered: true }) };
 export default memo(function GardenCritters({ clock, active, pets, shelter = false, fox = null, onFoxArrive, loadStore }: { clock: SharedValue<number>; active: boolean; pets?: MutableRefObject<GardenPetsHandle | null>; shelter?: boolean;
   fox?: FoxReason | null; onFoxArrive?: (reason: FoxReason) => void; loadStore?: GardenLoadStore }) {
   const [visits, setVisits] = useState<Visit[]>([]);

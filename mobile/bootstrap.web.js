@@ -2,6 +2,7 @@
 import './src/polyfills/symbolDispose';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web/LoadSkiaWeb';
 import { configureGardenWebCanvasCache, isOwnedGardenWebView } from './src/components/garden/webCanvasCache';
+import { configureSteadyDownloads } from './src/components/garden/rendering/steadyDownload';
 import { configureGardenWebDeletedImageGuard, configureGardenWebDispose, configureGardenWebNativeOwnership, configureGardenWebRootCleanup } from './src/components/garden/webNativeHandles';
 
 // Boot screen (public/index.html): put its wingbeat and waiting dots on the page clock (performance.now), the clock the
@@ -22,6 +23,8 @@ LoadSkiaWeb({ locateFile: () => '/canvaskit.wasm' })
     // Configure before the public entry binds useImage's encoded-image factory.
     const { Skia } = require('@shopify/react-native-skia/lib/module/skia/Skia');
     // Exact Web classes from the pinned Skia 2.6.2 dependency.
+    const { JsiSkDataFactory } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkDataFactory');
+    configureSteadyDownloads(JsiSkDataFactory.prototype);
     const { JsiSkPaint } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkPaint');
     const { JsiSkPictureRecorder } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkPictureRecorder');
     const { JsiSkRuntimeEffect } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect');
