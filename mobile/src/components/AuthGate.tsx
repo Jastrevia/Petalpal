@@ -81,7 +81,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const needsVisitor = !auth.loading && (auth.phase === 'profileRequired' || Boolean(auth.identity && auth.error));
   useEffect(() => { if (needsVisitor) leaveBook(); }, [needsVisitor]);
   const signedInLocale = auth.experience?.user.preferredLocale;
-  useEffect(() => { if (signedInLocale) rememberDisplayLocale(signedInLocale); }, [signedInLocale]);
+  // The account's language is kept for the pages shown without the account: opening, "didn't open", signed out.
+  useEffect(() => {
+    if (!signedInLocale) return;
+    rememberDisplayLocale(signedInLocale); setSignedOutLocale(signedInLocale === 'zh-Hans' ? 'zh-Hans' : 'en');
+  }, [signedInLocale]);
   async function run(action: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true; setWorking(true);
@@ -89,7 +93,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     finally { busy.current = false; setWorking(false); }
   }
   const go = (next: Mode) => { setProblem(''); auth.clearMessage?.(); setMode(next); };
-  // Before there is an account, the English | 中文 switch decides (English until 中文 is picked); a new account is
+  // Without an account, the English | 中文 switch or the last account here decides (English until then); a new account is
   // created in that language.
   const chosenLocale = useSignedOutLocale();
   const zh = chosenLocale === 'zh-Hans';
