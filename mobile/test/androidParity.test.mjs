@@ -48,3 +48,16 @@ test('the Android test APK is the store app: production settings and checks, ins
   assert.notEqual(apk.channel, build.production.channel);
   assert.match(fs.readFileSync(new URL('../app.config.js', import.meta.url), 'utf8'), /EAS_BUILD_PROFILE==='android-test'\|\|[^\n]*validateStoreEnvironment/);
 });
+
+test('Android: a Garden that closes lets go of its picture and empties Skia\'s cache, on the thread that paints', () => {
+  const dir = new URL('../patches/', import.meta.url), name = fs.readdirSync(dir).find(file => file.startsWith('@shopify+react-native-skia+'));
+  const patch = fs.readFileSync(new URL(name, dir), 'utf8');
+  const part = file => { const at = patch.indexOf(`diff --git a/node_modules/@shopify/react-native-skia/${file} `); assert.ok(at >= 0, file); return patch.slice(at, (patch.indexOf('\ndiff --git', at) + 1) || undefined); };
+  // JavaScript sends an empty picture; that only marks the view.
+  assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
+  const view = part('android/cpp/rnskia-android/RNSkAndroidView.h');
+  assert.match(view, /^\+ +if \(!T::_closing\.exchange\(false\)\) \{\n\+ +return;/m, 'other canvases never empty the cache of an open Garden');
+  assert.match(view, /letGoPicture\(\)/); assert.match(view, /purgeCache\(\)/);
+  assert.match(part('android/cpp/jni/include/JniSkiaBaseView.h'), /^\+ +_skiaAndroidView->letGoIfClosing\(\);/m);
+  assert.match(part('android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp'), /^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m);
+});

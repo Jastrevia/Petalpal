@@ -42,8 +42,10 @@ export function removeFrameGate() {
 }
 // Android: a closed canvas's view keeps the last picture it painted, and with it every texture of that Garden, until Java
 // happens to collect the view. Java sees a tiny object and is in no hurry: each Garden rebuilt (the Refresh button, a
-// sign-in, a friend's Garden) added 250 to 500 MB on a Kirin 990, 3.3 GB after six. So the picture is taken away while
-// the canvas can still be reached by its number, before React removes the view, and no later frame puts it back.
+// sign-in, a friend's Garden) added 250 to 500 MB on a Kirin 990, 3.3 GB after six. An empty picture, sent while the canvas
+// can still be reached by its number, before React removes the view, says that it is closing; no later frame is painted.
+// Our patch to Skia (RNSkAndroidView.h) then lets go of the last picture on the thread that paints, and empties Skia's
+// cache of what it drew.
 type ViewApi = { setJsiProperty(id: number, name: string, value: unknown): void };
 export function closeGardenCanvas(id: number) {
   const views = (globalThis as unknown as { SkiaViewApi: ViewApi }).SkiaViewApi;
