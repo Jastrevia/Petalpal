@@ -1,11 +1,12 @@
 import { runOnUI } from 'react-native-reanimated';
 import { Platform } from 'react-native';
-import { createFrameGate } from './gardenFrameGate';
+import { runOnUISync } from 'react-native-worklets';
+import { createFrameGate, type GardenRest } from './gardenFrameGate';
 
 export { createFrameGate } from './gardenFrameGate';
 
 type Gate = ReturnType<typeof createFrameGate>;
-type UiGlobal = { __skiaFrameGate?: Gate; __frameTimestamp?: number; _getAnimationTimestamp(): number; requestAnimationFrame(run: () => void): void };
+type UiGlobal = { __skiaFrameGate?: Gate; __closedGardens?: Record<number, boolean>; __frameTimestamp?: number; _getAnimationTimestamp(): number; requestAnimationFrame(run: () => void): void };
 // A worklet must name globalThis itself: a reference kept outside it would be copied to the UI thread, and cannot be.
 const uiGlobal = () => {
   'worklet';
@@ -24,14 +25,44 @@ export function installFrameGate(gardenId: number) {
   const oncePerFrame = Platform.OS === 'android';
   runOnUI(() => {
     'worklet';
-    uiGlobal().__skiaFrameGate = createFrameGate(gardenId, frameClock, run => uiGlobal().requestAnimationFrame(run), oncePerFrame);
+    const closed = (uiGlobal().__closedGardens ??= {});
+    delete closed[gardenId];
+    const gate = createFrameGate(gardenId, frameClock, run => uiGlobal().requestAnimationFrame(run), oncePerFrame), hold = gate.hold;
+    gate.hold = (id, paint) => closed[id] === true || hold(id, paint);
+    uiGlobal().__skiaFrameGate = gate;
   })();
 }
-export function removeFrameGate() { runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate = undefined; })(); }
+export function removeFrameGate() {
+  runOnUI(() => {
+    'worklet';
+    // Animations of the Garden that closed may run a little longer: still nothing is painted for it.
+    const closed = uiGlobal().__closedGardens ?? {};
+    uiGlobal().__skiaFrameGate = { hold: id => closed[id] === true, ticks: () => true, drop() {}, touch() {}, moved() {}, rest() {} };
+  })();
+}
+// Android: a closed canvas's view keeps the last picture it painted, and with it every texture of that Garden, until Java
+// happens to collect the view. Java sees a tiny object and is in no hurry: each Garden rebuilt (the Refresh button, a
+// sign-in, a friend's Garden) added 250 to 500 MB on a Kirin 990, 3.3 GB after six. An empty picture, sent while the canvas
+// can still be reached by its number, before React removes the view, says that it is closing; no later frame is painted.
+// Our patch to Skia (RNSkAndroidView.h) then lets go of the last picture on the thread that paints, and empties Skia's
+// cache of what it drew.
+type ViewApi = { setJsiProperty(id: number, name: string, value: unknown): void };
+export function closeGardenCanvas(id: number) {
+  const views = (globalThis as unknown as { SkiaViewApi: ViewApi }).SkiaViewApi;
+  runOnUISync(() => {
+    'worklet';
+    (uiGlobal().__closedGardens ??= {})[id] = true;
+    uiGlobal().__skiaFrameGate?.drop(id);
+    views.setJsiProperty(id, 'picture', null);
+  });
+}
 let touching = false;
 export function noteGardenTouch(down: boolean) { touching = down; runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate?.touch(down); })(); }
 // The camera moving, by a gesture or on its own, counts as being touched.
 export function noteGardenMotion() { 'worklet'; uiGlobal().__skiaFrameGate?.moved(); }
+
+/** From the UI thread: how much the Garden behind the opening storybook may do. */
+export function restGarden(rest: GardenRest) { 'worklet'; uiGlobal().__skiaFrameGate?.rest(rest); }
 
 // Android: what the Garden throws away while it runs (each frame's values, and the whole drawing list whenever an
 // animal changes what it is doing) holds native memory that Hermes counts too low, so it put off clearing it: in four

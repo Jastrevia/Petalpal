@@ -127,7 +127,7 @@ export function PigeonLoadingScreen({
 // no part in the layout, starts after the screen is up and fades with it, so it can never hold up or
 // move the loading itself. Reduced motion: the outline simply lies on its side.
 const TURN_MS = 1500, TURN_REST_MS = 2200, TURN_BACK_MS = 1100, TURN_WAIT_MS = 1000;
-function RotateHint({ reduced }: { reduced: boolean }) {
+export function RotateHint({ reduced, onDark = false }: { reduced: boolean; onDark?: boolean }) {
   const label = ROTATE_COPY[useAppLocale()];
   // Read without the hook's "no provider" error: a loading screen must show wherever it is mounted.
   const bottom = (useContext(SafeAreaInsetsContext)?.bottom ?? 0) + 26;
@@ -157,7 +157,7 @@ function RotateHint({ reduced }: { reduced: boolean }) {
         <View style={styles.rotatePhoneBar} />
       </Animated.View>
     </View>
-    <Text style={styles.rotateText}>{label}</Text>
+    <Text style={[styles.rotateText, onDark && styles.rotateTextOnDark]}>{label}</Text>
     <View style={styles.rotateRule} />
   </Animated.View>;
 }
@@ -429,6 +429,7 @@ const styles = StyleSheet.create({
   rotatePhoneBox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   rotatePhone: { width: 13, height: 22, borderRadius: 3.5, borderWidth: 1, borderColor: GOLD, backgroundColor: '#FBF6EA', alignItems: 'center' },
   rotatePhoneBar: { marginTop: 2.5, width: 4, height: 1, borderRadius: 0.5, backgroundColor: GOLD },
+  rotateTextOnDark: { color: '#F7E8C9' },
   rotateText: { fontFamily: 'serif', fontSize: 12.5, lineHeight: 18, letterSpacing: 0.8, color: '#8A7440' },
   track: { height: 16, borderRadius: 8, borderWidth: 1.5, borderColor: GOLD, backgroundColor: '#FBF6EA', padding: 1.5,
     boxShadow: '0 1px 6px #9E804D33, inset 0 1px 2px #9E804D22' },

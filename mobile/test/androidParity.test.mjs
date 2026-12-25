@@ -8,13 +8,13 @@ const require = createRequire(import.meta.url);
 const appJson = require('../app.json');
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('native splash and the JS splash overlay show the same PetalPal picture, colour and size', () => {
+test('native splash and the storybook that takes over from it show the same PetalPal picture, colour and size', () => {
   const [, splash] = appJson.expo.plugins.find(p => Array.isArray(p) && p[0] === 'expo-splash-screen');
-  const overlay = read('../src/components/animated-icon.tsx');
+  const overlay = read('../src/components/opening/StorybookOpening.tsx');
   assert.equal(splash.image, './assets/images/splash-icon.png');
   assert.match(overlay, new RegExp(`SPLASH_BACKGROUND = '${splash.backgroundColor}'`));
   assert.match(overlay, new RegExp(`SPLASH_IMAGE_WIDTH = ${splash.imageWidth};`));
-  assert.match(overlay, /const image = <Image style=\{styles\.splashImage\} source=\{require\('@\/assets\/images\/splash-icon\.png'\)\} \/>/);
+  assert.match(overlay, /source=\{require\('@\/assets\/images\/splash-icon\.png'\)\}/);
   assert.doesNotMatch(overlay, /#208AEF/i, 'Expo template blue is gone');
 });
 
@@ -47,4 +47,17 @@ test('the Android test APK is the store app: production settings and checks, ins
   // Its own update channel, so a hotfix for released apps never reaches it by accident, or the other way round.
   assert.notEqual(apk.channel, build.production.channel);
   assert.match(fs.readFileSync(new URL('../app.config.js', import.meta.url), 'utf8'), /EAS_BUILD_PROFILE==='android-test'\|\|[^\n]*validateStoreEnvironment/);
+});
+
+test('Android: a Garden that closes lets go of its picture and empties Skia\'s cache, on the thread that paints', () => {
+  const dir = new URL('../patches/', import.meta.url), name = fs.readdirSync(dir).find(file => file.startsWith('@shopify+react-native-skia+'));
+  const patch = fs.readFileSync(new URL(name, dir), 'utf8');
+  const part = file => { const at = patch.indexOf(`diff --git a/node_modules/@shopify/react-native-skia/${file} `); assert.ok(at >= 0, file); return patch.slice(at, (patch.indexOf('\ndiff --git', at) + 1) || undefined); };
+  // JavaScript sends an empty picture; that only marks the view.
+  assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
+  const view = part('android/cpp/rnskia-android/RNSkAndroidView.h');
+  assert.match(view, /^\+ +if \(!T::_closing\.exchange\(false\)\) \{\n\+ +return;/m, 'other canvases never empty the cache of an open Garden');
+  assert.match(view, /letGoPicture\(\)/); assert.match(view, /purgeCache\(\)/);
+  assert.match(part('android/cpp/jni/include/JniSkiaBaseView.h'), /^\+ +_skiaAndroidView->letGoIfClosing\(\);/m);
+  assert.match(part('android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp'), /^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m);
 });

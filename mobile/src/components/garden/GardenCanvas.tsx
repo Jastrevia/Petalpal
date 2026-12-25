@@ -1,8 +1,8 @@
 import { Canvas, useCanvasRef, type CanvasProps } from '@shopify/react-native-skia';
-import { useEffect, useImperativeHandle } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { runOnUISync } from 'react-native-worklets';
-import { collectGardenMemory, installFrameGate, keepGardenMemoryLevel, noteGardenTouch, removeFrameGate } from './gardenNativeFrames';
+import { closeGardenCanvas, collectGardenMemory, installFrameGate, keepGardenMemoryLevel, noteGardenTouch, removeFrameGate } from './gardenNativeFrames';
 import type { GardenLoadStore } from './loading/gardenReadiness';
 import { configureGardenRootRelease, ownGardenCanvas } from './rendering/gardenImageRelease';
 import { configureGardenRootValues } from './rendering/gardenCanvasValues';
@@ -26,6 +26,12 @@ export default function GardenCanvas({ active: _active, loadStore, ref, style, .
     installFrameGate(id);
     if (Platform.OS === 'android') { configureGardenRootRelease(canvasRoot(), collectGardenMemory); ownGardenCanvas(id); }
     return removeFrameGate;
+  }, [canvas]);
+  // A layout effect: its cleanup runs before the native view is removed, a plain effect's after.
+  useLayoutEffect(() => {
+    const id = canvas.current?.getNativeId();
+    if (id === undefined || Platform.OS !== 'android') return;
+    return () => closeGardenCanvas(id);
   }, [canvas]);
   useEffect(keepGardenMemoryLevel, []);
   useEffect(() => { loadStore?.publishWarmed(); }, [loadStore]);

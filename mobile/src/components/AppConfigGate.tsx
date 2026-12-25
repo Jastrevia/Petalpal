@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Application from 'expo-application';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { updateRequired, useAppConfig } from '../services/appConfig';
 import { useAppLocale } from '../services/locale';
+import { leaveBook } from './opening/openingStage';
 
 // What the server's switches look like on screen (services/appConfig.ts): an app too old to keep using
 // asks for the update, a blocking maintenance notice covers the app, and a gentle one sits at the top
@@ -27,6 +28,9 @@ export function AppConfigGate({ children }: { children: ReactNode }) {
   const copy = COPY[locale];
   const insets = useSafeAreaInsets();
   const [closedNotice, setClosedNotice] = useState<string | null>(null);
+
+  const covered = updateRequired(config) || Boolean(config.maintenance?.blocking);
+  useEffect(() => { if (covered) leaveBook(); }, [covered]);
 
   if (updateRequired(config)) {
     return <View testID="app-update-required" style={[styles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>

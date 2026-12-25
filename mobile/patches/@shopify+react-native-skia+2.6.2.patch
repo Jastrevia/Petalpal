@@ -499,3 +499,138 @@ diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/co
    } else if (isShader(command, NodeType.ColorShader)) {
      declareColorShader(ctx, command.props);
    } else if (isShader(command, NodeType.Turbulence)) {
+diff --git a/node_modules/@shopify/react-native-skia/android/cpp/jni/include/JniSkiaBaseView.h b/node_modules/@shopify/react-native-skia/android/cpp/jni/include/JniSkiaBaseView.h
+index 2bd2349..350d47a 100644
+--- a/node_modules/@shopify/react-native-skia/android/cpp/jni/include/JniSkiaBaseView.h
++++ b/node_modules/@shopify/react-native-skia/android/cpp/jni/include/JniSkiaBaseView.h
+@@ -62,6 +62,7 @@ protected:
+     }
+     manager->setSkiaView(skiaView->getNativeId(), nullptr);
+     manager->unregisterSkiaView(skiaView->getNativeId());
++    _skiaAndroidView->letGoIfClosing();
+   }
+ 
+   virtual jni::local_ref<jni::JArrayInt> getBitmap(int width, int height) {
+diff --git a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkAndroidView.h b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkAndroidView.h
+index e0533bf..fdd1f70 100644
+--- a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkAndroidView.h
++++ b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkAndroidView.h
+@@ -5,6 +5,7 @@
+ #include <vector>
+ 
+ #include "RNSkOpenGLCanvasProvider.h"
++#include "RNSkPictureView.h"
+ #include <android/native_window.h>
+ 
+ namespace RNSkia {
+@@ -24,6 +25,8 @@ public:
+   virtual void setShowDebugInfo(bool show) = 0;
+ 
+   virtual std::shared_ptr<RNSkView> getSkiaView() = 0;
++
++  virtual void letGoIfClosing() = 0;
+ };
+ 
+ template <typename T>
+@@ -44,6 +47,21 @@ public:
+   void surfaceDestroyed() override {
+     std::static_pointer_cast<RNSkOpenGLCanvasProvider>(T::getCanvasProvider())
+         ->surfaceDestroyed();
++    letGoIfClosing();
++  }
++
++  // PetalPal: a closed canvas kept its last picture until Java collected the
++  // view, and Skia's cache kept what it had drawn: each Garden opened anew added
++  // 250 to 580 MB. Called on the main thread, which paints, when the surface or
++  // the view goes, whichever is first; other canvases never ask for it.
++  void letGoIfClosing() override {
++    if (!T::_closing.exchange(false)) {
++      return;
++    }
++    std::static_pointer_cast<RNSkPictureRenderer>(T::getRenderer())
++        ->letGoPicture();
++    std::static_pointer_cast<RNSkOpenGLCanvasProvider>(T::getCanvasProvider())
++        ->purgeCache();
+   }
+ 
+   void surfaceSizeChanged(jobject surface, int width, int height,
+diff --git a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp
+index e8e4c03..4f5dd68 100644
+--- a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp
++++ b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp
+@@ -127,6 +127,16 @@ void RNSkOpenGLCanvasProvider::surfaceDestroyed() {
+   }
+ }
+ 
++void RNSkOpenGLCanvasProvider::purgeCache() {
++#if !defined(SK_GRAPHITE)
++  auto &context = OpenGLContext::getInstance();
++  context.makeCurrent();
++  auto directContext = context.getDirectContext();
++  directContext->flushAndSubmit();
++  directContext->purgeUnlockedResources(GrPurgeResourceOptions::kAllResources);
++#endif
++}
++
+ void RNSkOpenGLCanvasProvider::surfaceSizeChanged(jobject jSurface, int width,
+                                                   int height, bool opaque) {
+   if (width == 0 && height == 0) {
+diff --git a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.h b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.h
+index ca5768d..177c2c8 100644
+--- a/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.h
++++ b/node_modules/@shopify/react-native-skia/android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.h
+@@ -31,6 +31,9 @@ public:
+ 
+   void surfaceDestroyed();
+ 
++  // PetalPal: frees every texture no canvas is using at this moment.
++  void purgeCache();
++
+   void surfaceSizeChanged(jobject jSurface, int width, int height, bool opaque);
+ 
+ private:
+diff --git a/node_modules/@shopify/react-native-skia/cpp/rnskia/RNSkPictureView.h b/node_modules/@shopify/react-native-skia/cpp/rnskia/RNSkPictureView.h
+index 0059ea1..418c054 100644
+--- a/node_modules/@shopify/react-native-skia/cpp/rnskia/RNSkPictureView.h
++++ b/node_modules/@shopify/react-native-skia/cpp/rnskia/RNSkPictureView.h
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <atomic>
+ #include <functional>
+ #include <memory>
+ #include <mutex>
+@@ -58,6 +59,10 @@ public:
+ 
+   sk_sp<SkPicture> getPicture() const { return _picture; }
+ 
++  // PetalPal: without a redraw, so what is on the screen stays until the view
++  // goes. Only from the thread that paints.
++  void letGoPicture() { _picture = nullptr; }
++
+ private:
+   bool performDraw(std::shared_ptr<RNSkCanvasProvider> canvasProvider) {
+     // Capture picture pointer to ensure thread safety - _picture can be
+@@ -97,6 +102,13 @@ public:
+     for (auto &prop : props) {
+       if (prop.first == "picture") {
+         if (prop.second.isNull()) {
++          // PetalPal: the canvas is closing (gardenNativeFrames.ts). This may
++          // be the JS thread, so on Android the thread that paints lets go of
++          // the picture (RNSkAndroidView.h).
++          _closing = true;
++#if defined(__ANDROID__)
++          continue;
++#endif
+           // Clear picture
+           std::static_pointer_cast<RNSkPictureRenderer>(getRenderer())
+               ->setPicture(nullptr);
+@@ -108,5 +120,8 @@ public:
+       }
+     }
+   }
++
++protected:
++  std::atomic<bool> _closing = {false};
+ };
+ } // namespace RNSkia

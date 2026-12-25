@@ -37,7 +37,7 @@ test('native Refresh starts the navigator again instead of reloading a page', ()
   // The key goes on the navigators themselves, below sign-in, the theme and the splash.
   const layout = read('../src/app/_layout.tsx');
   assert.match(layout, /<Stack key=\{reloadKey\}>/); assert.match(layout, /<AppTabs key=\{reloadKey\} \/>/);
-  assert.doesNotMatch(layout, /<(AuthProvider|PanelThemeProvider|DevLoginEntranceHost|AnimatedSplashOverlay)[^>]*reloadKey/);
+  assert.doesNotMatch(layout, /<(AuthProvider|PanelThemeProvider|DevLoginEntranceHost|StorybookOpening)[^>]*reloadKey/);
 });
 
 function mountButton(insets = { top: 0, bottom: 0, left: 0, right: 0 }) {

@@ -42,7 +42,7 @@ current `main`.
 | Gradle / native compile | NOT RUN — no Android SDK on this Mac (see "Owner steps") |
 | Signed AAB, install, device acceptance | NOT VERIFIED |
 | Adaptive icon | PetalPal painting (foreground + background). Template monochrome layer removed, so Android 13+ themed icons show the full-colour icon instead of the Expo mark |
-| Splash | PetalPal: round app icon with a gold ring on `#5AA4AB`, the pigeon loading screen's turquoise. The JS splash overlay (`animated-icon.tsx`) matches it, so the blue Expo mark no longer flashes on launch (iOS too, from its next build) |
+| Splash | The round app icon with a gold ring on plum `#4A3560`. `src/components/opening/StorybookOpening.tsx` takes over from it without a seam: the icon becomes a storybook that opens into the Garden (iOS too). The web keeps `public/index.html` |
 | Redeem a code | Web only. Hidden on Android as on iOS (Play Payments policy, like App Review 3.1.1) |
 | Same-as-iOS checks | `mobile/test/androidParity.test.mjs` |
 
@@ -144,6 +144,16 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
     calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
   - About 300-400 MB more after each return to the Garden from another page: Skia's cache ceiling on Android is now
     1 GB, not 1.5 GB (the Garden itself keeps about 650 MB). In the next cloud build; to measure on the phone.
+  - 2026-12-25, measured with that ceiling: resting, dragging and the mailbox (three visits) add nothing, but each time the
+    Garden is built anew (the Refresh button; a friend's Garden is built the same way) memory grew by 250-580 MB, 3.3 GB after
+    six. Part one, fixed: the closed canvas's native view kept its last picture until Java collected it, so
+    `closeGardenCanvas` takes the picture away first. After six: 2.6 GB, native heap 364 MB instead of 504.
+    Part two, open: about 200 MB of graphics memory each time. About 370 MB stayed after closing, with every land
+    snapshot, water page and recorder freed and the painting thread flushed; Android's own views hold 27 MB. JavaScript cannot
+    empty Skia's cache, so our Skia patch does when a Garden closes (`letGoIfClosing`, `purgeCache`). Checked only for
+    syntax on the Mac; it needs a new cloud build, then the same six refreshes on the phone.
+    Two traps when measuring: `runOnUISync` runs on the JS thread, which has a graphics context of its own; and about
+    20 Garden openings in 15 minutes reach the server's request limit.
   - Open: rotation, voice entry, photos and friend visits not tried on the phone.
   - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
 - 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config

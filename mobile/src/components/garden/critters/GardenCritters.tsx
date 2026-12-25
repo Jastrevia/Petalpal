@@ -962,7 +962,12 @@ function TrailOf({ leg, until, clock, silk, bloom }: { leg: Visit; until: number
     const k = b.size / BLOOM_CELL, cos = Math.cos(b.angle) * k, sin = Math.sin(b.angle) * k, half = BLOOM_CELL / 2;
     place.set(cos, sin, b.x - (cos - sin) * half, b.y - (sin + cos) * half);
   });
-  const colors = useDerivedValue(() => blooms.value.map(b => [1, 1, 1, b.alpha]), [blooms]);
+  // A loop, not map(b => ...): the React Compiler moves such a function out of the worklet, and calling it closed the phone app.
+  const colors = useDerivedValue(() => {
+    const all: number[][] = [];
+    for (const b of blooms.value) all.push([1, 1, 1, b.alpha]);
+    return all;
+  }, [blooms]);
   return <Group>
     <Group opacity={silkOpacity}>
       <Vertices vertices={points} textures={textures} indices={RIBBON_TRIANGLES}>

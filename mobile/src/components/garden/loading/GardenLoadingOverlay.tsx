@@ -5,6 +5,7 @@ import { WakingFlowerFacts } from '../../loading/WakingFlowerFacts';
 import { PigeonLoadingScreen } from '../../loading/PigeonLoadingExperience';
 import { useAppLocale } from '../../../services/locale';
 import { useLayoutClass } from '../../../hooks/useLayoutClass';
+import { openBook, useOpeningStage } from '../../opening/openingStage';
 
 // Covers the canvas until the water base and land textures decode. After
 // 30 s it shrinks to a small banner so a slow or failed image never hides the
@@ -39,8 +40,14 @@ export function GardenLoadingOverlay({ store, title }: { store: GardenLoadStore;
     window.addEventListener('unhandledrejection', onRejection);
     return () => window.removeEventListener('unhandledrejection', onRejection);
   }, [ready, store]);
+  // Opening the phone app, the storybook lies over this screen. Ready under it, the bar has nobody to finish for: it goes at
+  // once and the book opens straight into the Garden, which counts as in view when the book has gone.
+  const book = useOpeningStage();
+  if (ready && !exited && book !== 'gone' && book !== 'leaving') setExited(true);
+  useEffect(() => { if (ready) openBook(); }, [ready]);
   const uncovered = ready && (exited || elapsed >= 30_000);
-  useEffect(() => { if (uncovered) store.publishUncovered(); }, [uncovered, store]);
+  const inView = uncovered && book === 'gone';
+  useEffect(() => { if (inView) store.publishUncovered(); }, [inView, store]);
   if (uncovered) return null;
   const progress = `${zh ? '水面' : 'Water'} ${load.water === 'ready' ? '✓' : load.water === 'failed' ? '✕' : '…'} · ${zh ? '小岛' : 'Islands'} ${load.landsLoaded}/${load.landsTotal}`;
   const failures = load.failures.length ? `${zh ? '加载失败：' : 'Couldn’t load: '}${load.failures.join(', ')}` : null;
