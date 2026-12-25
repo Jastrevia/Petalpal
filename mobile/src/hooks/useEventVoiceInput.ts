@@ -28,6 +28,8 @@ export function useEventVoiceInput(content: string, setContent: (text: string) =
   const mounted = useRef(true);
   const currentPhase = useRef<Phase>('idle');
   const abort = useRef<AbortController | null>(null);
+  // The phone's own question about the microphone takes the app out of 'active' while it is open: that is not leaving it.
+  const asking = useRef(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const setCurrentPhase = (next: Phase) => { currentPhase.current = next; if (mounted.current) setPhase(next); };
   const clearTimer = () => { if (timer.current) clearInterval(timer.current); timer.current = null; };
@@ -47,7 +49,7 @@ export function useEventVoiceInput(content: string, setContent: (text: string) =
     mounted.current = true;
     setCurrentPhase('idle');
     const listener = AppState.addEventListener('change', state => {
-      if (state !== 'active' && currentPhase.current !== 'idle') void cancel();
+      if (state !== 'active' && !asking.current && currentPhase.current !== 'idle') void cancel();
     });
     return () => {
       mounted.current = false; operation.current++; clearTimer(); abort.current?.abort(); listener.remove();
@@ -105,7 +107,8 @@ export function useEventVoiceInput(content: string, setContent: (text: string) =
       // New accounts start with AI off, so this is the usual reason voice "doesn't work" for them.
       if (!consent.aiProcessing) throw new Error(`Voice input uses AI (Cloudflare Workers AI) to turn speech into text, so AI Processing must be on. Turn it on in Me → Settings → AI & privacy, then tap the microphone again. You can also type your ${inputName}.`);
       if (id !== operation.current) return;
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
+      asking.current = true;
+      const permission = await AudioModule.requestRecordingPermissionsAsync().finally(() => { asking.current = false; });
       if (id !== operation.current) return;
       if (!permission.granted) throw new Error(`Microphone permission is needed for voice input. You can still type your ${inputName}.`);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
