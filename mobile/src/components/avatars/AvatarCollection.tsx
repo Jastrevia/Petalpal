@@ -9,6 +9,7 @@ import { AVATAR_ART, AVATAR_TIERS, avatarTier, type AvatarTier } from './avatarA
 import { avatarCopy } from './avatarCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 type TileState = 'equipped' | 'owned' | 'available' | 'locked';
 export function tileState(id: string, collection: Collection, equipped: string | undefined): TileState {
@@ -44,6 +45,7 @@ export function sortTierAvatars(ids: string[], collection: Collection | null, eq
 // counts as having seen them and any reward waiting (Collection's red dot goes out).
 export function AvatarCollection({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
   const clear = useBarClearance(12);
+  const maxWidth = useUprightWidth(460, 12);
   const newIds = useCollectionAlertsSnapshot().newAvatars;
   const wasVisible = useRef(false);
   useEffect(() => { if (wasVisible.current && !visible) markAvatarsSeen(); wasVisible.current = visible; }, [visible]);
@@ -102,7 +104,7 @@ export function AvatarCollection({ visible, locale, onClose }: { visible: boolea
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={[styles.backdrop, clear]}>
-      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={styles.sheet}>
+      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={[styles.sheet, { maxWidth }]}>
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
           {collection ? <Text style={styles.count}>{copy.owned(collection.owned.length, collection.total)}</Text> : null}

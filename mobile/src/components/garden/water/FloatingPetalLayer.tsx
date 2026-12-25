@@ -91,7 +91,9 @@ const SHEET = [...FLOATING_PETALS.map((petal, cell) => ({ petal, cell, glint: fa
 
 // `detail` is sheet pixels per world unit.
 function usePetalSheet(on: boolean, fit: number, detail: number): SkImage | null {
-  const [picture, setPicture] = useState<SkPicture | null>(null);
+  // With the size it was drawn for: turning the phone changes the size and frees this drawing in the same moment, and the
+  // new size must not be tried with the drawing just freed.
+  const [drawing, setDrawing] = useState<{ picture: SkPicture; width: number; height: number } | null>(null);
   const most = Math.max(...FLOATING_PETALS.map(petal => petal.lengthPx)), unit = petalWorldLength(most, fit) / 14 * detail;
   const width = Math.ceil(CELL.width * unit) * COLUMNS, height = Math.ceil(CELL.height * unit) * ROWS;
   useEffect(() => {
@@ -100,19 +102,23 @@ function usePetalSheet(on: boolean, fit: number, detail: number): SkImage | null
     void drawAsPicture(<Group>{SHEET.map(({ petal, cell, glint }) => <Group key={cell} opacity={petal.opacity} transform={[
       { translateX: (cell % COLUMNS + 0.5) * width / COLUMNS }, { translateY: (Math.floor(cell / COLUMNS) + 0.5) * height / ROWS },
       { scale: petalWorldLength(petal.lengthPx, fit) / 14 * detail }, { scaleY: petal.widthScale }]}>{glint ? <PetalGlint /> : <PetalArt petal={petal} />}</Group>)}</Group>,
-    { x: 0, y: 0, width, height }).then(next => { if (!live) { next.dispose(); return; } drawn = next; setPicture(next); }, () => {});
-    return () => { live = false; setPicture(null); drawn?.dispose(); };
+    { x: 0, y: 0, width, height }).then(next => { if (!live) { next.dispose(); return; } drawn = next; setDrawing({ picture: next, width, height }); }, () => {});
+    return () => { live = false; setDrawing(null); drawn?.dispose(); };
   }, [on, fit, detail, width, height]);
-  const make = useMemo(() => picture ? (offscreen?: MakeOffscreen) => {
-    'worklet';
-    const surface = offscreen ? offscreen(width, height) : Skia.Surface.MakeOffscreen(width, height);
-    if (!surface) return null;
-    surface.getCanvas().drawPicture(picture);
-    surface.flush();
-    const sheet = surface.makeImageSnapshot();
-    surface.dispose();
-    return [sheet];
-  } : null, [picture, width, height]);
+  const make = useMemo(() => {
+    if (!drawing) return null;
+    const { picture, width, height } = drawing;
+    return (offscreen?: MakeOffscreen) => {
+      'worklet';
+      const surface = offscreen ? offscreen(width, height) : Skia.Surface.MakeOffscreen(width, height);
+      if (!surface) return null;
+      surface.getCanvas().drawPicture(picture);
+      surface.flush();
+      const sheet = surface.makeImageSnapshot();
+      surface.dispose();
+      return [sheet];
+    };
+  }, [drawing]);
   return useUIThreadImages(make)?.[0] ?? null;
 }
 

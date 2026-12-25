@@ -824,10 +824,12 @@ export const MailboxPage = memo(function MailboxPage() {
 
 
   const isWide = windowWidth >= 720;
+  // Held sideways, Android's navigation keys (or a notch) take one end; SafeAreaView keeps clear of them on iOS only.
+  const usableWidth = windowWidth - insets.left - insets.right;
 
   const contentWidth = isWide
-    ? Math.min(windowWidth - 32, 840)
-    : Math.min(windowWidth - 24, 420);
+    ? Math.min(usableWidth - 32, 840)
+    : Math.min(usableWidth - 24, 420);
 
 
 
@@ -970,7 +972,7 @@ export const MailboxPage = memo(function MailboxPage() {
 
 
 
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, Platform.OS === 'android' && { paddingLeft: insets.left, paddingRight: insets.right }]}>
 
         {/* ── SIMPLIFIED TOP HEADER: Light, Airy, Minimal Presence ── */}
 

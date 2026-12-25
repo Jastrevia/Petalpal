@@ -4,7 +4,7 @@ import type { SkImage } from '@shopify/react-native-skia';
 // as webNativeHandles.ts does for the web. Left to Hermes and to Skia's texture cache, each Garden opened added about
 // 450 MB of graphics memory, and past 3 GB a Kirin 990 could no longer walk the Fairy smoothly.
 type ImageNode = { props?: { image?: unknown }; children?: ImageNode[] };
-type Root = { container: { nativeId?: number; root: ImageNode[] } };
+type Root = { container: { nativeId?: number; root: ImageNode[]; letGo?: (() => void) | null } };
 
 // Pictures with another owner: shared by every Garden (SoftSprite.tsx), or made on the UI thread, which must free them
 // itself (uiThreadImages.ts): a texture freed on another thread belongs to nobody there.
@@ -38,6 +38,13 @@ export function configureGardenRootRelease(prototype: { unmount(this: Root): Pro
     if (id === undefined || !gardens.delete(id)) return unmount.call(this);
     // Read now: unmounting empties the tree.
     const images = gardenImagesIn(this.container.root);
-    return unmount.call(this).then(result => { releaseGardenImages(images, released); return result; });
+    return unmount.call(this).then(result => {
+      releaseGardenImages(images, released);
+      // The canvas's own last frame and drawing list still name the land snapshots and the water made ahead, whose textures
+      // stay until nobody does: about 200 MB for every Garden closed on a Kirin 990. Our patch to Skia's container empties
+      // both on the thread that paints.
+      globalThis.setTimeout(() => this.container.letGo?.(), LAST_FRAMES_MS);
+      return result;
+    });
   };
 }

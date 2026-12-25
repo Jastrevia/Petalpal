@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { mailDeliveries, subscribeMailbox, syncMailbox } from '../../services/mailbox';
 import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
 import { HOLIDAY_NAMES, HOLIDAY_PIECES, HOLIDAYS, STAMP_ART, holidayCollection, nextHolidayDate } from '../mailbox/holidayArt';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 // The Holiday album (节日纪念册), in Collection: the stamp each holiday letter brought (with the years
 // it came) and the dogs' holiday pieces. A holiday not collected yet shows faintly with the day its
@@ -37,11 +38,10 @@ export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; l
   const copy = ALBUM_COPY[locale];
   const { theme } = usePanelTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const { width } = useWindowDimensions();
   const { stamps, pieces } = useHolidayCollection();
   useEffect(() => { if (visible) void syncMailbox(); }, [visible]);
   const today = localToday();
-  const sheet = Math.min(400, width - 28);
+  const sheet = useUprightWidth(400, 14);
   // (38: the sheet's padding and its border, or the fourth stamp would not fit its row.)
   const cell = Math.floor((sheet - 38 - 3 * 8) / 4);
   // Four holidays bring pieces: the same four columns.

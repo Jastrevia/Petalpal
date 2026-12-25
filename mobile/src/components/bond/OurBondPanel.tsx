@@ -13,6 +13,7 @@ import { useFairyName } from '../../services/fairyName';
 import { keepsakeArt } from './keepsakeArt';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
 import { ownPieceName } from '../garden/critters/petRing';
 import { nextLevelPlan } from './bondProgress';
@@ -48,7 +49,7 @@ const MEDALLION = '#EAE8D7';
 export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
   visible: boolean; locale: BondLocale; summary: ClosenessSummary | null; loading: boolean; onClose: () => void;
 }) {
-  const clear = useBarClearance(12);
+  const clear = useBarClearance(12), maxWidth = useUprightWidth(440, 12);
   const fairyName = useFairyName();
   const copy = bondCopy(locale, fairyName);
   const { theme, light } = usePanelTheme();
@@ -88,7 +89,7 @@ export function OurBondPanel({ visible, locale, summary, loading, onClose }: {
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={[styles.backdrop, clear]}>
-      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={styles.sheet}>
+      <View accessibilityViewIsModal accessibilityLabel={copy.title} style={[styles.sheet, { maxWidth }]}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.hero} onLayout={event => setHeroWidth(event.nativeEvent.layout.width)}>
             {heroWidth ? <>
@@ -269,7 +270,7 @@ function makeStyles(theme: PanelTheme, light: boolean) {
   const goldText = light ? '#7E5F25' : theme.gold;
   return StyleSheet.create({
     backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: '#0B1F1B99' },
-    sheet: { width: '100%', maxWidth: 440, maxHeight: '94%', borderRadius: 26, overflow: 'hidden', backgroundColor: theme.background, borderWidth: 1, borderColor: hair },
+    sheet: { width: '100%', maxHeight: '94%', borderRadius: 26, overflow: 'hidden', backgroundColor: theme.background, borderWidth: 1, borderColor: hair },
     content: { paddingBottom: 22 },
     hero: { width: '100%', aspectRatio: 1024 / 540, overflow: 'hidden', backgroundColor: theme.background },
     fill: { width: '100%', height: '100%' },

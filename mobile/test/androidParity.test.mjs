@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { loadPlantingModules } from './loadPlantingModules.mjs';
 
 // Android ships the same app as the released iOS one: same splash, same store rules.
 const require = createRequire(import.meta.url);
@@ -53,6 +54,9 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   const dir = new URL('../patches/', import.meta.url), name = fs.readdirSync(dir).find(file => file.startsWith('@shopify+react-native-skia+'));
   const patch = fs.readFileSync(new URL(name, dir), 'utf8');
   const part = file => { const at = patch.indexOf(`diff --git a/node_modules/@shopify/react-native-skia/${file} `); assert.ok(at >= 0, file); return patch.slice(at, (patch.indexOf('\ndiff --git', at) + 1) || undefined); };
+  // The container's own last frame and drawing list, emptied on the thread that paints (gardenImageRelease.ts calls it).
+  assert.match(part('src/sksg/Container.native.ts'), /Draw first frame[\s\S]{0,220}\+ +sharedRecorder\.applyUpdates\(sharedValues\);\n +nativeDrawOnscreen/, 'the first frame shows the values of now, not those it was recorded with');
+  assert.match(part('src/sksg/Container.native.ts'), /this\.letGo = \(\) => \{\n\+ +Rea\.runOnUI\(\(\) => \{\n\+ +"worklet";\n\+ +sharedRecorder\.reset\(\);\n\+ +sharedRecorder\.play\(picture\);/);
   // JavaScript sends an empty picture; that only marks the view.
   assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
   const view = part('android/cpp/rnskia-android/RNSkAndroidView.h');
@@ -60,4 +64,28 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   assert.match(view, /letGoPicture\(\)/); assert.match(view, /purgeCache\(\)/);
   assert.match(part('android/cpp/jni/include/JniSkiaBaseView.h'), /^\+ +_skiaAndroidView->letGoIfClosing\(\);/m);
   assert.match(part('android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp'), /^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m);
+});
+
+test('a phone held sideways hides its status bar on Android, as iOS does by itself', () => {
+  const at = (width, height, OS = 'android') => {
+    const calls = [];
+    const { default: Bar } = loadPlantingModules({}, { useEffect: run => { run(); } }, {}, false, {
+      'react-native': { Platform: { OS }, StatusBar: { setHidden: hidden => calls.push(hidden) }, useWindowDimensions: () => ({ width, height }) } })('../../SidewaysStatusBar');
+    Bar();
+    return calls;
+  };
+  assert.deepEqual([at(800, 360), at(360, 800), at(1280, 800), at(800, 360, 'ios')], [[true], [false], [false], []]);
+});
+
+test('the panels keep their upright width on a phone held sideways, and their full width on a tablet', () => {
+  const at = (width, height, most) => loadPlantingModules({}, {}, {}, false,
+    { 'react-native': { useWindowDimensions: () => ({ width, height }) } })('../../../hooks/uprightWidth').useUprightWidth(most, 12);
+  assert.deepEqual([at(360, 800, 680), at(800, 360, 680), at(852, 393, 440), at(1180, 820, 680), at(820, 1180, 440)], [336, 336, 369, 680, 440]);
+  for (const file of ['features/FeatureOverlay', 'collection/CollectionPanel', 'moments/FairyMomentsPanel', 'fairy/FairyEntryCard', 'bond/OurBondPanel']) {
+    assert.match(read(`../src/components/${file}.tsx`), /useUprightWidth\(/, file);
+  }
+});
+
+test("Android shows the Garden's frames directly: through a TextureView, Skia throws away the ones not shown yet", () => {
+  assert.match(read('../src/components/garden/GardenCanvas.tsx'), /<Canvas [^>]*opaque=\{Platform\.OS === 'android'\}/);
 });

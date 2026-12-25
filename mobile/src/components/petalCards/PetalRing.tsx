@@ -204,7 +204,7 @@ export function PetalRing({ visible, today, onClose }: { visible: boolean; today
     <View style={styles.sky}>
       {STARS.map(([x, y, s], i) => <View key={i} pointerEvents="none" style={[styles.star, { left: `${x}%`, top: `${y}%`, width: s, height: s }]} />)}
       <Pressable accessibilityRole="button" accessibilityLabel={copy.close} onPress={onClose}
-        style={[styles.close, short && { top: 12 }, { right: 16 + insets.right }]}>
+        style={[styles.close, short && { top: Math.max(12, insets.top + 4) }, { right: 16 + insets.right }]}>
         <Text style={styles.closeText}>×</Text>
       </Pressable>
       {phase === 'topic' ? <ScrollView style={[styles.topicsScroll, short && { top: 14 }]} showsVerticalScrollIndicator={false}

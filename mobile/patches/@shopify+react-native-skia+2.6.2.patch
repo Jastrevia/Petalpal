@@ -68,10 +68,36 @@ index 728bc58..b825f75 100644
      }
      Rea.runOnUI(() => {
 diff --git a/node_modules/@shopify/react-native-skia/src/sksg/Container.native.ts b/node_modules/@shopify/react-native-skia/src/sksg/Container.native.ts
-index 08c16a9..19543bb 100644
+index 08c16a9..70b871f 100644
 --- a/node_modules/@shopify/react-native-skia/src/sksg/Container.native.ts
 +++ b/node_modules/@shopify/react-native-skia/src/sksg/Container.native.ts
-@@ -61,7 +61,13 @@ class NativeReanimatedContainer extends Container {
+@@ -30,6 +30,8 @@ const nativeDrawOnscreen = (
+ class NativeReanimatedContainer extends Container {
+   private mapperId: number | null = null;
+   private picture: SkPicture;
++  // PetalPal: empties the last frame and its drawing list, which outlive a closed canvas (gardenImageRelease.ts).
++  letGo: (() => void) | null = null;
+ 
+   constructor(
+     Skia: Skia,
+@@ -51,7 +53,16 @@ class NativeReanimatedContainer extends Container {
+     visit(recorder, this.root);
+     const sharedValues = recorder.getSharedValues();
+     const sharedRecorder = recorder.getRecorder();
++    this.letGo = () => {
++      Rea.runOnUI(() => {
++        "worklet";
++        sharedRecorder.reset();
++        sharedRecorder.play(picture);
++      })();
++    };
+     // Draw first frame
+     Rea.runOnUI(() => {
+       "worklet";
++      // PetalPal: recorded with values that may be a moment old (gardenCanvasValues.ts).
++      sharedRecorder.applyUpdates(sharedValues);
+       nativeDrawOnscreen(nativeId, sharedRecorder, picture);
+@@ -61,7 +72,13 @@ class NativeReanimatedContainer extends Container {
        this.mapperId = Rea.startMapper(() => {
          "worklet";
          sharedRecorder.applyUpdates(sharedValues);

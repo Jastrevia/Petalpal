@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 // The language chosen with the English | 中文 switch before there is an account (the create-account and sign-in
 // pages, the guest Garden). English until someone picks 中文; the pick is remembered on this device (a language,
 // no user data). A new account is created in it (preferredLocale); once signed in, the account's own language,
-// changed in Me, decides instead.
+// changed in Me, decides instead, and is remembered here too: a Garden that didn't open says so in that language.
 export type ChosenLocale = 'en' | 'zh-Hans';
 const KEY = 'petalpal.signedOutLocale';
 let current: ChosenLocale = 'en';

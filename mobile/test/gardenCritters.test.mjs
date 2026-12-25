@@ -367,11 +367,12 @@ test('the pet ring is a 120° third of a ring beside the pet, whole on a phone s
       const layout = ring.ringLayout(pet, phone, panel);
       assert.equal(ring.RING_DEGREES, 120);
       assert.equal(ring.ringArc(layout).sweep, 120);
+      assert.ok(layout.inner >= 54, 'room for the labels, beside the small dog too');
       // Its corners and its outer edge stay on screen, clear of the Garden's top buttons and tab bar.
       for (let t = -1; t <= 1; t += 0.25) for (const r of [layout.inner, layout.outer]) {
         const p = ring.ringPoint(layout, r, t);
         assert.ok(p.x >= 0 && p.x <= phone.width, `x ${p.x}`);
-        assert.ok(p.y >= ring.TOP_CLEAR && p.y <= phone.height - ring.BOTTOM_CLEAR + 1e-9, `y ${p.y}`);
+        assert.ok(p.y >= ring.TOP_CLEAR - 1e-9 && p.y <= phone.height - ring.BOTTOM_CLEAR + 1e-9, `y ${p.y}`);
       }
       // Top to bottom: feed, pat, dress up.
       const spot = t => { const p = ring.ringPoint(layout, (layout.inner + layout.outer) / 2, t); return ring.ringSpot(layout, p.x, p.y); };
@@ -428,7 +429,7 @@ test('a holiday piece whose letter was opened is worn alone, in its own closet t
   // The tab: the piece that came, and the other dog's still in its letter. An older server: no tab.
   assert.deepEqual(plain(ring.closetShelves(pets, 'puppy', 'en')), ['hat', 'collar', 'pendant', 'holiday']);
   const shelf = (pet, locale) => ring.closetShelf(pets, 'holiday', pet, locale), christmas = item => item.holiday === 'christmas';
-  assert.deepEqual(plain(shelf('puppy', 'en').map(item => item.id)), ['rose-garland', 'spring-cape', 'mooncake-clip', 'holly-wreath'], 'in calendar order');
+  assert.deepEqual(plain(shelf('puppy', 'en').map(item => item.id)), ['holly-wreath', 'rose-garland', 'spring-cape', 'mooncake-clip'], 'what was collected first, then in calendar order');
   const star = shelf('puppy', 'zh-Hans').find(christmas), bell = shelf('maltese', 'en').find(christmas);
   assert.deepEqual([star.id, star.name, star.unlocked, star.row], ['holly-wreath', '圣诞星星', true, 'collar']);
   assert.deepEqual([bell.name, bell.unlocked, bell.holiday], ['Christmas Bell', false, 'christmas']);
@@ -750,4 +751,44 @@ test('the Silktail Fox trails silk and blossoms while it runs, draws them back i
   assert.equal(trail.trailShows(visit, end - 1, Infinity), true);
   assert.equal(trail.trailShows(visit, end + 5, Infinity), false);
   assert.ok(trail.trailState(visit, end - 0.5 + trail.GATHER, end - 0.5).left < 1e-6);
+});
+
+test('the Fairy steps aside when she hides the pet that was tapped, and stays where she is when she does not', () => {
+  const { stepAside } = load('../critters/petRing'), { WALK_NETWORK } = load('../fairy/walkNetwork');
+  const pet = { x: 500, y: 500, size: 113 }, points = [{ x: 520, y: 470 }, { x: 690, y: 480 }, { x: 900, y: 500 }];
+  assert.deepEqual(plain(stepAside({ x: 490, y: 480 }, pet, points)), { x: 690, y: 480 }, 'to the nearest point that is clear');
+  assert.equal(stepAside({ x: 700, y: 500 }, pet, points), null);
+  assert.equal(stepAside({ x: 500, y: 360 }, pet, points), null, 'behind it, her feet above its head');
+  assert.deepEqual(plain(stepAside({ x: 700, y: 500 }, pet, points, true)), { x: 690, y: 480 }, 'still walking there');
+  assert.equal(stepAside({ x: 490, y: 480 }, pet, [points[0]]), null);
+  // Everywhere on the paths there is a clear point a few steps away.
+  for (const node of WALK_NETWORK.nodes) {
+    const to = stepAside(node, { ...node, size: 113 }, WALK_NETWORK.nodes);
+    assert.ok(to && Math.hypot(to.x - node.x, to.y - node.y) < 420, `${node.id}`);
+  }
+});
+
+test('a pet never turns see-through while a clip fades in or out over it', () => {
+  const { underClip } = load('../critters/critterVisits');
+  assert.deepEqual([underClip(0), underClip(1)], [1, 0]);
+  for (let shown = 0; shown <= 1; shown += 0.01) {
+    const covered = 1 - (1 - shown) * (1 - underClip(shown));
+    assert.ok(covered > 0.93, `${shown.toFixed(2)}: ${covered.toFixed(2)}`);
+  }
+});
+
+test('the pet menu can always be closed: its button is clear of the status bar and of the ring', () => {
+  const ring = load('../critters/petRing'), { width, height } = ring.CLOSE_SIZE;
+  // An Android phone held sideways and upright (its bar 45 high), an iPhone upright.
+  for (const [view, safeTop] of [[{ width: 800, height: 360 }, 45], [{ width: 360, height: 800 }, 45], [{ width: 393, height: 852 }, 59]]) {
+    for (const body of [40, 108]) for (let x = 120; x < view.width - 120; x += 40) for (let y = 60; y < view.height - 60; y += 40) {
+      const layout = ring.ringLayout({ x, y, body }, view), at = ring.closeSpot(layout, view, safeTop);
+      assert.ok(at.top >= safeTop && at.left >= 8 && at.left + width <= view.width - 8, `${x},${y}`);
+      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++)
+        assert.equal(ring.ringSpot(layout, at.left + width * i / 6, at.top + height * j / 3), null, `${view.width}: ${x},${y}, side ${layout.side}`);
+    }
+  }
+  // Where there is room above, as on an iPhone held sideways, it stays there.
+  const layout = ring.ringLayout({ x: 400, y: 200, body: 108 }, { width: 844, height: 390 });
+  assert.ok(ring.closeSpot(layout, { width: 844, height: 390 }, 0).top < ring.ringPoint(layout, layout.outer, -1).y - 30);
 });

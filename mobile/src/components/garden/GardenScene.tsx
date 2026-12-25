@@ -54,6 +54,7 @@ import type { FlowerSession } from './planting/flowerDetailApi';
 import { Circle, ColorMatrix, Paint, Group, Image, Path, Rect, useCanvasRef, useImage, type Transforms3d } from '@shopify/react-native-skia';
 import { forwardRef, useImperativeHandle, type Ref, useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { isGardenGroundBlocked, isOnMonthLawn, monthLawnBounds } from './fairy/gardenGround';
+import { WALK_NETWORK } from './fairy/walkNetwork';
 import {GardenProfile,GardenRuntimePanel} from './performance/GardenRuntimePanel';
 import {DEFAULT_ISOLATION,type GardenIsolation,runtimeAudit} from './performance/runtimeAudit';
 import { productionQARecords } from './planting/productionGrowthQAData';
@@ -143,7 +144,7 @@ import type { FoxReason } from './critters/silktailDays';
 import { useSilktailReason } from '../../services/silktail';
 import { dogsShelterIn, useLiveWeather } from '../../services/gardenWeather';
 import PetRingMenu from './critters/PetRingMenu';
-import { petCloseUp, type PetNearness, type PetSpot } from './critters/petRing';
+import { petCloseUp, stepAside, type PetNearness, type PetSpot } from './critters/petRing';
 import { useGardenPausedByOverlay } from './gardenOverlayPause';
 import { useUnreadMail } from '../mailbox/mailboxReadState';
 import GardenConnectionLayer from './GardenConnectionLayer';
@@ -318,6 +319,7 @@ function monthLawnAt(x: number, y: number) {
 const LAWN_NOTE_MS = 2800;
 // How long the camera takes to walk up to a tapped pet, and back.
 const PET_WALK_MS = 520;
+const FAIRY_POINTS = WALK_NETWORK.nodes.filter(node => !isGardenGroundBlocked(node));
 
 function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true, initialWaterfallVersion = 'legacy', showDevControls = true, readOnly = false, onOpenBookhouse, onOpenEvents, monthLawnOpensEvents = false, onOpenReflection, showCalendar = false, locale, children, onTreehouseEntered, onTreehouseExited, onMailboxOpened, onMailboxPhaseChange, interactionRef, mode = 'development', renderOverlay, holdIntroCards = false }: GardenSceneProps & {interactionRef?:Ref<GardenSceneHandle>} = {}) {
   const isDev = showDevControls && mode === 'development';
@@ -1311,6 +1313,9 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       const pet = readOnly ? null : gardenPets.current?.petAt({ x: worldX, y: worldY }, 14 / (fit * currentZoom));
       if (pet) {
         gardenPets.current?.hold(pet.id);
+        const doing = fairyRef.current?.getState();
+        const aside = doing === 'idle' || doing === 'walking' ? stepAside(fairyRef.current!.getPosition(), pet, FAIRY_POINTS, doing === 'walking') : null;
+        if (aside) fairyRef.current?.move(aside);
         approachPet(pet, 'ring');
         return;
       }

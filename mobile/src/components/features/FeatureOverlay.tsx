@@ -32,6 +32,7 @@ import { timezoneLabel } from '../../services/timezoneLabel';
 import { subscribeUserRealtime, userRealtimeConnected } from '../../services/userRealtime';
 import { useAppLocale, type AppLocale } from '../../services/locale';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 type Feature = typeof GARDEN_FEATURES[number];
 // Panel names in the app language (the catalog keeps the English ids).
@@ -68,7 +69,8 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
 }) {
   const { theme, light } = usePanelTheme();
   const styles = createStyles(theme);
-  const { height, width } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const panelWidth = useUprightWidth(feature?.id === 'events' ? 680 : 440, 12);
   const insets = useSafeAreaInsets();
   const [addingFriend, setAddingFriend] = useState(false);
   // The ⓘ beside the Events title unfolds what an Event is.
@@ -93,10 +95,10 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
       {/* A tap anywhere around the panel closes it, like the × does. */}
       <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} style={[StyleSheet.absoluteFill, styles.backdrop]} />
       <View accessibilityViewIsModal accessibilityLabel={title}
-        style={[styles.panel, feature.id === 'friends' && styles.friendsPanel, feature.id === 'events' && styles.eventsPanel, feature.id === 'friends' && light && styles.friendsLightPanel, { width: Math.min(feature.id === 'events' ? 680 : 440, width - 24), maxHeight: Math.max(180, height - insets.top - insets.bottom - 24) }]}>
+        style={[styles.panel, feature.id === 'friends' && styles.friendsPanel, feature.id === 'events' && styles.eventsPanel, feature.id === 'friends' && light && styles.friendsLightPanel, { width: panelWidth, maxHeight: Math.max(180, height - insets.top - insets.bottom - 24) }]}>
         {feature.id !== 'friends' ? <><View style={styles.accent}><View style={[styles.tealAccent, feature.id === 'events' && styles.eventsAccent]} /><View style={[styles.purpleAccent, feature.id === 'events' && styles.eventsGold]} /></View>
         <View style={[styles.header, feature.id === 'events' && styles.eventsHeader]}>
-          {feature.id === 'events' ? <EventIllustration index={0} size={width > 600 ? 82 : 52} /> : <View style={styles.icon}><SymbolView name={feature.icon} size={25} tintColor={colors.ink} /></View>}
+          {feature.id === 'events' ? <EventIllustration index={0} size={panelWidth > 576 ? 82 : 52} /> : <View style={styles.icon}><SymbolView name={feature.icon} size={25} tintColor={colors.ink} /></View>}
           <View style={styles.heading}>
             <View style={styles.titleRow}>
               <Text accessibilityRole="header" style={[ui.title, { color: theme.text }, feature.id === 'events' && styles.eventsTitle]}>{title}</Text>

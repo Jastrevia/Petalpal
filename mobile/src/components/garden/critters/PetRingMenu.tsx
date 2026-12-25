@@ -2,12 +2,13 @@ import { BlurMask, Canvas, Circle, Group, Line, LinearGradient, Path, Skia, vec 
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import Reanimated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@/services/api';
 import { dressPet, feedPet, loadPets, petsChanged, type PetId, type PetsSummary } from '@/services/gardenPets';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from './accessoryIcons';
 import { FOOD_ICONS, FOOD_TIPS, NEVER_FEED, NEVER_FEED_NOTE, NEVER_FEED_TITLE } from './foodArt';
 import {
-  arcOffset, closetShelf, closetShelves, isWorn, malteseHiddenPieces, outfitWith, puppyHiddenPieces, ringArc, ringLayout, ringPoint, ringSpot, RING_ACTIONS,
+  arcOffset, CLOSE_SIZE, closeSpot, closetShelf, closetShelves, isWorn, malteseHiddenPieces, outfitWith, puppyHiddenPieces, ringArc, ringLayout, ringPoint, ringSpot, RING_ACTIONS,
   type ClosetShelf, type Piece, type PetSpot, type RingAction, type RingLayout, type Viewport,
 } from './petRing';
 import { HOLIDAY_NAMES } from '../../mailbox/holidayArt';
@@ -246,10 +247,9 @@ function Blossom({ x, y }: { x: number; y: number }) {
   </Group>;
 }
 
-// The ring's own close button, just past its top end (away from the pet): × closes the menu.
+// The ring's own close button, by its top end (closeSpot): × closes the menu.
 function CloseButton({ layout, viewport, label, a11y, onPress }: { layout: RingLayout; viewport: Viewport; label: string; a11y: string; onPress: () => void }) {
-  const p = ringPoint(layout, layout.outer, -1), w = 72;
-  const left = Math.max(8, Math.min(viewport.width - w - 8, p.x - w / 2 + layout.side * 10)), top = Math.max(8, p.y - 40);
+  const { left, top } = closeSpot(layout, viewport, useSafeAreaInsets().top), w = CLOSE_SIZE.width;
   const tone = useContext(ToneContext);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} testID="pet-ring-close" hitSlop={8}
     style={({ pressed }) => [styles.close, { left, top, minWidth: w, backgroundColor: tone.fill }, pressed && styles.pressed]}>

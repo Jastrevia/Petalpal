@@ -546,7 +546,7 @@ test('Friends: Delete friends swaps Homes for remove and report, and Visitors sh
 test('Garden visit route rechecks access, uses the existing visitor contract and returns to My Garden', async () => {
   const hooks = hookHarness(); let ownerId = 'alex', allow = true;
   const calls = [], navigation = [];
-  const native = { ActivityIndicator: 'Spinner', Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: styles => styles },
+  const native = { Platform: { OS: 'web' }, ActivityIndicator: 'Spinner', Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: styles => styles },
     useWindowDimensions: () => ({ width: 390, height: 844 }) };
   const { api, load } = setup(async (url, options) => {
     calls.push({ url, method: options.method, body: options.body ? JSON.parse(options.body) : null });

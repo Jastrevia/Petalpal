@@ -12,6 +12,7 @@ import { AvatarPicker } from '../avatars/AvatarPicker';
 import { CoverPicker } from './CoverPicker';
 import { momentCover } from './momentCovers';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 const DEFAULT_COVER = MOMENT_PHOTOS['IN_TREEHOUSE/2']; // until the owner picks a cover from the library
 const DEFAULT_AVATAR = MOMENT_PHOTOS['TEA_TIME/3']; // her own photo until the owner picks a library avatar
@@ -25,7 +26,8 @@ export function FairyMomentsPanel({ visible, onClose, onFindFairy, highlightNewe
 }) {
   const { theme } = usePanelTheme();
   const styles = createStyles(theme);
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const panelWidth = useUprightWidth(440, 12);
   const insets = useSafeAreaInsets();
   const { experience } = useAuth();
   const [page, setPage] = useState<FairyMomentsPage | null>(null);
@@ -101,7 +103,7 @@ export function FairyMomentsPanel({ visible, onClose, onFindFairy, highlightNewe
     <View style={styles.overlay}>
       <Pressable accessibilityLabel={copy.close} onPress={onClose} style={[StyleSheet.absoluteFill, styles.backdrop]} />
       <View accessibilityViewIsModal accessibilityLabel={copy.title(name)}
-        style={[styles.panel, { width: Math.min(440, width - 24), maxHeight: height - insets.top - insets.bottom - 24 }]}>
+        style={[styles.panel, { width: panelWidth, maxHeight: height - insets.top - insets.bottom - 24 }]}>
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel={copy.close} onPress={onClose}
             style={({ pressed }) => [styles.close, pressed && styles.pressed]}>

@@ -324,7 +324,7 @@ test('Phase 1 auth gate: guest Garden, create account (name and password), welco
   const field = (tree, label) => nodes(tree).find((n) => n.type === 'Field' && n.props.label === label);
   const byId = (tree, id) => nodes(tree).find((n) => n.props?.testID === id);
   const corner = (tree) => nodes(tree).find((n) => n.type === 'AccountFrame').props.right;
-  const load = loadPlantingModules(undefined, hooks.react, {}, false, {
+  const load = loadPlantingModules(undefined, hooks.react, { getItem: async () => null, setItem: async () => {} }, false, {
     '../services/auth': { useAuth: () => auth },
     '../services/auth/registrationValidation': {
       accountNameError: (name) => (/^[A-Za-z0-9_]{4,20}$/.test(name) && !/^pp\d+$/i.test(name) ? '' : 'Use 4–20 letters, numbers or underscores.'),
@@ -455,6 +455,12 @@ test('Phase 1 auth gate: guest Garden, create account (name and password), welco
   assert.equal(corner(tree), null, 'it already has an address');
   auth = { ...auth, phase: 'signedIn', session: { user: { id: 'owner-new' } } }; tree = hooks.render();
   assert.equal(tree.props.children, 'real-app');
+  // Once a Chinese account has opened here, a Garden that doesn't open says so in Chinese, though 中文 was never picked.
+  auth = { ...auth, experience: { user: { id: 'owner-new', preferredLocale: 'zh-Hans' } } }; tree = hooks.render(); await hooks.flush();
+  auth = { ...auth, phase: 'signedOut', session: null, experience: null, identity: { uid: 'new', email: '' }, error: '连不上', retry: async () => {}, logout: async () => {} };
+  tree = hooks.render();
+  assert.equal(nodes(tree).find((n) => n.type === 'AccountFrame').props.subtitle, '花园没有打开，再试一次。');
+  assert.equal(nodes(tree).find((n) => n.type === 'PrimaryButton').props.label, '重试');
 });
 
 test('Phase 1 simultaneous terminal 401s invoke the invalidation callback once', async () => {

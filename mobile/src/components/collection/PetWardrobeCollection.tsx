@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../../services/api';
 import { loadPets, onPetsChanged, renamePet, type PetId, type PetsSummary } from '../../services/gardenPets';
 import { ACCESSORY_ICONS, OWN_PIECE_ICONS } from '../garden/critters/accessoryIcons';
@@ -10,6 +10,7 @@ import { CREAM, GOLD, RING_ICONS, TONES } from '../garden/critters/PetRingMenu';
 import type { BondLocale } from '../bond/bondCopy';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 // Pet dress-up in Collection (owner, 2026-11-06): the golden puppy's and Xiaobai's wardrobes, two
 // pieces per part (hats, capes, pendants), each worn, owned or opening at a later Bond level, drawn
@@ -73,7 +74,6 @@ export function usePetsSummary(enabled: boolean) {
 export function PetWardrobeCollection({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
   const clear = useBarClearance(12);
   const copy = WARDROBE_COPY[locale];
-  const { width } = useWindowDimensions();
   const [pet, setPet] = useState<'puppy' | 'maltese'>('puppy');
   const [shelf, setShelf] = useState<ClosetShelf>('hat');
   const { pets, off, failed, retry } = usePetsSummary(visible);
@@ -110,7 +110,7 @@ export function PetWardrobeCollection({ visible, locale, onClose }: { visible: b
       setProblem(status === 422 ? copy.nameRejected : status === 400 ? copy.nameInvalid : status === 429 ? copy.renameAgain(nameOf(pet), nextRename?.toLocaleDateString(locale === 'zh-Hans' ? 'zh-CN' : 'en') ?? '') : copy.renameFailed);
     } finally { setSaving(false); }
   };
-  const plate = Math.min(400, width - 24);
+  const plate = useUprightWidth(400, 12);
   const circle = Math.max(76, Math.min(104, (plate - 96) / 2.6));
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>

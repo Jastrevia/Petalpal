@@ -31,6 +31,7 @@ function runtime(path, development = false, signedIn = true) {
     '@/components/app-tabs': Stack,
     '@/components/opening/openingStage': { leaveBook() {} },
     '@/components/opening/StorybookOpening': { StorybookOpening: () => null },
+    '@/components/SidewaysStatusBar': { default: () => null },
     '@/components/garden/world-time': { WorldTimeProvider: Pass },
     '../components/feedback': { FeedbackDraftProvider: Pass, GlobalHelpFeedback: () => null },
     '../components/auth/LoginEntranceTransitionHost': { LoginEntranceTransitionHost: Pass },
