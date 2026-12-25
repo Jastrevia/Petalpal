@@ -243,6 +243,13 @@ const staffHealthRateLimit = rateLimit({
   keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
   handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
 });
+// Replacing a password: failed attempts per signed-in account, the same bound as passwordChangeRateLimit, in
+// express-rate-limit as well as the app's own limiter so code scanning sees the route is limited.
+const passwordReplaceRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: false, legacyHeaders: false, validate: false,
+  keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
+  handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Try again later." })
+});
 const { admission: admissionRateLimit, general: generalRateLimit, auth: authRateLimit, authAccount: authAccountRateLimit, ai: aiRateLimit, newAccount: newAccountRateLimit, passwordLogin: passwordLoginRateLimit, passwordChange: passwordChangeRateLimit } = rateLimiters();
 
 app.use((req, res, next) => {
@@ -1316,7 +1323,7 @@ app.get("/auth/recovery", async (req, res) => {
 // Replacing a password takes the old one, or a sign-in with the connected email just now (how a forgotten one is reset).
 // `endOtherSessions` (apps from 1.0.2 on): whoever still holds the old password's sign-in is signed out everywhere, and
 // this device carries on with the returned token. An older app cannot use that token, so for it nothing else changes.
-app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyFields(["password", "currentPassword", "endOtherSessions"]), async (req, res) => {
+app.put("/auth/password", authRateLimit, passwordChangeRateLimit, passwordReplaceRateLimit, allowBodyFields(["password", "currentPassword", "endOtherSessions"]), async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     const { password, currentPassword, endOtherSessions } = req.body || {};
