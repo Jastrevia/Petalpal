@@ -328,7 +328,8 @@ function Panel({ layout, viewport, copy, locale, mode, pets, petId, busy, note, 
     </View>
     {pets === undefined ? <ActivityIndicator color={CREAM} style={{ position: 'absolute', left: cx + side * (inner + outer) / 2 - 10, top: cy - 10 }} accessibilityLabel={copy.loading} />
       : <ArcList key={`${mode}-${shelf}`} layout={layout} cards={cards} busy={busy} copy={copy} />}
-    {sub ? <View style={[styles.sub, { top: cy + outer * 0.87 + 6, left: headerLeft, width: headerWidth }]}>
+    {/* Never under the tab bar: on a phone held sideways it lies over the plate's lower end. */}
+    {sub ? <View style={[styles.sub, { top: Math.min(cy + outer * 0.87 + 6, viewport.height - 98), left: headerLeft, width: headerWidth }]}>
       <Text style={[styles.subText, { backgroundColor: tone.shade }, sub === note && styles.subNote]}>{sub}</Text></View> : null}
     {mode === 'feed' && never ? <Pressable onPress={() => setNever(false)} accessibilityRole="button" accessibilityLabel={`${NEVER_FEED_TITLE[locale]}. ${NEVER_FEED.map(item => item[locale]).join(', ')}. ${NEVER_FEED_NOTE[locale]}`}
       testID="pet-never-feed-card" style={[styles.never, { left: headerLeft, top: headerTop + 76, width: headerWidth, backgroundColor: tone.fill }]}>
