@@ -30,26 +30,32 @@ export default function PlantingBedPicture({ draw, bounds, screenScale }: { draw
 }
 
 function Bed({ draw, bounds, scale, visible, onReady }: { draw: Draw; bounds: BedBounds; scale: number; visible: boolean; onReady: (scale: number) => void }) {
-  const [picture, setPicture] = useState<SkPicture | null>(null);
+  // With the size it was drawn for: turning the phone changes the size and frees this drawing in the same moment, and the
+  // new size must not be tried with the drawing just freed.
+  const [drawing, setDrawing] = useState<{ picture: SkPicture; width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const detail = Math.min(PixelRatio.get() * scale, LONGEST / Math.max(bounds.width, bounds.height));
   const width = Math.ceil(bounds.width * detail), height = Math.ceil(bounds.height * detail);
   useEffect(() => {
     let live = true, drawn: SkPicture | null = null;
     void drawAsPicture(<Group transform={[{ scale: detail }, { translateX: -bounds.x }, { translateY: -bounds.y }]}>{draw(scale)}</Group>, { x: 0, y: 0, width, height })
-      .then(next => { if (!live) { next.dispose(); return; } drawn = next; setPicture(next); }, () => { if (live) setFailed(true); });
-    return () => { live = false; setPicture(null); drawn?.dispose(); };
+      .then(next => { if (!live) { next.dispose(); return; } drawn = next; setDrawing({ picture: next, width, height }); }, () => { if (live) setFailed(true); });
+    return () => { live = false; setDrawing(null); drawn?.dispose(); };
   }, [draw, bounds, scale, detail, width, height]);
-  const make = useMemo(() => picture ? (): SkImage[] | null => {
-    'worklet';
-    const surface = Skia.Surface.MakeOffscreen(width, height);
-    if (!surface) return null;
-    surface.getCanvas().drawPicture(picture);
-    surface.flush();
-    const image = surface.makeImageSnapshot();
-    surface.dispose();
-    return [image];
-  } : null, [picture, width, height]);
+  const make = useMemo(() => {
+    if (!drawing) return null;
+    const { picture, width, height } = drawing;
+    return (): SkImage[] | null => {
+      'worklet';
+      const surface = Skia.Surface.MakeOffscreen(width, height);
+      if (!surface) return null;
+      surface.getCanvas().drawPicture(picture);
+      surface.flush();
+      const image = surface.makeImageSnapshot();
+      surface.dispose();
+      return [image];
+    };
+  }, [drawing]);
   const image = useUIThreadImages(make)?.[0] ?? null;
   useEffect(() => { if (image || failed) onReady(scale); }, [image, failed, scale, onReady]);
   if (!visible) return null;
