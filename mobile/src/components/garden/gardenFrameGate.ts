@@ -6,15 +6,21 @@ import { restingFrameSkipped } from './gardenRenderQuality';
 // `oncePerFrame` (Android): a drag moves the camera while the phone hands out touches, then the Garden's clock ticks in the
 // same frame, and each used to paint the whole Garden: 32 frames a second on a phone that can show 60. There every
 // paint waits for the frame's animation step, which draws the newest state once, touches of that same frame included.
+// For the storybook that opens the phone app (opening/StorybookOpening.tsx). While the closed book waits the Garden is
+// `quiet`: its clocks stop and it paints only now and then, for pictures that arrive late. While the page turns it is
+// `frozen` and paints nothing: one whole Garden kept the graphics chip busy for 30 ms, and each was a jerk in the page.
+export type GardenRest = 'awake' | 'quiet' | 'frozen';
+const QUIET_PAINT_MS = 600;
 export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void, oncePerFrame: boolean) {
   'worklet';
   let lastPaint = 0, lastTouch = clock(), touching = false, held: (() => void) | null = null, waiting = false;
-  let asked = -1, lastTick = 0, tick = true;
+  let asked = -1, lastTick = 0, tick = true, rest: GardenRest = 'awake';
+  const skipped = (now: number) => rest === 'frozen' || (rest === 'quiet' ? now - lastPaint < QUIET_PAINT_MS : restingFrameSkipped(now, lastTouch, lastPaint, touching));
   const flush = () => {
     waiting = false;
     if (!held) return;
     const now = clock();
-    if (restingFrameSkipped(now, lastTouch, lastPaint, touching)) { waiting = true; nextFrame(flush); return; }
+    if (skipped(now)) { waiting = true; nextFrame(flush); return; }
     const paint = held;
     held = null;
     lastPaint = now;
@@ -25,7 +31,7 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
     hold(id: number, paint: () => void) {
       if (id !== gardenId) return false;
       const now = clock();
-      if (oncePerFrame || restingFrameSkipped(now, lastTouch, lastPaint, touching)) {
+      if (oncePerFrame || skipped(now)) {
         held = paint;
         if (!waiting) { waiting = true; nextFrame(flush); }
         return true;
@@ -37,12 +43,20 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
     // Whether the Garden's clocks move on in this frame (useGardenFrame.ts): at rest only as often as it is painted. One
     // answer for all of them: they are asked one after another within the same frame.
     ticks() {
+      if (rest !== 'awake') return false;
       const now = clock();
       if (now !== asked) { asked = now; tick = !restingFrameSkipped(now, lastTouch, lastTick, touching); if (tick) lastTick = now; }
       return tick;
     },
     touch(down: boolean) { touching = down; lastTouch = clock(); },
     moved() { lastTouch = clock(); },
+    rest(next: GardenRest) {
+      if (rest === next) return;
+      if (next === 'awake') lastTouch = clock();
+      // What still waited to be painted is what the page will show.
+      if (next === 'frozen' && held) { const paint = held; held = null; lastPaint = clock(); paint(); }
+      rest = next;
+    },
   };
 }
 

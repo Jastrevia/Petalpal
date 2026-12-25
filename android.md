@@ -42,7 +42,7 @@ current `main`.
 | Gradle / native compile | NOT RUN — no Android SDK on this Mac (see "Owner steps") |
 | Signed AAB, install, device acceptance | NOT VERIFIED |
 | Adaptive icon | PetalPal painting (foreground + background). Template monochrome layer removed, so Android 13+ themed icons show the full-colour icon instead of the Expo mark |
-| Splash | PetalPal: round app icon with a gold ring on `#5AA4AB`, the pigeon loading screen's turquoise. The JS splash overlay (`animated-icon.tsx`) matches it, so the blue Expo mark no longer flashes on launch (iOS too, from its next build) |
+| Splash | The round app icon with a gold ring on plum `#4A3560`. `src/components/opening/StorybookOpening.tsx` takes over from it without a seam: the icon becomes a storybook that opens into the Garden (iOS too). The web keeps `public/index.html` |
 | Redeem a code | Web only. Hidden on Android as on iOS (Play Payments policy, like App Review 3.1.1) |
 | Same-as-iOS checks | `mobile/test/androidParity.test.mjs` |
 

@@ -1,6 +1,6 @@
 import { runOnUI } from 'react-native-reanimated';
 import { Platform } from 'react-native';
-import { createFrameGate } from './gardenFrameGate';
+import { createFrameGate, type GardenRest } from './gardenFrameGate';
 
 export { createFrameGate } from './gardenFrameGate';
 
@@ -32,6 +32,9 @@ let touching = false;
 export function noteGardenTouch(down: boolean) { touching = down; runOnUI(() => { 'worklet'; uiGlobal().__skiaFrameGate?.touch(down); })(); }
 // The camera moving, by a gesture or on its own, counts as being touched.
 export function noteGardenMotion() { 'worklet'; uiGlobal().__skiaFrameGate?.moved(); }
+
+/** From the UI thread: how much the Garden behind the opening storybook may do. */
+export function restGarden(rest: GardenRest) { 'worklet'; uiGlobal().__skiaFrameGate?.rest(rest); }
 
 // Android: what the Garden throws away while it runs (each frame's values, and the whole drawing list whenever an
 // animal changes what it is doing) holds native memory that Hermes counts too low, so it put off clearing it: in four

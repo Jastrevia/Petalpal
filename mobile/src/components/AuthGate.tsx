@@ -15,6 +15,7 @@ import { setSignedOutLocale, useSignedOutLocale } from '../services/signedOutLoc
 import { LEGACY_AVATAR_IDS } from './avatars/avatarArt';
 import { rememberDisplayLocale, WakingFlowerFacts } from './loading/WakingFlowerFacts';
 import { PigeonLoadingScreen } from './loading/PigeonLoadingExperience';
+import { leaveBook } from './opening/openingStage';
 import { router, usePathname } from 'expo-router';
 import { GuestContext, type Guest } from '../services/guest';
 import { devVariant } from '../services/deviceReset';
@@ -76,6 +77,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!auth.loading) void SplashScreen.hideAsync().catch(() => {});
   }, [auth.loading]);
+  // Only the Garden is behind the storybook that opens the app; an account page takes its place at once.
+  const needsVisitor = !auth.loading && (auth.phase === 'profileRequired' || Boolean(auth.identity && auth.error));
+  useEffect(() => { if (needsVisitor) leaveBook(); }, [needsVisitor]);
   const signedInLocale = auth.experience?.user.preferredLocale;
   useEffect(() => { if (signedInLocale) rememberDisplayLocale(signedInLocale); }, [signedInLocale]);
   async function run(action: () => Promise<void>) {

@@ -8,13 +8,13 @@ const require = createRequire(import.meta.url);
 const appJson = require('../app.json');
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('native splash and the JS splash overlay show the same PetalPal picture, colour and size', () => {
+test('native splash and the storybook that takes over from it show the same PetalPal picture, colour and size', () => {
   const [, splash] = appJson.expo.plugins.find(p => Array.isArray(p) && p[0] === 'expo-splash-screen');
-  const overlay = read('../src/components/animated-icon.tsx');
+  const overlay = read('../src/components/opening/StorybookOpening.tsx');
   assert.equal(splash.image, './assets/images/splash-icon.png');
   assert.match(overlay, new RegExp(`SPLASH_BACKGROUND = '${splash.backgroundColor}'`));
   assert.match(overlay, new RegExp(`SPLASH_IMAGE_WIDTH = ${splash.imageWidth};`));
-  assert.match(overlay, /const image = <Image style=\{styles\.splashImage\} source=\{require\('@\/assets\/images\/splash-icon\.png'\)\} \/>/);
+  assert.match(overlay, /source=\{require\('@\/assets\/images\/splash-icon\.png'\)\}/);
   assert.doesNotMatch(overlay, /#208AEF/i, 'Expo template blue is gone');
 });
 

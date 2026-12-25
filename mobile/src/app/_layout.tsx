@@ -8,7 +8,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import type React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { leaveBook } from '@/components/opening/openingStage';
+import { StorybookOpening } from '@/components/opening/StorybookOpening';
 import AppTabs from '@/components/app-tabs';
 import { FeedbackDraftProvider, GlobalHelpFeedback } from '../components/feedback';
 import { WorldTimeProvider } from '@/components/garden/world-time';
@@ -48,7 +49,7 @@ export default function Layout() {
     const { OnboardingPreviewShell } = onboardingPreview;
     return <OnboardingPreviewShell><AuthGate><RoutedContent /></AuthGate></OnboardingPreviewShell>;
   }
-  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}</AuthProvider>;
+  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}<StorybookOpening /></AuthProvider>;
 }
 
 function RoutedContent() {
@@ -57,6 +58,8 @@ function RoutedContent() {
   // A guest who reaches an account page (a link, a notification) is asked for an account instead of seeing it.
   const blocked = Boolean(guest) && !guestRouteAllowed(pathname);
   useEffect(() => { if (blocked) guest?.requestAccount(); }, [blocked, guest]);
+  // Opened on another page (a notification, a link): there is no Garden behind the storybook to open into.
+  useEffect(() => { if (pathname !== '/') leaveBook(); }, [pathname]);
   if (blocked) return null;
   return <ProductionRouteGate pathname={pathname}><TabLayout /></ProductionRouteGate>;
 }
@@ -82,7 +85,6 @@ function TabLayout() {
   if (__DEV__ || pathname === '/' || pathname === '/journal' || pathname === '/garden-history' || pathname === '/staff' || pathname === '/bookhouse' || pathname === '/mailbox' || pathname === '/reflection' || pathname.startsWith('/feature/') || pathname.startsWith('/visit/')) {
     content = (
       <AppNavigationTheme>
-        <AnimatedSplashOverlay />
         <DevLoginEntranceHost>
         <Stack key={reloadKey}>
           <Stack.Screen name="index" options={{ title: 'Garden', headerShown: false }} />
@@ -120,7 +122,6 @@ function TabLayout() {
   } else {
     content = (
       <AppNavigationTheme>
-        <AnimatedSplashOverlay />
         <AppTabs key={reloadKey} />
       </AppNavigationTheme>
     );

@@ -121,3 +121,22 @@ test('at rest the Garden\'s clocks move on once for each picture, and every fram
     assert.equal(ticked, 60); assert.ok(painted >= 59, `painted ${painted}`);
   }
 });
+
+test('behind the opening storybook the Garden lies still, then moves at full speed again', () => {
+  const { gate, frame, painted, advance } = setup();
+  for (let i = 0; i < 10; i++) frame(i);
+  gate.rest('quiet');
+  const before = painted.length;
+  for (let i = 10; i < 70; i++) { frame(i); assert.equal(gate.ticks(), false); }
+  assert.ok(painted.length - before >= 1 && painted.length - before <= 2, `painted ${painted.length - before} of 60`);
+  gate.rest('frozen');
+  assert.equal(painted.at(-1), 69, 'the newest state is what stays in view');
+  const frozen = painted.length;
+  for (let i = 70; i < 170; i++) frame(i);
+  assert.equal(painted.length, frozen, 'nothing at all while the page turns');
+  advance(10_000);
+  gate.rest('awake');
+  const after = painted.length;
+  for (let i = 170; i < 200; i++) { frame(i); assert.equal(gate.ticks(), true); }
+  assert.ok(painted.length - after >= 29);
+});
