@@ -767,3 +767,12 @@ test('the Fairy steps aside when she hides the pet that was tapped, and stays wh
     assert.ok(to && Math.hypot(to.x - node.x, to.y - node.y) < 420, `${node.id}`);
   }
 });
+
+test('a pet never turns see-through while a clip fades in or out over it', () => {
+  const { underClip } = load('../critters/critterVisits');
+  assert.deepEqual([underClip(0), underClip(1)], [1, 0]);
+  for (let shown = 0; shown <= 1; shown += 0.01) {
+    const covered = 1 - (1 - shown) * (1 - underClip(shown));
+    assert.ok(covered > 0.93, `${shown.toFixed(2)}: ${covered.toFixed(2)}`);
+  }
+});

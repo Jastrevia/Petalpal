@@ -13,7 +13,7 @@ import SheetFrame from '../SheetFrame';
 import SoftSprite from '../rendering/SoftSprite';
 import {
   AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, sitDown, visitDistance, visitPose, walkableEdges,
-  type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds,
+  type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds, underClip,
 } from './critterVisits';
 import { dogHouse, doorSpot } from '../dogHouseState';
 import { dogLights, type DogLight } from './dogLights';
@@ -774,7 +774,7 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
   const reduced = useReducedMotion();
   const scale = spec.size / Math.max(w, h);
   // (Hidden while the pair's scene clip shows them both.)
-  const opacity = useDerivedValue(() => visitPose(visit, clock.value).opacity * (fade ? fade.value : 1) * (1 - sceneShown(visit.inScene, clock.value)), [visit, fade]);
+  const opacity = useDerivedValue(() => visitPose(visit, clock.value).opacity * (fade ? fade.value : 1) * underClip(sceneShown(visit.inScene, clock.value)), [visit, fade]);
   const transform = useDerivedValue(() => {
     const pose = visitPose(visit, clock.value);
     return [{ translateX: pose.x }, { translateY: pose.y }, { scaleX: (pose.dx < 0 ? -1 : 1) * scale }, { scaleY: scale },
@@ -795,7 +795,7 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
   const arrivalT = useDerivedValue(() => (visit.arrive && !reduced ? (clock.value - visit.start) / visit.arrive : 1), [visit, reduced]);
   const shadowOpacity = useDerivedValue(() => Math.min(1, Math.max(0, (arrivalT.value - 0.45) / 0.3)), [arrivalT]);
   const glowOpacity = useDerivedValue(() => { const t = arrivalT.value; return t <= 0 || t >= 1 ? 0 : Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.9; }, [arrivalT]);
-  const restOpacity = useDerivedValue(() => (restFrame.value < 0 ? 0 : 1 - actionShown.value), [restFrame, actionShown]);
+  const restOpacity = useDerivedValue(() => (restFrame.value < 0 ? 0 : underClip(actionShown.value)), [restFrame, actionShown]);
   const restCell = useDerivedValue(() => Math.max(0, restFrame.value), [restFrame]);
   const shadow = useDerivedValue(() => {
     const pose = visitPose(visit, clock.value);

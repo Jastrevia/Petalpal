@@ -656,6 +656,12 @@ export function sceneShown(scene: { start: number; end: number } | undefined, t:
   if (!scene || t <= scene.start || t >= scene.end) return 0;
   return Math.min(1, (t - scene.start) / SCENE_FADE, (scene.end - t) / SCENE_FADE);
 }
+// How much shows of the pet a clip is fading in (or out) over, `shown` of the clip showing: whole until the clip nearly
+// covers it. (Faded one against the other, both half clear in the middle, the Garden showed through the pet: a blink.)
+export function underClip(shown: number) {
+  'worklet';
+  return Math.min(1, 4 * (1 - shown));
+}
 // The Silktail Fox arrives (silktailDays.ts says when): on a path crossing well clear of the other
 // animals (`others`, where they stand now), it takes shape there out of petals and sparkles over
 // FOX_ARRIVE_SECONDS, sits a while (FOX_SITS_AFTER), then gets up and sets off along the paths.
