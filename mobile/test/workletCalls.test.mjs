@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -95,5 +96,24 @@ test('no worklet takes a default from outside itself', () => {
       for (const d of m[2].matchAll(/=\s*([A-Za-z_$][\w$]*)/g))
         if (!['true', 'false', 'null', 'undefined'].includes(d[1])) problems.push(`${path.relative(root, file)}: ${m[1]} defaults to ${d[1]}`);
   }
+  assert.deepEqual(problems, []);
+});
+
+// The React Compiler moves a small function that uses nothing around it (`list.map(b => [1, b.alpha])`) out of the
+// component, also when it sits inside a worklet; there it is no worklet, and calling it stops the phone app
+// (Android 1.0.2, 2026-12-25: the fox's trail, a grey screen half a minute after opening). It cannot be seen in our
+// source, so the files are compiled here as for the phone. Write a loop instead.
+test('no worklet calls a function the React Compiler has moved out of it', () => {
+  const require = createRequire(path.join(root, 'package.json')), babel = require('@babel/core');
+  const compile = (filename, code) => babel.transformSync(code, { filename, babelrc: false, configFile: false, compact: false,
+    presets: [require.resolve('babel-preset-expo')], caller: { name: 'metro', bundler: 'metro', platform: 'android', isDev: false,
+      engine: 'hermes', supportsReactCompiler: true, projectRoot: root } }).code;
+  const movedOut = code => [...code.matchAll(/__closure\s*=\s*\{([^}]*)\}/g)].some(m => /\b_temp\d*\b/.test(m[1]));
+  assert.ok(movedOut(compile(path.join(src, 'components/garden/critters/GardenCritters.tsx'), `import { useDerivedValue } from 'react-native-reanimated';
+    export function Sample({ list }) { return useDerivedValue(() => list.value.map(b => [1, b.alpha]), [list]); }`)), 'the check still sees the mistake');
+  const problems = files.filter(file => {
+    const text = fs.readFileSync(file, 'utf8');
+    return /worklet|useDerivedValue|useAnimated|useFrameCallback|Gesture\.|RectBuffer|RSXformBuffer|OnUI/.test(text) && movedOut(compile(file, text));
+  }).map(file => path.relative(root, file));
   assert.deepEqual(problems, []);
 });

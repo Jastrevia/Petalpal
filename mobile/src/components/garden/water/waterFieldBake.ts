@@ -20,7 +20,7 @@ export function useRestingWater(effect: SkRuntimeEffect | null, count: number, f
       const pages: SkImage[] = [];
       for (let page = 0; page < count; page++) {
         const surface = offscreen ? offscreen(width * scale, height * scale) : Skia.Surface.MakeOffscreen(width * scale, height * scale);
-        if (!surface) { pages.forEach(made => made.dispose()); return null; }
+        if (!surface) { for (const made of pages) made.dispose(); return null; }
         const canvas = surface.getCanvas(), paint = Skia.Paint();
         canvas.scale(scale, scale);
         canvas.translate(-x, -y);
