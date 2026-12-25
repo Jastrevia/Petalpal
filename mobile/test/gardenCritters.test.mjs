@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
 
@@ -324,6 +325,38 @@ test('a tapped puppy sits where it is until let go, then gets up and walks on al
   const sitting = { ...walking, sits: true, lead: 10, duration: 10 + walking.duration };
   const still = visits.holdVisit(sitting, 4);
   assert.ok(still.held && still.start === sitting.start && still.lead === 4 + visits.HOLD_SECONDS);
+});
+
+test('the camera comes near a tapped pet and nearer to dress it, with room for the menu, and never moves away', () => {
+  const ring = load('../critters/petRing'), bounds = load('../rendering/gardenWorldBounds'), size = 113;
+  for (const [width, height] of [[375, 812], [844, 390], [820, 1180], [1440, 900]]) {
+    const fit = Math.min(width / 2400, height / 1800), baseX = (width - 2400 * fit) / 2, baseY = (height - 1800 * fit) / 2;
+    const min = bounds.constrainGardenCamera(width, height, fit, baseX, baseY, 0, 0, 1).minimumZoom, limits = { min, max: Math.max(3, min * 3) };
+    for (const at of [{ x: 1200, y: 700 }, { x: 300, y: 1500 }, { x: 2271, y: 1323 }]) {
+      const near = {};
+      for (const nearness of ['ring', 'dress']) {
+        const want = ring.petCloseUp(at, size, nearness, { width, height, fit, baseX, baseY, zoom: min, limits });
+        const to = bounds.constrainGardenCamera(width, height, fit, baseX, baseY, want.x, want.y, want.zoom), scale = fit * to.zoom;
+        assert.ok(to.zoom >= min && to.zoom <= limits.max + 1e-9);
+        const pet = { x: baseX + to.x + at.x * scale, y: baseY + to.y + at.y * scale, body: size * scale };
+        assert.ok(pet.x > 20 && pet.x < width - 20 && pet.y > 60 && pet.y < height, `${width}x${height} ${JSON.stringify(pet)}`);
+        const layout = ring.ringLayout(pet, { width, height }, nearness === 'dress'), edge = ring.ringPoint(layout, layout.outer, 0);
+        assert.ok(edge.x >= 0 && edge.x <= width);
+        near[nearness] = pet.body;
+      }
+      assert.ok(near.ring > size * fit * min * 1.3, 'clearly larger than in the whole view');
+      assert.ok(near.dress > near.ring);
+      // Already nearer than that: it stays as near as it was.
+      assert.equal(ring.petCloseUp(at, size, 'ring', { width, height, fit, baseX, baseY, zoom: limits.max, limits }).zoom, limits.max);
+    }
+  }
+});
+
+test('the pet menu ignores presses until it shows, so the touch that opened it cannot close it', () => {
+  const menu = fs.readFileSync(new URL('../src/components/garden/critters/PetRingMenu.tsx', import.meta.url), 'utf8');
+  const press = menu.slice(menu.indexOf('const onBackdrop'), menu.indexOf('const spot = ringSpot'));
+  assert.match(press, /if \(playing \|\| !shown\) return;/);
+  assert.doesNotMatch(press, /onClose/);
 });
 
 test('the pet ring is a 120° third of a ring beside the pet, whole on a phone screen', () => {

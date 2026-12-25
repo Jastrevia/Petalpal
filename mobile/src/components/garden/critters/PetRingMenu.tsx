@@ -70,9 +70,12 @@ type Mode = 'ring' | 'feed' | 'dress';
 
 // `onAction`: plays the pet's painted eating or being-patted clip in the Garden; how long it lasts
 // (0: none for its look, the menu shows its hearts instead).
-export type PetRingProps = { petId: PetId; pet: PetSpot; viewport: Viewport; locale: 'en' | 'zh-Hans'; onClose: () => void; onAction?: (kind: 'eat' | 'pat') => number };
+export type PetRingProps = { petId: PetId; pet: PetSpot; viewport: Viewport; locale: 'en' | 'zh-Hans'; onClose: () => void; onAction?: (kind: 'eat' | 'pat') => number;
+  // The closet was opened: the Garden's camera comes nearer, and `pet` follows. `settle`: how long (ms) the menu waits while the
+  // camera walks up to the pet: making its canvas would drop frames of the walk.
+  onDressing?: () => void; settle?: number };
 
-export default memo(function PetRingMenu({ petId, pet, viewport, locale, onClose, onAction }: PetRingProps) {
+export default memo(function PetRingMenu({ petId, pet, viewport, locale, onClose, onAction, onDressing, settle = 0 }: PetRingProps) {
   const copy = COPY[locale];
   const tone = toneOf(petId);
   const [mode, setMode] = useState<Mode>('ring');
@@ -102,21 +105,30 @@ export default memo(function PetRingMenu({ petId, pet, viewport, locale, onClose
   useEffect(() => { reload(); }, [reload]);
   // The ring and each panel come in with a short fade.
   const appear = useState(() => new Animated.Value(0))[0];
+  const [shown, setShown] = useState(settle === 0);
   useEffect(() => {
+    if (shown) return;
+    const timer = setTimeout(() => setShown(true), settle);
+    return () => clearTimeout(timer);
+  }, [shown, settle]);
+  useEffect(() => {
+    if (!shown) return;
     appear.setValue(0);
     Animated.timing(appear, { toValue: 1, duration: 160, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [mode, appear]);
+  }, [mode, appear, shown]);
 
   const act = (action: RingAction) => {
     setNote(null);
     if (action === 'pat') { perform('pat'); return; }
+    if (action === 'dress') onDressing?.();
     setMode(action);
   };
   const back = () => { setNote(null); setTip(null); setMode('ring'); };
   // Taps that miss every button: inside the ring or panel they do nothing (the ring's own
   // segments answer anywhere on them), outside it they close it.
   const onBackdrop = (event: GestureResponderEvent) => {
-    if (playing) return;
+    // Not before the menu shows: a browser's click after the touch that opened it lands here and would close it at once.
+    if (playing || !shown) return;
     const { locationX: x, locationY: y } = event.nativeEvent;
     const spot = ringSpot(layout, x, y);
     if (!spot) { onClose(); return; }
@@ -161,7 +173,7 @@ export default memo(function PetRingMenu({ petId, pet, viewport, locale, onClose
 
   return <ToneContext.Provider value={tone}><View style={StyleSheet.absoluteFill} testID="pet-ring">
     <Pressable style={StyleSheet.absoluteFill} onPress={onBackdrop} accessibilityRole="button" accessibilityLabel={copy.close} />
-    {playing ? null : <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: appear }]}>
+    {playing || !shown ? null : <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: appear }]}>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <RingShape layout={layout} segments={mode === 'ring' ? RING_ACTIONS.length : 1} tone={tone} />
       </Canvas>

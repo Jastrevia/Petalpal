@@ -134,7 +134,7 @@ import Bluebird from './spirits/Bluebird';
 import Butterfly from './critters/Butterfly';
 import HolidayGlow from './critters/HolidayGlow';
 import DogHouseBubble, { dogBubbleBox } from './critters/DogHouseBubble';
-import GardenCritters, { type GardenPetsHandle } from './critters/GardenCritters';
+import GardenCritters, { type GardenPetsHandle, type PetHit } from './critters/GardenCritters';
 import { SilktailNote } from './SilktailNote';
 import { DogsAsleepCard } from './DogsAsleepCard';
 import { dogHouse, dogsBedtime } from './dogHouseState';
@@ -143,7 +143,7 @@ import type { FoxReason } from './critters/silktailDays';
 import { useSilktailReason } from '../../services/silktail';
 import { dogsShelterIn, useLiveWeather } from '../../services/gardenWeather';
 import PetRingMenu from './critters/PetRingMenu';
-import type { PetSpot } from './critters/petRing';
+import { petCloseUp, type PetNearness, type PetSpot } from './critters/petRing';
 import { useGardenPausedByOverlay } from './gardenOverlayPause';
 import { useUnreadMail } from '../mailbox/mailboxReadState';
 import GardenConnectionLayer from './GardenConnectionLayer';
@@ -316,6 +316,8 @@ function monthLawnAt(x: number, y: number) {
   return null;
 }
 const LAWN_NOTE_MS = 2800;
+// How long the camera takes to walk up to a tapped pet, and back.
+const PET_WALK_MS = 520;
 
 function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true, initialWaterfallVersion = 'legacy', showDevControls = true, readOnly = false, onOpenBookhouse, onOpenEvents, monthLawnOpensEvents = false, onOpenReflection, showCalendar = false, locale, children, onTreehouseEntered, onTreehouseExited, onMailboxOpened, onMailboxPhaseChange, interactionRef, mode = 'development', renderOverlay, holdIntroCards = false }: GardenSceneProps & {interactionRef?:Ref<GardenSceneHandle>} = {}) {
   const isDev = showDevControls && mode === 'development';
@@ -686,10 +688,18 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+  // Development only: where the camera is, so a test can find what it taps.
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web') return;
+    (window as unknown as { __gardenCamera?: unknown }).__gardenCamera = () => ({ x: cameraX.value, y: cameraY.value, zoom: cameraZoom.value, baseX, baseY, fit });
+  }, [cameraX, cameraY, cameraZoom, baseX, baseY, fit]);
+  const cameraProgress = useSharedValue(0); // of an eased move (cameraApi.animateTo); a gesture stops it
   const zoomRequest = useRef({ time: 0, zoom: 1 });
   const reducedCameraMotion = useReducedMotion();
   const zoomAt = useCallback((factor: number, focalX = viewport.width / 2, focalY = viewport.height / 2) => {
     if (fit <= 0) return;
+    petCamera.current = null;
+    cancelAnimation(cameraProgress);
     const now = Date.now();
     const previous = now - zoomRequest.current.time < 180 ? zoomRequest.current.zoom : cameraZoom.value;
     const next = zoomGardenAt(viewport.width, viewport.height, fit, baseX, baseY,
@@ -699,14 +709,13 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
     cameraX.value = withTiming(next.x, timing);
     cameraY.value = withTiming(next.y, timing);
     cameraZoom.value = withTiming(next.zoom, timing);
-  }, [viewport.width, viewport.height, fit, baseX, baseY, cameraX, cameraY, cameraZoom, reducedCameraMotion]);
+  }, [viewport.width, viewport.height, fit, baseX, baseY, cameraX, cameraY, cameraZoom, cameraProgress, reducedCameraMotion]);
   // Eased camera moves for the first-time tour. One progress value drives zoom (geometric) and
   // the world point at the screen centre (linear), and every frame is clamped by the same
   // camera contract as gestures, so a move never fights the clamp or leaves the Garden.
   // `id` names the move: a move cut short by a newer one must not end the newer one when its own callback arrives.
   const cameraTween = useSharedValue({ id: 0, active: 0, fromX: 0, fromY: 0, fromZ: 1, toX: 0, toY: 0, toZ: 1 });
   const cameraMoveId = useRef(0);
-  const cameraProgress = useSharedValue(0);
   useAnimatedReaction(() => cameraProgress.value, t => {
     const a = cameraTween.value;
     if (!a.active || fit <= 0) return;
@@ -732,7 +741,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
     return {
       x: cameraX, y: cameraY, zoom: cameraZoom, fit, baseX, baseY, viewport, resets: cameraResets,
       limits: { min: minimum, max: Math.max(3, minimum * 3) },
-      animateTo: (frame, durationMs) => new Promise<boolean>(resolve => {
+      animateTo: (frame, durationMs, brisk = false) => new Promise<boolean>(resolve => {
         if (fit <= 0 || viewport.width <= 0 || viewport.height <= 0 || !Number.isFinite(frame.x) || !Number.isFinite(frame.y) || !Number.isFinite(frame.zoom)) {
           resolve(false);
           return;
@@ -747,7 +756,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
         const id = ++cameraMoveId.current;
         cameraTween.value = { id, active: 1, fromX: from.x, fromY: from.y, fromZ: cameraZoom.value, toX: to.x, toY: to.y, toZ: target.zoom };
         cameraProgress.value = 0;
-        cameraProgress.value = withTiming(1, { duration: reducedCameraMotion ? 0 : durationMs, easing: Easing.inOut(Easing.cubic) },
+        cameraProgress.value = withTiming(1, { duration: reducedCameraMotion ? 0 : durationMs, easing: brisk ? Easing.bezier(0.3, 0.1, 0.15, 1) : Easing.inOut(Easing.cubic) },
           finished => {
             if (cameraTween.value.id === id) {
               // A move that ran to its end lands exactly on its frame, even where frames were dropped on the way.
@@ -951,10 +960,42 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   const [lawnNote, setLawnNote] = useState<{ key: number; month: number } | null>(null);
   // A tapped pet's ring menu (critters/PetRingMenu.tsx): it sits where it was until it closes.
   const gardenPets = useRef<GardenPetsHandle | null>(null);
-  const [petRing, setPetRing] = useState<(PetSpot & { id: 'puppy' | 'maltese' }) | null>(null);
+  const [petRing, setPetRing] = useState<(PetSpot & { id: 'puppy' | 'maltese'; settle: number }) | null>(null);
   const petRingRef = useRef(petRing); petRingRef.current = petRing;
-  const closePetRing = useCallback(() => { if (petRingRef.current) gardenPets.current?.release(petRingRef.current.id); setPetRing(null); }, []);
-  useEffect(() => { if (petRing && (!worldActive || activeMode !== 'normal' || selectedFlower)) closePetRing(); }, [petRing, worldActive, activeMode, selectedFlower, closePetRing]);
+  // The camera walks up to a tapped pet (petCloseUp), nearer still while it is dressed, and back to where it was once the
+  // menu closes, unless it was moved meanwhile (then `petCamera` is empty). It goes by cameraApi.animateTo: the Garden's edge clamp would
+  // stop three separate timings. `from`: where the owner was looking; `to`: where the walk left the camera.
+  const petCamera = useRef<{ from: { x: number; y: number; zoom: number }; to: { x: number; y: number; zoom: number }; pet: PetHit } | null>(null);
+  const petReturn = useRef<{ x: number; y: number; zoom: number; until: number } | null>(null);
+  const approachPet = useCallback((pet: PetHit, nearness: PetNearness) => {
+    if (fit <= 0) return;
+    // Tapped again while the camera is still on its way back: the way back stays the same.
+    const back = petReturn.current && Date.now() < petReturn.current.until ? petReturn.current : null, held = petCamera.current;
+    const now = back ? { x: back.x, y: back.y, zoom: back.zoom } : { x: cameraX.value, y: cameraY.value, zoom: cameraZoom.value };
+    const wanted = petCloseUp(pet, pet.size, nearness, { width: viewport.width, height: viewport.height, fit, baseX, baseY, zoom: (held?.to ?? now).zoom, limits: cameraApi.limits });
+    const to = constrainGardenCamera(viewport.width, viewport.height, fit, baseX, baseY, wanted.x, wanted.y, wanted.zoom), scale = fit * to.zoom;
+    petCamera.current = { from: held?.from ?? now, to: { x: to.x, y: to.y, zoom: to.zoom }, pet };
+    void cameraApi.animateTo(to, PET_WALK_MS, true);
+    setPetRing({ id: pet.id === 'maltese' ? 'maltese' : 'puppy', x: baseX + to.x + pet.x * scale, y: baseY + to.y + pet.y * scale, body: pet.size * scale,
+      settle: reducedCameraMotion ? 120 : PET_WALK_MS * 0.85 });
+  }, [fit, baseX, baseY, viewport.width, viewport.height, cameraX, cameraY, cameraZoom, cameraApi, reducedCameraMotion]);
+  const nearPetToDress = useCallback(() => { if (petCamera.current) approachPet(petCamera.current.pet, 'dress'); }, [approachPet]);
+  const closePetRing = useCallback(() => {
+    if (petRingRef.current) gardenPets.current?.release(petRingRef.current.id);
+    setPetRing(null);
+    const walked = petCamera.current;
+    petCamera.current = null;
+    if (!walked) return;
+    petReturn.current = { ...walked.from, until: Date.now() + PET_WALK_MS };
+    void cameraApi.animateTo(walked.from, PET_WALK_MS, true);
+  }, [cameraApi]);
+  // The Garden's size changed (a turned phone): its camera is back at the whole view, and the menu's place is gone.
+  useEffect(() => { petCamera.current = null; closePetRing(); }, [cameraResets, closePetRing]);
+  useEffect(() => {
+    if (!petRing || (worldActive && activeMode === 'normal' && !selectedFlower)) return;
+    if (activeMode !== 'normal' || selectedFlower) petCamera.current = null; // those move the camera themselves
+    closePetRing();
+  }, [petRing, worldActive, activeMode, selectedFlower, closePetRing]);
   const lawnNoteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showLawnNote = useCallback((month: number) => {
     setLawnNote(previous => ({ key: (previous?.key ?? 0) + 1, month }));
@@ -1270,8 +1311,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       const pet = readOnly ? null : gardenPets.current?.petAt({ x: worldX, y: worldY }, 14 / (fit * currentZoom));
       if (pet) {
         gardenPets.current?.hold(pet.id);
-        const scale = fit * currentZoom;
-        setPetRing({ id: pet.id === 'maltese' ? 'maltese' : 'puppy', x: baseX + currentCamX + pet.x * scale, y: baseY + currentCamY + pet.y * scale, body: pet.size * scale });
+        approachPet(pet, 'ring');
         return;
       }
       const currentPlacements = placementsRef.current;
@@ -1321,7 +1361,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
         if (accepted && Platform.OS === 'web') canvasRef.current?.redraw();
       }
     }
-  }, [readOnly, selectedFlower, fit, baseX, baseY, cameraZoom, cameraX, cameraY, updatePreview, openFlowerDetail, cancelPlacement, openLawnEvents, showLawnNote, monthLawnOpensEvents, previewMode, calibrationMode, calSubMode, selectedCalMonth, plantingCalibrationMap, calibrationLayout, useMonthlyGrowth, enableFairyWalk, swingPlacement, moonBedPlacement, teaSetPlacement, treehousePlacement]);
+  }, [readOnly, selectedFlower, fit, baseX, baseY, cameraZoom, cameraX, cameraY, updatePreview, openFlowerDetail, cancelPlacement, openLawnEvents, approachPet, showLawnNote, monthLawnOpensEvents, previewMode, calibrationMode, calSubMode, selectedCalMonth, plantingCalibrationMap, calibrationLayout, useMonthlyGrowth, enableFairyWalk, swingPlacement, moonBedPlacement, teaSetPlacement, treehousePlacement]);
 
   const startMaskPos = useRef({ localX: 0, localY: 0 });
 
@@ -1502,7 +1542,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
     const pan = Gesture.Pan()
       .maxPointers(1)
       .onStart(() => {
-        cancelAnimation(cameraX); cancelAnimation(cameraY); cancelAnimation(cameraZoom);
+        cancelAnimation(cameraProgress); cancelAnimation(cameraX); cancelAnimation(cameraY); cancelAnimation(cameraZoom);
         startX.value = cameraX.value;
         startY.value = cameraY.value;
         panning.value = true;
@@ -1516,6 +1556,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       .onFinalize(() => { panning.value = false; });
     const pinch = Gesture.Pinch()
       .onStart((event) => {
+        cancelAnimation(cameraProgress); cancelAnimation(cameraX); cancelAnimation(cameraY); cancelAnimation(cameraZoom);
         startZoom.value = cameraZoom.value;
         startX.value = cameraX.value;
         startY.value = cameraY.value;
@@ -1554,7 +1595,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       }
     }
     return Gesture.Simultaneous(effectivePan, pinch, tap);
-  }, [baseX, baseY, fit, cameraX, cameraY, cameraZoom, focalWorldX, focalWorldY, panning, pinching,
+  }, [cameraProgress, baseX, baseY, fit, cameraX, cameraY, cameraZoom, focalWorldX, focalWorldY, panning, pinching,
     viewport.width, viewport.height, startX, startY, startZoom, handleGardenTap, enableFairyWalk, readOnly, activeMode, previewMode, calibrationMode, calSubMode, calDragMode, paintInteractionMode, maskPan, paintPan, moveMaskPan]);
   const resetView = useCallback(() => {
     const minimum = constrainGardenCamera(viewport.width, viewport.height, fit, baseX, baseY, 0, 0, 1).minimumZoom;
@@ -1936,6 +1977,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       {/* 39: under the bottom navigation (layer 40), which stays above every Garden layer (a5c98513). */}
       {petRing && <View style={[StyleSheet.absoluteFill, { zIndex: 39 }]}>
         <PetRingMenu key={petRing.id} petId={petRing.id} pet={petRing} viewport={viewport} locale={zhHans(locale) ? 'zh-Hans' : 'en'} onClose={closePetRing}
+          onDressing={nearPetToDress} settle={petRing.settle}
           onAction={kind => gardenPets.current?.act(petRing.id, kind) ?? 0} />
       </View>}
       {__DEV__ && placingDogHouseMode && fit > 0 && <DogHousePlacer placement={dogHousePlacement}
