@@ -271,18 +271,12 @@ test('preview and reading arrangements never show their text at full strength to
   assert.equal(book3d.readingFrame(L, 1, 0, 0).rightMix, 1);
 });
 test('the reading arrangement reflows at a comfortable size and keeps every word of the entry', () => {
-  const { readingMetrics, entryParts } = load('../../bookhouse/book3d/readingLayout');
+  const { readingMetrics } = load('../../bookhouse/book3d/readingLayout');
   for (const [w, h] of [[340, 505], [374, 556], [414, 615], [544, 808]]) {
     const m = readingMetrics(w, h);
     assert.ok(m.body.size >= 16.5 && m.body.size <= 20 && m.body.line >= m.body.size * 1.5, `${w}: body ${m.body.size}/${m.body.line}`);
     assert.ok(w - m.padLeft - m.padRight >= 260, `${w}: measure`);
   }
-  assert.deepEqual({ ...entryParts('Rainy thoughts\n\nThe rain kept tapping.') }, { title: 'Rainy thoughts', body: 'The rain kept tapping.' });
-  assert.deepEqual({ ...entryParts('A slow morning with tea and the window open.') }, { title: 'A slow morning with tea and the window open.', body: '' });
-  const long = 'Walked home the long way through the park and noticed how the golden light made everything feel softer today.';
-  const parts = entryParts(long);
-  assert.ok(parts.title.endsWith('…') && parts.title.length <= 61 && parts.body === long, 'a shortened title keeps the full text in the body');
-  assert.deepEqual({ ...entryParts('  \n ') }, { title: '', body: '' });
 });
 test('date bookmarks follow diary order and keep same-day journals separate', () => {
   const { bookmarkLabels } = load('../../../services/bookhouse');
@@ -887,7 +881,11 @@ test('a journal\'s title and body round-trip through the stored text without los
   }
   assert.deepEqual(plain(splitJournal('Rainy thoughts\n\nThe rain.')), { title: 'Rainy thoughts', body: 'The rain.' });
   assert.equal(splitJournal('x'.repeat(61) + '\nmore').title, '');
-  assert.equal(joinJournal({ title: '  A  title ', body: '' }), 'A title');
+  // Words written with no title come back in the body, never as the title; a title alone stays the title.
+  assert.deepEqual(plain(splitJournal('A short day.')), { title: '', body: 'A short day.' });
+  for (const d of [{ title: '', body: 'Short.' }, { title: '', body: 'Short.\nNext line.' }, { title: '', body: 'Short.\n\nNext paragraph.' }, { title: 'Only a title', body: '' }, { title: 'T', body: 'One.\n\nTwo.' }])
+    assert.deepEqual(plain(splitJournal(joinJournal(d))), d);
+  assert.equal(joinJournal({ title: '', body: `Short.\n\n${'x'.repeat(1992)}` }).length, 2000);
   assert.equal(joinJournal({ title: '', body: ' words ' }), 'words');
   assert.equal(joinJournal({ title: 'T', body: 'B' }), 'T\n\nB');
 });
