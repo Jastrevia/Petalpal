@@ -38,36 +38,22 @@ export function readingMetrics(width: number, height: number): ReadingMetrics {
   };
 }
 
-/** Journals have no title field: the opening line is the title; the rest is the body. A long opening line is
- *  shortened for the title and kept whole in the body, so no words are ever lost. */
-export function entryParts(content: string, titleLength = 60) {
-  const text = content.replace(/\r\n?/g, '\n').trim();
-  const firstLine = text.split('\n').map(part => part.trim()).find(Boolean) || '';
-  const single = firstLine.replace(/\s+/g, ' ');
-  if (!single) return { title: '', body: '' };
-  if (single.length <= titleLength) {
-    const rest = text.slice(text.indexOf(firstLine) + firstLine.length).replace(/^\s*\n/, '').trim();
-    return { title: single, body: rest };
-  }
-  const cut = single.slice(0, titleLength);
-  const space = cut.lastIndexOf(' ');
-  const title = `${(space > titleLength * .6 ? cut.slice(0, space) : cut).replace(/[\s,.;:!?，。、；：！？]+$/u, '')}…`;
-  return { title, body: text };
-}
-
 /** A journal being written: an optional title and the body. */
 export type Draft = { title: string; body: string };
-/** Journals are stored as one text: an optional first line as the title, a blank line, then the body. An opening line
- *  too long for a title stays in the body, so editing never loses or moves words. */
+/** Journals are stored as one text: the title, a blank line, then the body. Words written with no title stay in the
+ *  body: a text with no blank line has no title. Where that alone would be read wrongly, an invisible mark (a
+ *  zero-width space) says which part is empty: before the words, no title; after the blank line, no body. */
+const EMPTY = '\u200B';
 export function splitJournal(content: string): Draft {
   const text = content.replace(/\r\n?/g, '\n').trim();
-  if (!text) return { title: '', body: '' };
-  const newline = text.indexOf('\n');
-  const first = (newline < 0 ? text : text.slice(0, newline)).trim();
-  if (first.length > 60) return { title: '', body: text };
-  return { title: first, body: newline < 0 ? '' : text.slice(newline + 1).replace(/^\s*\n/, '').trimEnd() };
+  if (text.startsWith(EMPTY)) return { title: '', body: text.slice(1).trim() };
+  const [, first, rest] = /^([^\n]+)\n[^\S\n]*\n([\s\S]*)$/.exec(text) || [];
+  if (!first || first.trim().length > 60) return { title: '', body: text };
+  return { title: first.trim(), body: rest.replace(EMPTY, '').replace(/^\s*\n/, '').trimEnd() };
 }
 export function joinJournal(d: Draft) {
   const title = d.title.replace(/\s+/g, ' ').trim(), body = d.body.trim();
-  return title && body ? `${title}\n\n${body}` : title || body;
+  if (title) return `${title}\n\n${body || EMPTY}`;
+  // At the 2000 limit there is no room for the mark; the words matter more.
+  return body.length < 2000 && splitJournal(body).title ? EMPTY + body : body;
 }

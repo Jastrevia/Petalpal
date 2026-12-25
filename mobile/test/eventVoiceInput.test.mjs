@@ -69,6 +69,18 @@ test('voice background cancellation discards audio without upload', async () => 
   assert.equal(h.calls.requests, 0); assert.equal(h.recorder.recording, false); assert.ok(h.calls.deleted.length);
 });
 
+test("the phone's own microphone question takes the app out of the foreground, and the recording still starts", async () => {
+  let answer;
+  const h = harness({ permission: () => new Promise(resolve => { answer = resolve; }) });
+  const starting = h.voice().start(); await h.flush();
+  h.background(); await h.flush();
+  answer({ granted: true }); await starting; await h.flush();
+  assert.equal(h.voice().phase, 'recording'); assert.equal(h.calls.records, 1);
+  h.background(); await h.flush();
+  assert.equal(h.recorder.recording, false, 'really leaving the app still cancels');
+  assert.equal(h.calls.requests, 0);
+});
+
 test('Journal dictation preserves draft, limits to 2000, and retains overflow', async () => {
   const h = harness({ maxLength: 2000, inputName: 'journal', transcribe: async () => 'extra words' });
   h.edit('x'.repeat(1998));

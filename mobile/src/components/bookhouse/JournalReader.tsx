@@ -49,7 +49,7 @@ export function JournalReader({ entry, userId, width, height, night, reducedMoti
     <View style={styles.textPage}>
       <View style={styles.pageHeader}><Text style={styles.caption}>Private journal</Text>{spread && <Text style={styles.caption}>{date}</Text>}</View>
       <ScrollView testID="journal-text-scroll" nestedScrollEnabled contentContainerStyle={{ paddingBottom: 18 }}>
-        <Text selectable style={styles.body}>{entry.journal?.content}</Text>
+        <Text selectable style={styles.body}>{entry.journal?.content.replace(/\u200B/g, '').trim()}</Text>
         <Text accessible={false} style={styles.end}>❦</Text>
       </ScrollView>
     </View>

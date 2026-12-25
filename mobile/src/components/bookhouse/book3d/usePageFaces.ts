@@ -7,7 +7,7 @@ import { localFlowerArtwork } from '../../garden/planting/localFlowerArtwork';
 import { FLOWERS, hasCjk, LATIN, retainBookImages, sharedPaperSources, useBookImages, useJournalFonts } from './assets';
 import { useAppLocale } from '../../../services/locale';
 import { coverTexture, entryPage, frontispiece, plainPage, readingBackground, recordsPage, writingPage, type FlowerArt, type RecordsFace } from './pages';
-import { entryParts, readingMetrics } from './readingLayout';
+import { readingMetrics, splitJournal } from './readingLayout';
 import { loadAsset, type AssetSource } from './loadAsset';
 
 const KEEP = 14;
@@ -162,7 +162,7 @@ export function usePageFaces({ month, year, days, today, page }: {
     const weekday = weekdayOf(day.localDate), date = formatLocalDate(day.localDate);
     if (which.kind === 'journal') {
       const entry = day.journals[which.index];
-      const parts = entryParts(entry.journal?.content || '');
+      const parts = splitJournal(entry.journal?.content || '');
       const locked = journalLocked(entry);
       const n = day.journals.length;
       return remember(`r|${entry.id}|${entry.journal?.content}|${which.index}|${n}`, () => entryPage({ parchment: img.parchment!, fonts, month,

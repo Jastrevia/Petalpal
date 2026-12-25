@@ -49,7 +49,7 @@ export function journalCounts(entries: JournalCheckIn[]) {
 }
 // Journals have no separate title; cards show the opening words of the entry itself.
 export function journalPreview(content: string, max = 64) {
-  const line = content.split('\n').map(part => part.trim()).find(Boolean)?.replace(/\s+/g, ' ') || '';
+  const line = content.replace(/\u200B/g, '').split('\n').map(part => part.trim()).find(Boolean)?.replace(/\s+/g, ' ') || '';
   if (line.length <= max) return line;
   const cut = line.slice(0, max);
   const space = cut.lastIndexOf(' ');
