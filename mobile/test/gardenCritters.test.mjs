@@ -713,3 +713,41 @@ test('a locked piece says the level it opens at; pieces show their set (花间 /
   assert.equal(ring.ownPieceName('puppy', 'crystal-drop', 'zh-Hans'), '水晶坠');
   assert.equal(ring.ownPieceName('puppy', 'lilac-beret', 'en'), null);
 });
+
+test('the Silktail Fox trails silk and blossoms while it runs, draws them back in, and rests without them', () => {
+  const trail = load('../critters/foxTrail');
+  const path = [{ x: 1200, y: 982 }, { x: 1334, y: 963 }, { x: 1430, y: 896 }, { x: 1300, y: 860 }];
+  const speed = visits.CRITTERS.silktail.speed, lead = 12;
+  const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+  const visit = { key: 1, id: 'silktail', path, start: 5, lead, duration: lead + length / speed, speed, rhythm: { cycle: 0, moving: 1 }, walked: 0, fadeIn: false };
+  const end = visit.start + visit.duration;
+  let last = null, most = 0;
+  for (let now = visit.start + lead - 0.5; now < end + trail.GATHER; now += 1 / 60) {
+    const { moved, left, silk } = trail.trailState(visit, now, Infinity);
+    assert.ok(left >= 0 && left <= 1 && silk >= 0 && silk <= 1);
+    const { points, textures } = trail.ribbonMesh(path, moved, left, now);
+    assert.equal(points.length, textures.length);
+    assert.equal(Math.max(...trail.RIBBON_TRIANGLES), points.length - 1, 'the triangles use every edge point and no other');
+    assert.ok(points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+    // The middle of the silk flows: no node of it ever jumps from one frame to the next.
+    const middle = points.filter((_, i) => i % 2 === 0).map((p, i) => ({ x: (p.x + points[i * 2 + 1].x) / 2, y: (p.y + points[i * 2 + 1].y) / 2 }));
+    if (last) for (let i = 0; i < middle.length; i++) assert.ok(Math.hypot(middle[i].x - last[i].x, middle[i].y - last[i].y) < 9, `node ${i} at ${now}`);
+    last = middle;
+    let shown = 0;
+    for (let i = 0; i < trail.BLOOMS; i++) {
+      const b = trail.trailBloom(visit, moved, now, i);
+      assert.ok(b.alpha >= 0 && b.alpha <= 1 && b.kind >= 0 && b.kind < 8 && Number.isFinite(b.x + b.y + b.angle + b.size));
+      if (b.alpha > 0.05) shown++;
+    }
+    most = Math.max(most, shown);
+  }
+  assert.ok(most > 40, 'many blossoms, petals and lights at once');
+  // Every one still showing is within reach of the Atlas (none is cut off before it has faded).
+  const { moved } = trail.trailState(visit, end, Infinity);
+  assert.ok(trail.trailBloom(visit, moved, end, trail.BLOOMS - 1).alpha < 0.05);
+  // At rest nothing is worked out or drawn; a leg cut short lets its silk go from then on.
+  assert.equal(trail.trailShows(visit, visit.start + 3, Infinity), false);
+  assert.equal(trail.trailShows(visit, end - 1, Infinity), true);
+  assert.equal(trail.trailShows(visit, end + 5, Infinity), false);
+  assert.ok(trail.trailState(visit, end - 0.5 + trail.GATHER, end - 0.5).left < 1e-6);
+});

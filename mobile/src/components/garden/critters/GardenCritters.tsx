@@ -1,4 +1,4 @@
-import { BlurMask, Circle, Group, Image, Oval, Path, RadialGradient, Skia, vec, type SkImage } from '@shopify/react-native-skia';
+import { Atlas, BlurMask, Circle, FilterMode, Group, Image, ImageShader, MipmapMode, Oval, Path, RadialGradient, Skia, useRectBuffer, useRSXformBuffer, vec, Vertices, type SkImage } from '@shopify/react-native-skia';
 import { useClipArt, useGardenArt } from '../rendering/gardenArt';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useDerivedValue, useReducedMotion, type DerivedValue, type SharedValue } from 'react-native-reanimated';
@@ -12,13 +12,14 @@ import { distance, route, safeSegment, WALK_NETWORK, type Point } from '../fairy
 import SheetFrame from '../SheetFrame';
 import SoftSprite from '../rendering/SoftSprite';
 import {
-  AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, pointAlong, sitDown, visitDistance, visitPose, walkableEdges,
+  AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, sitDown, visitDistance, visitPose, walkableEdges,
   type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds,
 } from './critterVisits';
 import { dogHouse, doorSpot } from '../dogHouseState';
 import { dogLights, type DogLight } from './dogLights';
 import { HOUSE_ENTER_SECONDS } from './DogHouseOccupants';
 import type { FoxReason } from './silktailDays';
+import { BLOOM_CELL, BLOOMS, ribbonMesh, RIBBON_TRIANGLES, trailBloom, trailShows, trailState, type Bloom } from './foxTrail';
 import { useGardenLoadState, type GardenLoadStore } from '../loading/gardenReadiness';
 export type { MalteseLook } from './puppyLooks';
 
@@ -30,7 +31,7 @@ export type { MalteseLook } from './puppyLooks';
 // A flight: `fps`, played in time. `rest`: frames of settling down (same cells), played while it
 // rests between legs (`always`, or when the leg `sits`), and backwards as far as `rise`
 // (standing) to get up again. `run`: a running stride (same cells), for a leg that `chase`s.
-// `trail`: a painted petal it sheds behind it while it moves. `arrive`: frames of it taking
+// `trail`: the silk and the blossoms it trails behind it while it moves (foxTrail.ts). `arrive`: frames of it taking
 // shape (same cells), played at REST_FPS over a leg's first `arrive` seconds (planFoxArrival).
 type Frames = { columns: number; count: number; ground: number; loop: number; fps?: number;
   arrive?: { source: number; count: number };
@@ -38,7 +39,7 @@ type Frames = { columns: number; count: number; ground: number; loop: number; fp
   run?: { source: number; columns: number; count: number; loop: number;
     // A run in bigger cells than the walk's (a gallop stretches past them): their size, and where
     // their top left lies in the walk's cell, in walk-cell pixels.
-    cell?: OwnCell }; trail?: number };
+    cell?: OwnCell }; trail?: { silk: number; bloom: number } };
 // The Maltese (Xiaobai), from the owner's Holopix painting of it in its petal outfit (2026-11-05;
 // ~/dev/petalpal-motion/maltese/v2): that painting on green is the dressed look, the same painting
 // with every piece taken off the bare one. Each look: an oil-motion walk (a four-beat walk, one
@@ -143,7 +144,7 @@ const ART: Record<CritterId, { source: number; frames?: Frames; w: number; h: nu
   // out of a swirl of petals and silk ribbons (oil-motion, 2026-11-23, ending on the sit sheet's
   // last frame; ~/dev/petalpal-motion/silktail/arrive, scripts/critters/pack-arrival.py).
   silktail: { source: require('@/assets/garden/spirits/silktail-run.webp'), w: 240, h: 180,
-    frames: { columns: 8, count: 47, ground: 167, loop: 394, trail: require('@/assets/garden/spirits/silktail-petal.webp'),
+    frames: { columns: 8, count: 47, ground: 167, loop: 394, trail: { silk: require('@/assets/garden/spirits/silktail-silk.webp'), bloom: require('@/assets/garden/spirits/silktail-bloom.webp') },
       arrive: { source: require('@/assets/garden/spirits/silktail-arrive.webp'), count: 62 },
       rest: { source: require('@/assets/garden/spirits/silktail-sit.webp'), count: 62, rise: 24, always: true } } },
 };
@@ -813,7 +814,7 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
         </Oval>
       </SoftSprite>
     </Group>}
-    {frames.trail ? <PetalTrail visit={visit} clock={clock} source={frames.trail} reduced={!!reduced} /> : null}
+    {frames.trail ? <FoxTrail visit={visit} clock={clock} art={frames.trail} reduced={!!reduced} /> : null}
     <Group transform={transform}>
       <Group opacity={walkOpacity}>{running && runSheet
         ? <InCell cell={frames.run!.cell} w={w} h={h} draw={(cw, ch) => <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={cw} h={ch} />} />
@@ -916,37 +917,62 @@ function ActionClip({ kind, spec, visit, clock, shown, w, ground }: { kind: Pupp
   </Group>;
 }
 
-// Petals shed behind a running spirit: one every SPACING units of ground it covers, each let go at
-// its tail and drifting down and back as it fades. Each petal's age comes from when the runner
-// passed that spot (its pace is steady), so petals keep drifting and fading after it stops.
-const PETALS = 18, SPACING = 20, PETAL_LIFE = 1.8, PETAL_SIZE = 15;
-function PetalTrail({ visit, clock, source, reduced }: { visit: Visit; clock: SharedValue<number>; source: number; reduced: boolean }) {
-  const petal = useGardenArt(source);
-  if (!petal || reduced) return null;
-  return <>{Array.from({ length: PETALS }, (_, i) => <Petal key={i} index={i} visit={visit} clock={clock} petal={petal} />)}</>;
+// What the Silktail Fox trails behind it (foxTrail.ts): its silk, one mesh, and everything it lets go,
+// one Atlas. A leg's trail outlives the leg: it is drawn back in and falls while the fox sits down
+// for the next one, so the leg before is kept until this one sets off.
+type TrailArt = { silk: number; bloom: number };
+function FoxTrail({ visit, clock, art, reduced }: { visit: Visit; clock: SharedValue<number>; art: TrailArt; reduced: boolean }) {
+  const [legs, setLegs] = useState<{ visit: Visit; before?: Visit }>({ visit });
+  // (The same leg may come again as a new object: it is still the same leg.)
+  if (legs.visit !== visit) setLegs({ visit, before: legs.visit.start === visit.start ? legs.before : legs.visit });
+  const { before } = legs;
+  const [shown, setShown] = useState<Visit | null>(null);
+  useEffect(() => {
+    let timer = setTimeout(function look() {
+      const now = clock.value;
+      setShown(trailShows(visit, now, Infinity) ? visit : before && trailShows(before, now, visit.start) ? before : null);
+      timer = setTimeout(look, 250);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visit, before, clock]);
+  const silk = useGardenArt(reduced ? null : art.silk), bloom = useGardenArt(reduced ? null : art.bloom);
+  if (!silk || !bloom || reduced || !shown) return null;
+  return <TrailOf leg={shown} until={shown === visit ? Infinity : visit.start} clock={clock} silk={silk} bloom={bloom} />;
 }
 
-function Petal({ index, visit, clock, petal }: { index: number; visit: Visit; clock: SharedValue<number>; petal: SkImage }) {
-  const size = CRITTERS[visit.id].size;
-  const state = useDerivedValue(() => {
-    const now = clock.value, moved = visitDistance(visit, now);
-    const at = (Math.floor(moved / SPACING) - index) * SPACING;
-    const age = now - (visit.start + visit.lead + at / visit.speed);
-    if (at < 0 || age < 0 || age > PETAL_LIFE) return { x: 0, y: 0, o: 0, r: 0 };
-    const p = pointAlong(visit.path, at), back = p.dx < 0 ? 1 : -1;
-    // Let go from the tail (behind and a little up), then drift back, down and sideways.
-    const x = p.x + back * (size * 0.42 + age * 16) + Math.sin(age * 4 + index) * 5;
-    const y = p.y - size * 0.32 + age * age * 14 + age * 8;
-    const o = Math.min(1, age / 0.15) * (1 - age / PETAL_LIFE);
-    return { x, y, o, r: age * 2.2 + index * 0.9 };
-  }, [visit, index, size]);
-  const opacity = useDerivedValue(() => state.value.o, [state]);
-  const transform = useDerivedValue(() => [{ translateX: state.value.x }, { translateY: state.value.y }, { rotate: state.value.r },
-    { translateX: -PETAL_SIZE / 2 }, { translateY: -PETAL_SIZE / 2 }], [state]);
-  return <Group opacity={opacity} transform={transform}>
-    <Image image={petal} x={0} y={0} width={PETAL_SIZE} height={PETAL_SIZE} fit="fill" />
+function TrailOf({ leg, until, clock, silk, bloom }: { leg: Visit; until: number; clock: SharedValue<number>; silk: SkImage; bloom: SkImage }) {
+  const state = useDerivedValue(() => trailState(leg, clock.value, until), [leg, until]);
+  const mesh = useDerivedValue(() => ribbonMesh(leg.path, state.value.moved, state.value.left, clock.value), [leg, state]);
+  const points = useDerivedValue(() => mesh.value.points, [mesh]);
+  const textures = useDerivedValue(() => mesh.value.textures, [mesh]);
+  const silkOpacity = useDerivedValue(() => state.value.silk, [state]);
+  const blooms = useDerivedValue(() => {
+    const now = clock.value, all: Bloom[] = [];
+    for (let i = 0; i < BLOOMS; i++) all.push(trailBloom(leg, state.value.moved, now, i));
+    return all;
+  }, [leg, state]);
+  const cells = useRectBuffer(BLOOMS, (cell, i) => {
+    'worklet';
+    cell.setXYWH((blooms.value[i]?.kind ?? 0) * BLOOM_CELL, 0, BLOOM_CELL, BLOOM_CELL);
+  });
+  const places = useRSXformBuffer(BLOOMS, (place, i) => {
+    'worklet';
+    const b = blooms.value[i];
+    if (!b) return;
+    const k = b.size / BLOOM_CELL, cos = Math.cos(b.angle) * k, sin = Math.sin(b.angle) * k, half = BLOOM_CELL / 2;
+    place.set(cos, sin, b.x - (cos - sin) * half, b.y - (sin + cos) * half);
+  });
+  const colors = useDerivedValue(() => blooms.value.map(b => [1, 1, 1, b.alpha]), [blooms]);
+  return <Group>
+    <Group opacity={silkOpacity}>
+      <Vertices vertices={points} textures={textures} indices={RIBBON_TRIANGLES}>
+        <ImageShader image={silk} tx="repeat" ty="clamp" sampling={TRAIL_SAMPLING} />
+      </Vertices>
+    </Group>
+    <Atlas image={bloom} sprites={cells} transforms={places} colors={colors as never} colorBlendMode="modulate" sampling={TRAIL_SAMPLING} />
   </Group>;
 }
+const TRAIL_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 
 function Flyer({ visit, clock, image }: { visit: Visit; clock: SharedValue<number>; image: SkImage }) {
   const art = ART[visit.id], spec = CRITTERS[visit.id];
