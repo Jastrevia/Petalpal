@@ -14,6 +14,7 @@ export type RingAction = typeof RING_ACTIONS[number];
 
 // `x`, `y`: where the pet's paws stand on screen; `body`: how big it is drawn (screen pixels).
 export type PetSpot = { x: number; y: number; body: number };
+type Spot = { x: number; y: number };
 export type Viewport = { width: number; height: number };
 // `cx`, `cy`: the ring's centre; `side` 1 to the right of the pet, -1 to its left; `inner` and
 // `outer` radii; `header` room kept above it for a panel's title and tabs.
@@ -25,6 +26,10 @@ export const TOP_CLEAR = 48, BOTTOM_CLEAR = 92;
 const SIN = Math.sin(Math.PI / 3);
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
+// The ring's inner radius. At least the puppy's on a phone: around the Maltese's small body alone, the labels ran into the
+// pictures below them and out of the plate.
+const ringInner = (body: number) => clamp(body * 0.5, 54, 70);
+
 // The ring around the pet's body, to its right (its left when the right has no room), moved just
 // enough to stay whole on the screen. `panel`: the same plate listing foods or pieces, with room
 // for its title above and its page dots just outside it.
@@ -33,7 +38,7 @@ export function ringLayout(pet: PetSpot, viewport: Viewport, panel = false): Rin
   // Small enough to sit beside the pet without covering the Garden (owner, 2026-11-05: big enough
   // to read, no bigger); each segment still a comfortable tap. The food and wardrobe panels are
   // the very same plate as the ring (owner: the same size), their cards along its middle.
-  const inner = clamp(pet.body * 0.5, 30, 70);
+  const inner = ringInner(pet.body);
   const outer = inner + 58;
   const header = panel ? 52 : 0;
   const room = outer + (panel ? 24 : 0);
@@ -64,7 +69,7 @@ export function petCloseUp(at: { x: number; y: number }, size: number, nearness:
   const { part, min, max } = NEARNESS[nearness];
   const wanted = clamp(Math.min(view.width, view.height) * part, min, max) / (size * view.fit);
   const zoom = clamp(Math.max(wanted, view.zoom), view.limits.min, view.limits.max), scale = view.fit * zoom, body = size * scale;
-  const reach = clamp(body * 0.5, 30, 70) + 58; // the ring's outer radius (ringLayout)
+  const reach = ringInner(body) + 58; // the ring's outer radius (ringLayout)
   const x = view.width / 2 - Math.max(0, reach - body * 0.5) / 2;
   const y = TOP_CLEAR + (view.height - TOP_CLEAR - BOTTOM_CLEAR) / 2 + body * 0.38;
   return { x: x - view.baseX - at.x * scale, y: y - view.baseY - at.y * scale, zoom };
@@ -172,15 +177,25 @@ export function petShelf(accessories: readonly Piece[], shelf: Shelf, petId: Pet
     .map(piece => ({ ...piece, name: own[ids.indexOf(piece.id)].name[locale] }));
 }
 
-// The holiday pieces that can be worn, the ones whose letter was opened and the ones still to come;
-// none on a server from before them.
+// The holiday pieces that can be worn: first the ones whose letter was opened (the shelf shows three at a time, and a gift
+// just collected was out of sight below them), then the ones still to come; none on a server from before them.
 export function holidayShelf(pets: Pick<PetsSummary, 'holidayPieces'>, petId: PetId, locale: 'en' | 'zh-Hans'): Piece[] {
   const mine = pets.holidayPieces?.[petId];
   if (!mine) return [];
   return HOLIDAY_PIECES.filter(item => item.petId === petId && item.wearable).map(item => {
     const have = mine.find(piece => piece.id === item.id);
     return { id: item.id, row: have?.row ?? 'collar', collection: 'holiday', name: item.name[locale], unlocked: Boolean(have), unlockedAtLevel: null, holiday: item.holiday };
-  });
+  }).sort((a, b) => Number(b.unlocked) - Number(a.unlocked));
+}
+// The Fairy is painted over the pets, and is taller than any of them: standing at a pet that is tapped (she walks to
+// every tap that just missed it) she hid its head while it was patted. The nearest point of the paths where she does not, or
+// null when she is not in the way. `coming`: she is still walking, perhaps right here.
+export function stepAside(fairy: Spot, pet: Spot & { size: number }, points: readonly Spot[], coming = false): Spot | null {
+  const covers = (at: Spot) => Math.abs(at.x - pet.x) < 58 + pet.size / 2 + 20 && at.y > pet.y - pet.size - 10 && at.y - 139 < pet.y + 10;
+  const away = (at: Spot, from: Spot) => Math.hypot(at.x - from.x, at.y - from.y);
+  if (!covers(fairy) && !(coming && away(fairy, pet) < 400)) return null;
+  const free = points.filter(point => !covers(point));
+  return free.length ? free.reduce((best, point) => (away(point, fairy) < away(best, fairy) ? point : best)) : null;
 }
 export const closetShelves = (pets: PetsSummary | null | undefined, petId: PetId, locale: 'en' | 'zh-Hans'): readonly ClosetShelf[] =>
   (pets && holidayShelf(pets, petId, locale).length ? [...SHELVES, 'holiday'] : SHELVES);
