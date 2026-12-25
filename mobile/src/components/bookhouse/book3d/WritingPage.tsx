@@ -66,13 +66,14 @@ export const WritingPage = forwardRef<WritingPageHandle, {
   const save = async () => {
     const content = joinJournal(text);
     if (saving.current || voice.active || !writable || !content || !dirty) return;
+    // Before the fields are locked for saving: Android then takes the focus away but leaves the keyboard up, out of reach.
+    Keyboard.dismiss();
     saving.current = true; setState('saving'); setError(''); onSaving();
     try {
       const result = journal ? await updatePrivateJournal(userId, journal.id, content) : await savePrivateJournal(userId, content);
       onDraft(null);
       setState('saved');
       setEditing(false);
-      Keyboard.dismiss();
       await onSaved(result, !journal);
     } catch (e) {
       // The draft stays on the page; nothing claims it was saved.
@@ -181,7 +182,8 @@ export const WritingPage = forwardRef<WritingPageHandle, {
           </View>
           {editable && <View style={{ marginTop: 10 }} onLayout={e => setNoteHeight(e.nativeEvent.layout.height)}><EmotionalSafetyNote text={`${text.title}\n${text.body}`}
             style={{ fontFamily: fontRegular, fontSize: 12, lineHeight: 17, color: SOFT }} /></View>}
-          {journal && <View style={{ marginTop: 14 }}><JournalCover key={journal.id} userId={userId} journalId={journal.id} size={112} readOnly={writable && !editing} /></View>}
+          {/* Just saved: the photo can be added at once, as the note under a new journal says. Opened later, it only reads. */}
+          {journal && <View style={{ marginTop: 14 }}><JournalCover key={journal.id} userId={userId} journalId={journal.id} size={112} readOnly={writable && !editing && state !== 'saved'} /></View>}
           {!journal && editable && <Text style={[italic, { marginTop: 12, fontSize: 13, color: SOFT }]}>{tt('Photos can be added once the journal is saved.')}</Text>}
         </ScrollView>
         {!!error && <Text accessibilityRole="alert" style={[regular, styles.error]}>{error}</Text>}

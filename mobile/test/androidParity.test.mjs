@@ -89,3 +89,9 @@ test('the panels keep their upright width on a phone held sideways, and their fu
 test("Android shows the Garden's frames directly: through a TextureView, Skia throws away the ones not shown yet", () => {
   assert.match(read('../src/components/garden/GardenCanvas.tsx'), /<Canvas [^>]*opaque=\{Platform\.OS === 'android'\}/);
 });
+
+test('a journal just saved offers its photo at once, and saving puts the keyboard away while the fields still hold it', () => {
+  const page = read('../src/components/bookhouse/book3d/WritingPage.tsx');
+  assert.match(page, /<JournalCover [^>]*readOnly=\{writable && !editing && state !== 'saved'\}/);
+  assert.match(page, /Keyboard\.dismiss\(\);\n\s+saving\.current = true; setState\('saving'\)/, 'Android keeps the keyboard up once a focused field is locked');
+});
