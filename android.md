@@ -148,10 +148,11 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
     Garden is built anew (the Refresh button; a friend's Garden is built the same way) memory grew by 250-580 MB, 3.3 GB after
     six. Part one, fixed: the closed canvas's native view kept its last picture until Java collected it, so
     `closeGardenCanvas` takes the picture away first. After six: 2.6 GB, native heap 364 MB instead of 504.
-    Part two, open: about 200 MB of graphics memory each time. About 370 MB stayed after closing, with every land
-    snapshot, water page and recorder freed and the painting thread flushed; Android's own views hold 27 MB. JavaScript cannot
-    empty Skia's cache, so our Skia patch does when a Garden closes (`letGoIfClosing`, `purgeCache`). Checked only for
-    syntax on the Mac; it needs a new cloud build, then the same six refreshes on the phone.
+    Part two, fixed in native code (cloud build 325dd900): Skia's cache is emptied when a Garden closes (`letGoIfClosing`,
+    `purgeCache`). About 200 MB still stayed each time, 3.2 GB after twelve. Part three, fixed: Skia's container keeps its last
+    frame and its drawing list after the canvas is gone, and they name the land snapshots (110 MB) and the pictures made
+    ahead (40 MB); `letGo` in our patch empties both. Six Gardens opened and closed as a guest, native part included:
+    1.1 to 1.3 GB open, 0.5 GB closed, no growth. Needs the next cloud build to be in a real package.
     Two traps when measuring: `runOnUISync` runs on the JS thread, which has a graphics context of its own; and about
     20 Garden openings in 15 minutes reach the server's request limit.
   - Open: rotation, voice entry, photos and friend visits not tried on the phone.

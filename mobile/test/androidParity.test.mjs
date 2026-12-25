@@ -53,6 +53,8 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   const dir = new URL('../patches/', import.meta.url), name = fs.readdirSync(dir).find(file => file.startsWith('@shopify+react-native-skia+'));
   const patch = fs.readFileSync(new URL(name, dir), 'utf8');
   const part = file => { const at = patch.indexOf(`diff --git a/node_modules/@shopify/react-native-skia/${file} `); assert.ok(at >= 0, file); return patch.slice(at, (patch.indexOf('\ndiff --git', at) + 1) || undefined); };
+  // The container's own last frame and drawing list, emptied on the thread that paints (gardenImageRelease.ts calls it).
+  assert.match(part('src/sksg/Container.native.ts'), /this\.letGo = \(\) => \{\n\+ +Rea\.runOnUI\(\(\) => \{\n\+ +"worklet";\n\+ +sharedRecorder\.reset\(\);\n\+ +sharedRecorder\.play\(picture\);/);
   // JavaScript sends an empty picture; that only marks the view.
   assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
   const view = part('android/cpp/rnskia-android/RNSkAndroidView.h');
