@@ -80,7 +80,7 @@ index 08c16a9..70b871f 100644
  
    constructor(
      Skia: Skia,
-@@ -51,6 +53,13 @@ class NativeReanimatedContainer extends Container {
+@@ -51,7 +53,16 @@ class NativeReanimatedContainer extends Container {
      visit(recorder, this.root);
      const sharedValues = recorder.getSharedValues();
      const sharedRecorder = recorder.getRecorder();
@@ -94,7 +94,10 @@ index 08c16a9..70b871f 100644
      // Draw first frame
      Rea.runOnUI(() => {
        "worklet";
-@@ -61,7 +70,13 @@ class NativeReanimatedContainer extends Container {
++      // PetalPal: recorded with values that may be a moment old (gardenCanvasValues.ts).
++      sharedRecorder.applyUpdates(sharedValues);
+       nativeDrawOnscreen(nativeId, sharedRecorder, picture);
+@@ -61,7 +72,13 @@ class NativeReanimatedContainer extends Container {
        this.mapperId = Rea.startMapper(() => {
          "worklet";
          sharedRecorder.applyUpdates(sharedValues);

@@ -35,7 +35,10 @@ export default function GardenCanvas({ active: _active, loadStore, ref, style, .
   }, [canvas]);
   useEffect(keepGardenMemoryLevel, []);
   useEffect(() => { loadStore?.publishWarmed(); }, [loadStore]);
+  // `opaque` on Android: the Garden's frames go straight to the screen. Through Android's own drawing (the default), Skia
+  // empties the queue before each frame, and with it any frame not yet shown: 4 of 30 a second on a Kirin 990, with stalls
+  // of 100 to 150 ms. (Its log calls that "can safely be ignored".) The Garden fills the screen, so nothing shows through.
   return <View style={style} onTouchStart={() => noteGardenTouch(true)} onTouchEnd={() => noteGardenTouch(false)} onTouchCancel={() => noteGardenTouch(false)}>
-    <Canvas {...props} ref={canvas} style={{ flex: 1 }} />
+    <Canvas {...props} ref={canvas} opaque={Platform.OS === 'android'} style={{ flex: 1 }} />
   </View>;
 }

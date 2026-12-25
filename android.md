@@ -143,6 +143,10 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
   - Held sideways, a phone hides its status bar on Android too (`SidewaysStatusBar.tsx`; iOS does it by itself): it took 45 of 360
     points and the taps of the buttons under it. Every panel (Events, Friends, Me, Collection, the Fairy's...) keeps its upright width there (`uprightWidth.ts`, iOS too); the mailbox keeps
     clear of the navigation keys. Checked on the HONOR V30 PRO.
+  - Frames that never reached the screen (Garden at night, HONOR V30 PRO, over 34 s: 16 stalls over 100 ms before, 1 after; 27.6 to
+    29.1 frames a second of at most 30). Two causes: each time an animal changed what it was doing, copying 200 animated values held
+    the UI thread for 50 to 90 ms (`gardenCanvasValues.ts` and our Skia patch); and Skia emptied Android's frame queue before each
+    frame, shown or not (`opaque` in `GardenCanvas.tsx`).
   - Opened on the phone signed in, all without a crash: Events, Friends, Fairy, Me, tarot, letters, Collection,
     calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
   - About 300-400 MB more after each return to the Garden from another page: Skia's cache ceiling on Android is now

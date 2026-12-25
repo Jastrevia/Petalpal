@@ -55,6 +55,7 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   const patch = fs.readFileSync(new URL(name, dir), 'utf8');
   const part = file => { const at = patch.indexOf(`diff --git a/node_modules/@shopify/react-native-skia/${file} `); assert.ok(at >= 0, file); return patch.slice(at, (patch.indexOf('\ndiff --git', at) + 1) || undefined); };
   // The container's own last frame and drawing list, emptied on the thread that paints (gardenImageRelease.ts calls it).
+  assert.match(part('src/sksg/Container.native.ts'), /Draw first frame[\s\S]{0,220}\+ +sharedRecorder\.applyUpdates\(sharedValues\);\n +nativeDrawOnscreen/, 'the first frame shows the values of now, not those it was recorded with');
   assert.match(part('src/sksg/Container.native.ts'), /this\.letGo = \(\) => \{\n\+ +Rea\.runOnUI\(\(\) => \{\n\+ +"worklet";\n\+ +sharedRecorder\.reset\(\);\n\+ +sharedRecorder\.play\(picture\);/);
   // JavaScript sends an empty picture; that only marks the view.
   assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
@@ -83,4 +84,8 @@ test('the panels keep their upright width on a phone held sideways, and their fu
   for (const file of ['features/FeatureOverlay', 'collection/CollectionPanel', 'moments/FairyMomentsPanel', 'fairy/FairyEntryCard', 'bond/OurBondPanel']) {
     assert.match(read(`../src/components/${file}.tsx`), /useUprightWidth\(/, file);
   }
+});
+
+test("Android shows the Garden's frames directly: through a TextureView, Skia throws away the ones not shown yet", () => {
+  assert.match(read('../src/components/garden/GardenCanvas.tsx'), /<Canvas [^>]*opaque=\{Platform\.OS === 'android'\}/);
 });
