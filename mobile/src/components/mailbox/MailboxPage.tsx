@@ -36,7 +36,7 @@ import { MagicLevitationAura } from './MagicLevitationAura';
 
 import { mailboxLetters, markLetterRead, subscribeMailboxLetters } from './mailboxReadState';
 
-import { confirmLetterRead, deleteReadLetter, hasUnclaimedGift, isLetterReadConfirmed, syncMailbox } from '../../services/mailbox';
+import { confirmLetterRead, deleteReadLetter, hasUnclaimedGift, isLetterReadConfirmed, mustKeepLetter, syncMailbox } from '../../services/mailbox';
 
 import { DELETE_LETTER_COPY, DeleteLetterDialog } from './DeleteLetterDialog';
 
@@ -371,7 +371,7 @@ export const MailboxPage = memo(function MailboxPage() {
 
   // A personal letter is put away only once its gift is opened (the server refuses it before).
   const canDeleteOpenLetter = Boolean(openLetterId) && !isTransitioning && isLetterReadConfirmed(openLetterId as string)
-    && !hasUnclaimedGift(openLetterId as string);
+    && !mustKeepLetter(openLetterId as string);
 
 
 

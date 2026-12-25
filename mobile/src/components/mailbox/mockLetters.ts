@@ -86,7 +86,7 @@ export const MOCK_LETTERS: Letter[] = [
     category: 'system',
     botanicalIcon: 'sprig',
     headline: 'New blooms are growing in the valley.',
-    body: 'A new season has quietly arrived in the valley. The weeping willow near the waterfall is beginning to turn amber gold, and the koi in the lower pool are gathering beneath the floating lily pads.\n\nNew seasonal seed packets will soon drift into the mailbox with the autumn breeze. Keep an eye out for rare morning glory bulbs arriving with the first crisp morning breeze.\n\nRemember to visit the water basin at sunset to watch the autumn mist gather around the stone lanterns.',
+    body: 'A new season has quietly arrived in the valley. The weeping willow near the waterfall is beginning to turn amber gold, and the koi in the lower pool are gathering beneath the floating lily pads.\n\nEvery Event you save still grows one flower, whatever the season. On a quiet day, look for the ones you planted when the air was warmer.\n\nRemember to visit the water basin at sunset to watch the autumn mist gather around the stone lanterns.',
     illustrationType: 'none',
     signoff: 'In friendship with nature,',
     signature: 'The Valley Gardeners',
@@ -119,7 +119,7 @@ const LETTERS_ZH: Record<string, Partial<Letter>> = {
     body: '今天，微风把你花园的香气带过了山口。我在这封信里夹了一朵压干的风铃花，让你也看看我露台上的晨光。',
     signoff: '一直惦记着你，', signature: '远行的朋友', footerQuote: '善良的人之间，距离也很温柔', postmarkText: '山口邮局' },
   'letter-news-5': { sender: 'PetalPal 花讯', subject: '新的花就要开了', snippet: '山谷里有些令人期待的东西正在生长……', headline: '山谷里，新的花正在生长。',
-    body: '新的季节悄悄来到了山谷。瀑布旁的垂柳开始泛出琥珀般的金色，下面池塘里的锦鲤聚在浮动的睡莲叶下。\n\n新一季的种子包很快会随着秋风飘进信箱。第一个清爽的早晨，记得留意稀有的牵牛花球根。\n\n记得在日落时去水池边看看，秋天的薄雾会慢慢聚在石灯笼周围。',
+    body: '新的季节悄悄来到了山谷。瀑布旁的垂柳开始泛出琥珀般的金色，下面池塘里的锦鲤聚在浮动的睡莲叶下。\n\n不管什么季节，你记下的每一件事都会开出一朵花。安静的时候，去看看天气还暖时种下的那些吧。\n\n记得在日落时去水池边看看，秋天的薄雾会慢慢聚在石灯笼周围。',
     signoff: '与自然为友，', signature: '山谷园丁', footerQuote: '四季更替，自有优雅', postmarkText: '山谷快报' },
 };
 export const localizedLetter = (letter: Letter, locale: string): Letter =>

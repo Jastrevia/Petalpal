@@ -1,5 +1,18 @@
 # PetalPal Security
 
+## Maintenance pass, 2026-12-25
+
+Local branch `feat/holiday-sets`; not deployed. Read again: every route added since 2026-11-08, the sign-in relay, the mailbox and its gifts, gatherings, staff routes, billing. No new hole found; four open items closed.
+
+- **A replaced password ends every other sign-in** (`PUT /auth/password`, open item 3 of 2026-11-08). With `endOtherSessions: true` (sent by the app from this branch on) the server makes a new sign-in token for this device, then calls Firebase's `revokeRefreshTokens`; every request already checks revocation. Older apps send nothing and keep working as before, without the sign-out. If Firebase cannot be reached the new password is saved and nobody is signed out (logged).
+- **RevenueCat's record goes with the account** (open item of 2026-11-18): after a completed deletion the server deletes `subscribers/{userId}`. Failures are logged and never undo the deletion; the store's own subscription can only be cancelled by its owner.
+- **A fairy named in the tour passes the same check as one named at sign-up** (`assertSocialContent`, item 7).
+- **Login limiter** (item 5): 100,000 names fit in its table (was 10,000), so filling it takes about 5,000 networks in one window.
+- **Holiday outfits** are given by the server only: it counts the day's check-ins, feedings, Journal pages and Events itself, inside the owner's lock, on the account's local days (`time.md`).
+- Already closed, noted late: new passwords may be 64 characters long (item 4, since 2026-11-22).
+- **Open, owner only:** rotate the production `DATABASE_URL` (item 1); confirm `AI_GLOBAL_DAILY_USD_LIMIT` and `AI_GLOBAL_MONTHLY_USD_LIMIT` on Render (item 2); reset mails open a Google page, which mainland China may block.
+- **Evidence.** `account-password-reset.route.test.js`, `billing.test.js`, `rate-limit.test.js`, `mobile/test/authSession.test.mjs`. Not verified against real Firebase or RevenueCat.
+
 ## Sign-in where Google cannot be reached, and Chinese account names, 2026-12-24
 
 Local branch; not deployed.
@@ -37,7 +50,7 @@ Local branch `feat/w27-backend`; not deployed, no provider, store or database to
 - **`POST /billing/sync`** reads only the caller's own state, empty body only, at most once per 10 s per owner.
 - **Fail closed.** VIP requires an end in the future (or the lifetime plan); a database error counts as free. Sandbox purchases are ignored unless `BILLING_ALLOW_SANDBOX=true` (TEST only). Refunds remove VIP.
 - **Cost safeguards.** With `BILLING_ENFORCED=true`, free accounts' Weekly 2.0 is the code template with no model call and no cost reservation, except two trials; free Monthly is code-only. VIP tarot readings are capped per local week. Existing per-user, global and provider caps are unchanged.
-- **Open:** RevenueCat customer records are not deleted on account deletion yet (owner action or follow-up); the privacy policy must name RevenueCat before launch.
+- **Open:** none (RevenueCat records are deleted with the account since 2026-12-25; the privacy policy names RevenueCat).
 - **Evidence.** `test/back/billing.test.js`, the VIP test in `test/back/petal-reading.test.js`, the billing test in `test/back/sonnet-weekly.test.js`. Not verified: real RevenueCat responses, store sandbox purchases, hosted TEST.
 ## Review of everything merged 2026-10-26 → 2026-11-08 (`main` `d372bd4c`), 2026-11-08
 

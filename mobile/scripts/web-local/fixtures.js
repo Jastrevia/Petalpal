@@ -66,6 +66,9 @@
   const billing = () => ({ vip: Boolean(vip), plan: vip, founder: vip === 'LIFETIME', expiresAt: null, willRenew: false, inGracePeriod: false,
     store: vip ? 'APP_STORE' : null, enforced: true,
     benefits: { weeklyAi: Boolean(vip), monthlyAi: Boolean(vip), weeklyAiTrialsLeft: vip ? null : 2, dailyFlowers: vip ? 3 : 2, tarotReadingsPerWeek: vip ? 3 : null } });
+  // The holiday pieces the dogs can wear (lib/garden-pets.js HOLIDAY_WEAR): the dog, its slot, the piece, its letter, its name.
+  const petHoliday = [...['puppy', 'maltese'].flatMap(pet => [[pet, 'collar', 'rose-garland', 'valentines', 'Rose Garland'], [pet, 'collar', 'spring-cape', 'spring-festival', 'Brocade Cape'], [pet, 'hat', 'mooncake-clip', 'mid-autumn', 'Mooncake Clip']]),
+    ['puppy', 'collar', 'holly-wreath', 'christmas', 'Christmas Star'], ['maltese', 'pendant', 'christmas-bell', 'christmas', 'Christmas Bell']];
   const petOutfits = { puppy: { hat: 'lilac-beret', collar: null, pendant: null } };
 
   // The petal ring follows ?lang= like the rest of the preview (lib/petal-card-draw.js PETAL_TOPICS).
@@ -456,8 +459,10 @@
       // a gift opens once and a letter with an unopened gift cannot be put away.
       const series = [['mail-welcome-1', { foods: 10 }, 6], ['mail-welcome-2', { foods: 5 }, 5], ['mail-welcome-3', { avatarTier: 1 }, 4],
         ['mail-welcome-4', { foods: 5 }, 2], ['mail-welcome-5', { avatarTier: 2 }, 0],
-        // Holiday letters (lib/holidays.js): last Mid-Autumn's, already opened, and a Christmas one to open.
-        ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }, 82, 'mid-autumn', 2026],
+        // Holiday letters (lib/holidays.js): last Mid-Autumn's, already opened; Valentine's, the Spring Festival's and a Christmas one to open.
+        ['mail-holiday-valentines-2026', { stamp: 'valentines', foods: 5, pieces: [{ petId: 'puppy', id: 'rose-garland' }, { petId: 'maltese', id: 'rose-garland' }] }, 313, 'valentines', 2026],
+        ['mail-holiday-spring-festival-2026', { stamp: 'spring-festival', foods: 5, pieces: [{ petId: 'puppy', id: 'spring-cape' }, { petId: 'maltese', id: 'spring-cape' }] }, 310, 'spring-festival', 2026],
+        ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }, 82, 'mid-autumn', 2026],
         ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
         // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
@@ -465,19 +470,22 @@
         ['mail-beta-beta-gift-2026-10', { avatarTier: 3, foods: 10 }, 1],
         ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '你说的秋千问题，原因是打开两次信箱以后，秋千的动画没有重新开始。现在打开几次都会接着荡了。' }]];
       if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
-        pieces: [{ petId: 'puppy', id: 'moon-jade-pendant' }, { petId: 'maltese', id: 'osmanthus-capelet' }] }; saveMailbox(); }
+        pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }; saveMailbox(); }
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
         const granted = mailbox[`gift:${id}`] ?? null;
-        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
+        // Valentine's: two of its three small tasks done; the Spring Festival's: enough.
+        const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
+        const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
+        return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
           ...(item[5] ? { details: item[5] } : {}) }; };
       if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
       const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
       if (claim && method === 'POST') {
         const letter = delivered(claim[1]);
         if (!letter) return json({ error: 'Unsupported request' }, 400);
-        if (letter.claimed) return json({ created: false, letter });
+        if (letter.claimed && !(letter.tasks?.done.length >= 3)) return json({ created: false, letter });
         mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
-          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.gift.pieces ?? [] } : {}) };
+          ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.tasks && letter.tasks.done.length < 3 ? [] : letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
       }
       const mail = p.match(/^\/mailbox\/letters\/([^/]+)(\/read)?$/);
@@ -566,9 +574,9 @@
       if (dressing && dressing[2] === 'outfit' && method === 'PUT') {
         const outfit = { hat: request.hat ?? null, collar: request.collar ?? null, pendant: request.pendant ?? null };
         // A holiday piece (lib/garden-pets.js HOLIDAY_WEAR): once its letter is opened, worn alone.
-        const holiday = { puppy: ['collar', 'holly-wreath'], maltese: ['pendant', 'christmas-bell'] }[dressing[1]];
-        if (holiday && outfit[holiday[0]] === holiday[1]) {
-          if (!mailbox['gift:mail-holiday-christmas-2026']) return json({ error: 'ACCESSORY_LOCKED' }, 409);
+        const holiday = petHoliday.find(([pet, slot, id]) => pet === dressing[1] && outfit[slot] === id)?.slice(1);
+        if (holiday) {
+          if (!mailbox[`gift:mail-holiday-${petHoliday.find(([pet, , id]) => pet === dressing[1] && id === holiday[1])[3]}-2026`]) return json({ error: 'ACCESSORY_LOCKED' }, 409);
           petOutfits[dressing[1]] = { hat: null, collar: null, pendant: null, [holiday[0]]: holiday[1] };
           return json({ outfit: petOutfits[dressing[1]] }, 200, 250);
         }
@@ -690,9 +698,9 @@
       if (p === '/api/fairy/pets') return json({ locale: user.preferredLocale, level: 17, foods: petFoods.map(([id, en, zh, count]) => ({ id, name: user.preferredLocale === 'zh-Hans' ? zh : en, count })),
         // (The holiday piece a dog wears is told in holidayWorn, never here.)
         outfits: Object.fromEntries(['puppy', 'hedgehog', 'butterfly', 'rabbit', 'bluebird', 'maltese'].map(id => [id,
-          !petOutfits[id] || Object.values(petOutfits[id]).some(piece => ['holly-wreath', 'christmas-bell'].includes(piece)) ? { hat: null, collar: null, pendant: null } : petOutfits[id]])),
-        holidayPieces: mailbox['gift:mail-holiday-christmas-2026'] ? { puppy: [{ id: 'holly-wreath', row: 'collar', name: 'Christmas Star' }], maltese: [{ id: 'christmas-bell', row: 'pendant', name: 'Christmas Bell' }] } : { puppy: [], maltese: [] },
-        holidayWorn: { puppy: petOutfits.puppy?.collar === 'holly-wreath' ? 'holly-wreath' : null, maltese: petOutfits.maltese?.pendant === 'christmas-bell' ? 'christmas-bell' : null },
+          !petOutfits[id] || Object.values(petOutfits[id]).some(piece => petHoliday.some(item => item[2] === piece)) ? { hat: null, collar: null, pendant: null } : petOutfits[id]])),
+        holidayPieces: Object.fromEntries(['puppy', 'maltese'].map(pet => [pet, petHoliday.filter(item => item[0] === pet && mailbox[`gift:mail-holiday-${item[3]}-2026`]).map(([, row, id, , name]) => ({ id, row, name }))])),
+        holidayWorn: Object.fromEntries(['puppy', 'maltese'].map(pet => [pet, petHoliday.find(([own, row, id]) => own === pet && petOutfits[pet]?.[row] === id)?.[2] ?? null])),
         // As the server (lib/garden-pets.js unlockedPetPieces): each pet's six pieces open one per level from Lv 4; a fixed sample here.
         accessories: petPieces.map(([id, row, en, zh]) => { const own = ['flower-sprig', 'golden-circlet', 'crystal-drop', 'crystal-spire', 'petal-capelet', 'midnight-cape'].includes(id);
           const noble = ['starlit-plume-cap', 'midnight-hood', 'golden-circlet', 'voyager-goggles', 'laurel-crown', 'star-capelet', 'midnight-cape', 'gilded-wing-collar', 'star-mantle',

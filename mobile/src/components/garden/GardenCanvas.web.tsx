@@ -5,8 +5,8 @@ import type { CanvasKit } from 'canvaskit-wasm';
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { GardenCanvasProps } from './GardenCanvas';
-import { afterNextFrames, createStaticRunHost, StaticRunContext } from './gardenStaticRuns';
-import { GardenWebRenderer } from './gardenWebRenderer';
+import { afterNextFrames, createStaticRunHost, StaticRunContext, type GardenCamera, type MakeOffscreen, type SnapshotReach } from './gardenStaticRuns';
+import { closeGardenRenderer, openGardenRenderer, WARM_VIEWS, type GardenWebRenderer } from './gardenWebRenderer';
 import { GardenQualitySelector, frameSample, qualityMode, type QualitySignals, restingFrameSkipped } from './gardenRenderQuality';
 import { ownGardenWebView } from './webCanvasCache';
 import { createFrameGate } from './gardenFrameGate';
@@ -17,13 +17,15 @@ type WebApi = {
   makeImageSnapshot(id: number, rect?: SkRect): SkImage;
   makeImageSnapshotAsync(id: number, rect?: SkRect): Promise<SkImage>;
 };
+const WARM_AT_MOST_MS = 2500;
 const viewApi = () => (globalThis as unknown as { SkiaViewApi: WebApi }).SkiaViewApi;
-export default function GardenCanvas({ children, style, ref, active }: GardenCanvasProps) {
+export default function GardenCanvas({ children, style, ref, active, loadStore }: GardenCanvasProps) {
   // eslint-disable-next-line react-hooks/immutability -- Skia's shared view id counter; taken once per canvas, as Skia's own Canvas does
   const nativeId = useMemo(() => SkiaViewNativeId.current++, []);
   // The pinned package publishes two declaration paths for the same Skia binding.
   const root = useMemo(() => new SkiaSGRoot(Skia as unknown as ConstructorParameters<typeof SkiaSGRoot>[0], nativeId), [nativeId]);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeRef = useRef(active);
   // eslint-disable-next-line react-hooks/refs -- Garden canvas: the frame loop reads the latest active flag without re-rendering the canvas owner
   activeRef.current = active;
@@ -31,9 +33,15 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
   const [runs] = useState(() => {
     const host = createStaticRunHost<SkPicture>();
     const snapshotter = { current: null as GardenWebRenderer | null };
-    return { host, snapshotter, value: {
+    const waiting = new Set<(offscreen: MakeOffscreen) => void>();
+    const offscreen: MakeOffscreen = (width, height) => snapshotter.current?.offscreen(width, height) ?? null;
+    // Called on every painted frame: whoever waited for a graphics context gets it, once.
+    const paintable = () => { if (waiting.size) { const all = [...waiting]; waiting.clear(); all.forEach(draw => draw(offscreen)); } };
+    return { host, snapshotter, paintable, value: {
+      whenPaintable: (draw: (offscreen: MakeOffscreen) => void) => { waiting.add(draw); return () => { waiting.delete(draw); }; },
       host,
-      snapshot: (picture: SkPicture, camera: { x: number; y: number; zoom: number }) => snapshotter.current?.snapshot(picture, camera) ?? null,
+      snapshot: (picture: SkPicture, camera: GardenCamera, reach: SnapshotReach) => snapshotter.current?.snapshot(picture, camera, reach) ?? null,
+      pixels: () => snapshotter.current?.pixels ?? null,
       register: (id: number, onPicture: (picture: SkPicture) => void) => {
         viewApi().registerView(String(id), { setPicture: onPicture, getSize: () => ({ width: 0, height: 0 }), redraw() {}, makeImageSnapshot() { throw new Error('A static run has no canvas'); } });
         return ownGardenWebView(viewApi(), id, picture => afterNextFrames(() => picture.dispose()));
@@ -58,9 +66,16 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
 
   // eslint-disable-next-line react-hooks/immutability -- Garden canvas: the renderer's frame loop owns its local state for the canvas's life
   useLayoutEffect(() => {
-    const canvas = canvasRef.current!;
     const kit = (globalThis as unknown as { CanvasKit: CanvasKit }).CanvasKit;
-    const renderer = new GardenWebRenderer(kit, canvas);
+    // The canvas is not React's: it outlives this page, with its graphics context and compiled shaders (gardenWebRenderer.ts).
+    const renderer = openGardenRenderer(kit, () => {
+      const made = document.createElement('canvas');
+      Object.assign(made.style, { display: 'block', width: '100%', height: '100%', objectFit: 'cover' });
+      return made;
+    });
+    const canvas = renderer.canvas;
+    hostRef.current!.appendChild(canvas);
+    canvasRef.current = canvas;
     let awaitingPicture = false;
     // eslint-disable-next-line react-hooks/immutability -- Garden canvas: hands the live renderer to static-run snapshots (a holder made once in useState)
     runs.snapshotter.current = renderer;
@@ -71,7 +86,7 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
     let request = 0, previous = 0, windowStart = performance.now();
     let frames: number[] = [], draws: number[] = [];
     const pointers = new Set<number>();
-    let lastPaint = 0, lastTouch = windowStart;
+    let lastPaint = 0, lastTouch = windowStart, warmed = 0, warmStarted = 0;
     const selector = new GardenQualitySelector(windowStart);
     // Testing override is dev-only and URL-scoped. No production settings or storage.
     const mode = __DEV__ ? qualityMode(new URLSearchParams(window.location.search).get('gardenQuality')) : 'AUTO';
@@ -106,6 +121,7 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
       gated = false;
       const painted = renderer.draw(picture);
       if (!painted) return;
+      runs.paintable();
       dirty = false;
       lastPaint = start;
       if (!pointers.size) draws.push(performance.now() - start);
@@ -146,6 +162,16 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
     window.addEventListener('pointercancel', pointerUp, true);
     window.addEventListener('blur', resetTiming);
     document.addEventListener('visibilitychange', resetTiming);
+    // Behind the loading screen, once everything it waits for is in: true when done.
+    const warmStep = () => {
+      const { water, landsLoaded, landsTotal } = loadStore!.getState();
+      if (water === 'loading' || landsLoaded < landsTotal || !picture) return false;
+      warmStarted ||= performance.now();
+      // One view a frame, so the bird on the loading screen keeps flying; a slow phone opens the Garden all the same.
+      const view = WARM_VIEWS[warmed++];
+      if (view) renderer.warm([picture], view);
+      return warmed >= WARM_VIEWS.length || performance.now() - warmStarted > WARM_AT_MOST_MS;
+    };
     const tick = (now: number) => {
       if (disposed) return;
       if (activeRef.current && document.visibilityState === 'visible') {
@@ -155,6 +181,11 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
         previous = now;
         drawLatest();
         if (!pointers.size) runs.host.step(now);
+        const loading = !!loadStore && !loadStore.getState().warmed;
+        if (loading && warmStep()) loadStore.publishWarmed();
+        // How fast this device is cannot be told while it decodes pictures and compiles shaders: judged then, every phone
+        // seemed slow and lost its full resolution a second after the Garden opened.
+        if (loading) { frames = []; draws = []; windowStart = now; selector.resetSamples(); }
         if (now - windowStart >= 2500) {
           const sample = frameSample(frames, draws);
           if (mode === 'AUTO' && draws.length >= 10) {
@@ -175,16 +206,16 @@ export default function GardenCanvas({ children, style, ref, active }: GardenCan
       // Retain the proven root/view ordering: gate late pictures, then root releases images.
       void root.unmount(); releaseView(); disposed = true;
       if (gates.__skiaWebFrameGate === gate) gates.__skiaWebFrameGate = undefined;
-      runs.snapshotter.current = null; renderer.onSurfaceChanged = undefined;
+      runs.snapshotter.current = null;
       picture = null; redrawRef.current = () => {};
-      cancelAnimationFrame(request); observer.disconnect(); renderer.dispose();
+      cancelAnimationFrame(request); observer.disconnect(); canvasRef.current = null; closeGardenRenderer(renderer);
       window.removeEventListener('pointerdown', pointerDown, true);
       window.removeEventListener('pointerup', pointerUp, true);
       window.removeEventListener('pointercancel', pointerUp, true);
       window.removeEventListener('blur', resetTiming);
       document.removeEventListener('visibilitychange', resetTiming);
     };
-  }, [nativeId, root]);
+  }, [loadStore, nativeId, root, runs]);
   useLayoutEffect(() => { void root.render(<StaticRunContext.Provider value={runs.value}>{children}</StaticRunContext.Provider>); }, [root, runs, children]);
-  return <View style={style}><canvas ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} /></View>;
+  return <View style={style}><div ref={hostRef} style={{ width: '100%', height: '100%' }} /></View>;
 }

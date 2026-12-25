@@ -1,9 +1,10 @@
 import { Atlas, BlurMask, drawAsPicture, FilterMode, Group, LinearGradient, MipmapMode, Path, Skia, useRSXformBuffer, vec, type SkImage, type SkPicture } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { AppState, PixelRatio, Platform } from 'react-native';
-import { useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { AppState, Platform } from 'react-native';
+import { useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useGardenFrame } from '../useGardenFrame';
-import { scheduleOnRN } from 'react-native-worklets';
+import type { MakeOffscreen } from '../gardenStaticRuns';
+import { useSheetDetail, type SheetZoom } from '../rendering/sheetDetail';
 import { useUIThreadImages } from '../rendering/uiThreadImages';
 import {
   FLOATING_PETALS, PETAL_FOLDS, PETAL_PATHS, PETAL_WATERFALL_EXCLUSION,
@@ -20,8 +21,8 @@ type ImpactPlacement = { x: number; y: number; width: number; height: number; ro
 type FloatingPetalLayerProps = {
   active?: boolean;
   fit?: number;
-  /** The camera's zoom and its widest view, so Android can paint the petals ahead at the size they are seen. */
-  zoom?: { value: SharedValue<number>; widest: number };
+  /** So the petals can be painted ahead at the size they are seen. */
+  zoom?: SheetZoom;
   flow?: PetalFlow;
   impactPlacement?: ImpactPlacement;
 };
@@ -78,8 +79,8 @@ const Petal = memo(function Petal({ petal, seconds, enabled, fit }: {
   </Group>;
 });
 
-// Android works a blur out again for every petal whenever it stirs, which cost more than the water under it. There the
-// petals are painted once, side by side on one sheet, and each frame only places them. (Skia also kept every one of
+// Android works a blur out again for every petal whenever it stirs, which cost more than the water under it, and in a
+// browser the script spent most of a frame naming their 178 shapes. There the petals are painted once, side by side on one sheet, and each frame only places them. (Skia also kept every one of
 // those blurs, see SoftSprite.tsx.) The glints have the sheet's last row, one for each petal that has one.
 const COLUMNS = 8, PETAL_ROWS = Math.ceil(FLOATING_PETALS.length / COLUMNS);
 // A petal's own box in its 14-unit drawing, blur included.
@@ -102,9 +103,9 @@ function usePetalSheet(on: boolean, fit: number, detail: number): SkImage | null
     { x: 0, y: 0, width, height }).then(next => { if (!live) { next.dispose(); return; } drawn = next; setPicture(next); }, () => {});
     return () => { live = false; setPicture(null); drawn?.dispose(); };
   }, [on, fit, detail, width, height]);
-  const make = useMemo(() => picture ? () => {
+  const make = useMemo(() => picture ? (offscreen?: MakeOffscreen) => {
     'worklet';
-    const surface = Skia.Surface.MakeOffscreen(width, height);
+    const surface = offscreen ? offscreen(width, height) : Skia.Surface.MakeOffscreen(width, height);
     if (!surface) return null;
     surface.getCanvas().drawPicture(picture);
     surface.flush();
@@ -145,22 +146,15 @@ function PetalSheet({ sheet, flow, detail }: { sheet: SkImage; flow: PetalFlow; 
   </>;
 }
 
-// `closest`: the zoom the sheet is still sharp at. Until it is painted the petals are drawn themselves.
-function Petals({ flow, fit, closest }: { flow: PetalFlow; fit: number; closest: number | null }) {
-  const detail = PixelRatio.get() * fit * (closest ?? 1);
-  const sheet = usePetalSheet(Platform.OS === 'android' && closest !== null && fit > 0, fit, detail);
-  if (sheet) return <PetalSheet sheet={sheet} flow={flow} detail={detail} />;
+// Until the sheet is painted the petals are drawn themselves.
+function Petals({ flow, fit, detail }: { flow: PetalFlow; fit: number; detail: number | null }) {
+  const sheet = usePetalSheet(Platform.OS !== 'ios' && detail !== null, fit, detail ?? 1);
+  if (sheet && detail) return <PetalSheet sheet={sheet} flow={flow} detail={detail} />;
   return FLOATING_PETALS.map(petal => <Petal key={petal.id} petal={petal} seconds={flow.seconds} enabled={flow.enabled} fit={fit} />);
 }
 
 function PetalSurface({ flow, fit = 0.4, zoom, impactPlacement }: FloatingPetalLayerProps & { flow: PetalFlow }) {
-  // Painted for up to twice the widest view, and again for as close as the camera goes (constrainGardenCamera), so they
-  // never soften.
-  const widest = zoom?.widest ?? 1, finest = 2 * widest, closest = Math.max(3, 3 * widest);
-  const [close, setClose] = useState(false);
-  const scale = zoom?.value;
-  useAnimatedReaction(() => !!scale && scale.value > finest,
-    (now, before) => { if (now !== before) scheduleOnRN(setClose, now); }, [scale, finest]);
+  const { detail, close } = useSheetDetail(zoom, fit);
   const impactClip = useMemo(() => {
     // Circumscribe the rotated impact with generous splash clearance. This only
     // clips petals and follows DEV impact calibration without touching the falls.
@@ -170,7 +164,7 @@ function PetalSurface({ flow, fit = 0.4, zoom, impactPlacement }: FloatingPetalL
   }, [impactPlacement]);
   return <Group clip={WATERFALL_CLIP} invertClip>
     <Group clip={impactClip} invertClip>
-      <Petals key={close ? 'near' : 'far'} flow={flow} fit={fit} closest={zoom ? (close ? closest : finest) : null} />
+      <Petals key={close ? 'near' : 'far'} flow={flow} fit={fit} detail={detail} />
     </Group>
   </Group>;
 }

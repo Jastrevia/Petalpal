@@ -81,12 +81,12 @@ test('native Skia sizes its Garden texture budget to the device, so frames do no
   assert.match(patch, /^\+.*physicalMemory \/ 4/m);
   assert.match(patch, /^\+.*512ull \* 1024 \* 1024, ceilingBytes = 1536ull \* 1024 \* 1024/m);
   assert.match(patch, /^\+.*setResourceCacheLimit\(\(size_t\)MIN\(ceilingBytes, MAX\(floorBytes, quarter\)\)\)/m);
-  // Android's OpenGL context gets the same kind of budget (a quarter of memory, 256 MB to 1.5 GB);
+  // Android's OpenGL context gets the same kind of budget (a quarter of memory, 256 MB to 1 GB: what an earlier visit left behind is let go);
   // the iOS hunk above stays exactly as it was.
   const android = patch.slice(patch.indexOf('rnskia-android/OpenGLContext.h'), patch.indexOf('diff --git a/node_modules/@shopify/react-native-skia/apple/'));
   assert.ok(android.length > 0, 'the Android hunk comes before the iOS one');
   assert.match(android, /^\+.*sysconf\(_SC_PHYS_PAGES\)/m);
-  assert.match(android, /^\+.*256ull \* 1024 \* 1024, ceilingBytes = 1536ull \* 1024 \* 1024/m);
+  assert.match(android, /^\+.*256ull \* 1024 \* 1024, ceilingBytes = 1024ull \* 1024 \* 1024/m);
   assert.match(android, /^\+.*setResourceCacheLimit\(static_cast<size_t>\(std::min\(ceilingBytes, std::max\(floorBytes, quarter\)\)\)\)/m);
 });
 

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { FlowerThumb } from '../garden/planting/FlowerThumb';
+import { signedOutLocale } from '../../services/signedOutLocale';
 import { factAt, FLOWER_FACTS, WAKING_COPY, type FactLocale } from './flowerFacts';
 import { peekFairyName } from '../../services/fairyName';
 
@@ -15,13 +16,13 @@ export function rememberDisplayLocale(locale?: string) {
 // A flower note card for slow waits. It appears only after `delayMs`, so a quick load never
 // flashes it, and moves to the next flower every few seconds or on tap.
 export function WakingFlowerFacts({ delayMs = 2500, showNote = true }: { delayMs?: number; showNote?: boolean }) {
-  const [locale, setLocale] = useState<FactLocale>('en');
+  const [locale, setLocale] = useState<FactLocale>(signedOutLocale);
   const [visible, setVisible] = useState(delayMs === 0);
   const [start] = useState(() => Math.floor(Math.random() * FLOWER_FACTS.length));
   const [step, setStep] = useState(0);
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(LOCALE_KEY).then(value => { if (active && value === 'zh-Hans') setLocale('zh-Hans'); }).catch(() => undefined);
+    AsyncStorage.getItem(LOCALE_KEY).then(value => { if (active && (value === 'zh-Hans' || value === 'en')) setLocale(value); }).catch(() => undefined);
     const show = setTimeout(() => setVisible(true), delayMs);
     return () => { active = false; clearTimeout(show); };
   }, [delayMs]);

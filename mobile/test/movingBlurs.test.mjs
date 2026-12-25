@@ -14,5 +14,7 @@ test('blurs that move are painted once on Android', () => {
   const petals = read('water/FloatingPetalLayer.tsx');
   const sheet = petals.slice(petals.indexOf('function SheetGlint'), petals.indexOf('function Petals('));
   assert.ok(sheet.includes('<Atlas') && !/BlurMask|<Petal |<PetalGlint|<PetalArt/.test(sheet), 'nothing on the sheet is blurred again');
-  assert.match(petals, /closest \? closest|close \? closest : finest/, 'zoomed in, the petals still come from a sheet');
+  assert.match(petals, /useSheetDetail\(zoom, fit\)/); assert.match(read('rendering/sheetDetail.ts'), /close \? closest : finest/, 'zoomed in, the petals still come from a sheet');
+  const flies = read('fireflies/FireflyLayer.tsx'), lights = flies.slice(flies.indexOf('function Lights('), flies.indexOf('function Fireflies('));
+  assert.ok(lights.includes('<Atlas') && !/<Circle|RadialGradient|FireflyLight/.test(lights), 'all fireflies are placed from one sheet');
 });

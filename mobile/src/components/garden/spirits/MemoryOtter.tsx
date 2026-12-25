@@ -1,4 +1,5 @@
-import { ColorMatrix, Group, Image, Mask, Paint, Rect, useImage } from '@shopify/react-native-skia';
+import { ColorMatrix, Group, Image, Mask, Paint, Rect } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { memo, useMemo } from 'react';
 import { useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import OtterWaterSpirit from './OtterWaterSpirit';
@@ -33,9 +34,9 @@ export function Otter({clock,active=true,visible=true,network:provided,lotusOccl
   const network=useMemo(()=>provided ?? getSwimNetwork(),[provided]);
   // eslint-disable-next-line react-hooks/purity -- Garden: a random first swim; useSharedValue keeps only its first value
   const swimmer=useSharedValue(createSwim(network,Math.floor(Math.random()*4294967296)));
-  const sheet=useImage(ART), b02=useImage(OCCLUDERS[0].source), b01=useImage(OCCLUDERS[1].source),
-    st01=useImage(OCCLUDERS[2].source), b02Front=useImage(OCCLUDERS[3].source),
-    b01Front=useImage(OCCLUDERS[4].source), st01Front=useImage(OCCLUDERS[5].source);
+  const sheet=useGardenArt(ART), b02=useGardenArt(OCCLUDERS[0].source), b01=useGardenArt(OCCLUDERS[1].source),
+    st01=useGardenArt(OCCLUDERS[2].source), b02Front=useGardenArt(OCCLUDERS[3].source),
+    b01Front=useGardenArt(OCCLUDERS[4].source), st01Front=useGardenArt(OCCLUDERS[5].source);
   const images=[b02,b01,st01,b02Front,b01Front,st01Front];
   const reduced=useReducedMotion(), ready=Boolean(sheet && images.every(Boolean));
   const bend=useSharedValue(0);

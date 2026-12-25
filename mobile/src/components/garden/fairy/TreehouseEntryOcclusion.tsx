@@ -1,4 +1,5 @@
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { TREEHOUSE_MAP_X as x, TREEHOUSE_MAP_Y as y, TREEHOUSE_MAP_SCALE as scale } from '../treehouseMapPlacement';
 
@@ -10,7 +11,7 @@ const frontTrunk = 'M 620 535 L 792 535 C 795 566 802 593 813 617 C 800 634 790 
 
 export default function TreehouseEntryOcclusion({depth}:{depth:SharedValue<number>}) {
   const insideDoorway=useDerivedValue(()=>depth.value>0?1:0);
-  const base=useImage(require('@/assets/garden/landmarks/treehouse/tree-base.webp'));
+  const base=useGardenArt(require('@/assets/garden/landmarks/treehouse/tree-base.webp'));
   return base?<Group opacity={insideDoorway} transform={[{translateX:x},{translateY:y},{scale}]}>
     <Group clip={frontTrunk}>
       <Image image={base} x={0} y={0} width={1448} height={1086} fit="contain" />

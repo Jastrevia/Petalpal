@@ -10,6 +10,17 @@ Read first: `WARNING.md`, `AGENTS.md`, `CLAUDE.md`, `MOBILE.md`,
 quality). Building or submitting needs the owner's separate approval; nothing here was pushed,
 built in the cloud or submitted.
 
+## Status — 2026-12-25 (branch `feat/holiday-sets`, version 1.0.2, not pushed)
+
+| Area | Status |
+|---|---|
+| Google Play fields, texts and answers | Ready to paste: `docs/release/GOOGLE_PLAY_LISTING.md` |
+| Texture budget on Android | 1 GB ceiling (was 1.5 GB). Not measured on a phone yet |
+| Closed test (12 testers, 14 days in a row) | NOT STARTED — needs the owner's Play account; it decides the release date |
+| Store AAB with the 1.0.2 code | NOT BUILT — after the backend, then `eas build --platform android --profile production` |
+
+The older table below is kept as it was written.
+
 ## Status — 2026-12-16 (branch `feat/android-release-v2` from `main` 8d392128, local only)
 
 Goal: Android shows exactly what the released iOS 1.0 (build 4, released 2026-12-11) shows.
@@ -131,13 +142,14 @@ empty, so the app would have no API or Firebase. It talks to the PRODUCTION back
   - Letters, locked Moments, and panels under the status bar: see the commits of this date.
   - Opened on the phone signed in, all without a crash: Events, Friends, Fairy, Me, tarot, letters, Collection,
     calendar, Our Bond, bookshelf with weekly and monthly books, treehouse journal.
-  - Open: about 300-400 MB more after each return to the Garden from another page (needs Skia's cache ceiling
-    lowered in a new cloud build); rotation, voice entry, photos and friend visits not tried on the phone.
+  - About 300-400 MB more after each return to the Garden from another page: Skia's cache ceiling on Android is now
+    1 GB, not 1.5 GB (the Garden itself keeps about 650 MB). In the next cloud build; to measure on the phone.
+  - Open: rotation, voice entry, photos and friend visits not tried on the phone.
   - Sizes checked in the web preview with sample data: 320x640 to 1920x1080, foldable sizes and landscape included.
 - 2026-12-23 — `android-test` APK profile. Prebuild PASS on main 1849572c with synthetic config
   (permissions and package checked in the generated manifest); `expo export --platform android` PASS,
-  362 MB in all, almost all pictures. Check Google Play's download size limit before a store release:
-  the pictures may need Play Asset Delivery. This does not stop the test APK. Still no Gradle build or device test.
+  362 MB in all, almost all pictures. Within Google Play's limit (500 MB compressed for the base module, checked
+  2026-12-25; over 200 MB it only warns people on mobile data), so no Play Asset Delivery is needed. This does not stop the test APK. Still no Gradle build or device test.
 - 2026-12-16 — Branch `feat/android-release-v2` from `main` 8d392128: re-applied the 11-08 changes, Redeem a code
   web only, template monochrome icon removed, PetalPal splash (native + JS overlay), parity test.
   TypeScript 0 errors; androidParity + usabilityTesting tests pass; `expo export --platform android`

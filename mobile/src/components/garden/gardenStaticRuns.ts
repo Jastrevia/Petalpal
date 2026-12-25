@@ -1,4 +1,4 @@
-import type { SkImage, SkPicture } from '@shopify/react-native-skia';
+import type { SkImage, SkPicture, SkSurface } from '@shopify/react-native-skia';
 import { createContext } from 'react';
 
 // Artwork that does not move (the islands, roads and shores) costs most of each frame. While the camera
@@ -95,8 +95,23 @@ export function createStaticRunHost<Picture>() {
     },
   };
 }
+export type MakeOffscreen = (width: number, height: number) => SkSurface | null;
+export type GardenPixels = { x: number; y: number; width: number; height: number; maxSide: number };
+// A snapshot's edge must fall on a whole device pixel, whatever the browser's pixel ratio, and inside one texture.
+export function reachOnPixels(reach: SnapshotReach, pixels: GardenPixels): SnapshotReach {
+  const fit = (first: number, second: number, scale: number, side: number) => {
+    const room = Math.max(0, pixels.maxSide - side), share = Math.min(1, room / Math.max(1, (first + second) * scale));
+    return [Math.floor(first * scale * share) / scale, Math.floor(second * scale * share) / scale];
+  };
+  const [left, right] = fit(reach.left, reach.right, pixels.x, pixels.width), [top, bottom] = fit(reach.top, reach.bottom, pixels.y, pixels.height);
+  return { left, right, top, bottom };
+}
 export const StaticRunContext = createContext<{
   host: ReturnType<typeof createStaticRunHost<SkPicture>>;
-  snapshot(picture: SkPicture, camera: GardenCamera): { image: SkImage; width: number; height: number } | null;
+  snapshot(picture: SkPicture, camera: GardenCamera, reach: SnapshotReach): { image: SkImage; width: number; height: number } | null;
+  // Device pixels per CSS pixel, the canvas and the largest texture side (gardenWebRenderer.ts); null before the first frame.
+  pixels(): GardenPixels | null;
+  // Runs `draw` with the renderer's hidden surfaces: now, or as soon as the Garden can paint. Returns the way to call it off.
+  whenPaintable(draw: (offscreen: MakeOffscreen) => void): () => void;
   register(id: number, onPicture: (picture: SkPicture) => void): () => void;
 } | null>(null);

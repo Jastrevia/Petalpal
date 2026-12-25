@@ -11,18 +11,19 @@ index a3b0e0e..174b455 100644
  #include "GrAHardwareBufferUtils.h"
  #include "OpenGLWindowContext.h"
  #include "gl/Display.h"
-@@ -201,6 +204,16 @@ private:
+@@ -201,6 +204,17 @@ private:
      if (_directContext == nullptr) {
        throw std::runtime_error("GrDirectContexts::MakeGL failed");
      }
 +    // PetalPal: as on iOS (apple/MetalContext.mm), the Garden's textures do not
 +    // fit Skia's default budget, so frames would evict and re-decode them. A
 +    // ceiling that fills on demand, not an allocation: a quarter of the device's
-+    // memory, 256 MB to 1.5 GB (Android phones often have less memory than iPhones).
++    // memory, 256 MB to 1 GB. The whole Garden keeps about 650 MB; above that is only
++    // what an earlier visit left behind, and the oldest of it goes first.
 +    const long pages = sysconf(_SC_PHYS_PAGES), pageSize = sysconf(_SC_PAGESIZE);
 +    if (pages > 0 && pageSize > 0) {
 +      const uint64_t quarter = static_cast<uint64_t>(pages) * static_cast<uint64_t>(pageSize) / 4;
-+      const uint64_t floorBytes = 256ull * 1024 * 1024, ceilingBytes = 1536ull * 1024 * 1024;
++      const uint64_t floorBytes = 256ull * 1024 * 1024, ceilingBytes = 1024ull * 1024 * 1024;
 +      _directContext->setResourceCacheLimit(static_cast<size_t>(std::min(ceilingBytes, std::max(floorBytes, quarter))));
 +    }
    }
@@ -104,3 +105,397 @@ index d71fc97..de1d89c 100644
        }, Array.from(animationValues));
      }
      Rea.runOnUI(() => {
+diff --git a/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts b/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
+index 6e04ab9..7d8b6c0 100644
+--- a/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
++++ b/node_modules/@shopify/react-native-skia/src/sksg/Recorder/commands/Shaders.ts
+@@ -216,7 +216,8 @@ const declareImageShader = (ctx: DrawingContext, props: ImageShaderProps) => {
+       lm
+     );
+   } else {
+-    shader = image.makeShaderCubic(
++    // PetalPal: this called makeShaderCubic with filter and mipmap as B and C: on the web every plain image was blurred, at 16 reads a pixel.
++    shader = image.makeShaderOptions(
+       TileMode[enumKey(tx)],
+       TileMode[enumKey(ty)],
+       sampling?.filter ?? FilterMode.Linear,
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/skia/web/Host.js b/node_modules/@shopify/react-native-skia/lib/module/skia/web/Host.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/skia/web/Host.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/skia/web/Host.js
+@@ -35,7 +35,19 @@
+     return value.ref;
+   }
+ }
++// PetalPal: looked up once per value, not on every draw.
++const enums = new WeakMap();
+ export const getEnum = (CanvasKit, name, v) => {
++  let known = enums.get(CanvasKit);
++  if (!known) {
++    known = new Map();
++    enums.set(CanvasKit, known);
++  }
++  const key = name + v;
++  const found = known.get(key);
++  if (found) {
++    return found;
++  }
+   const e = CanvasKit[name];
+   if (typeof e !== "function") {
+     throw new Error(`${name} is not an number`);
+@@ -44,6 +56,7 @@
+   if (!result) {
+     throw new Error(`Enum ${name} does not have value ${v} on React Native Web`);
+   }
++  known.set(key, result);
+   return result;
+ };
+ export const optEnum = (CanvasKit, name, v) => {
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect.js b/node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect.js
+@@ -5,6 +5,7 @@
+   constructor(CanvasKit, ref, sksl) {
+     super(CanvasKit, ref, "RuntimeEffect");
+     this.sksl = sksl;
++    this.names = []; // PetalPal: a shader's inputs never change
+   }
+   source() {
+     return this.sksl;
+@@ -19,13 +20,19 @@
+     return this.ref.getUniform(index);
+   }
+   getUniformCount() {
+-    return this.ref.getUniformCount();
++    if (this.count === undefined) {
++      this.count = this.ref.getUniformCount();
++    }
++    return this.count;
+   }
+   getUniformFloatCount() {
+     return this.ref.getUniformFloatCount();
+   }
+   getUniformName(index) {
+-    return this.ref.getUniformName(index);
++    if (this.names[index] === undefined) {
++      this.names[index] = this.ref.getUniformName(index);
++    }
++    return this.names[index];
+   }
+ }
+ //# sourceMappingURL=JsiSkRuntimeEffect.js.map
+\ No newline at end of file
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Core.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Core.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Core.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Core.js
+@@ -46,6 +46,10 @@
+ export const materializeCommand = command => {
+   "worklet";
+ 
++  // PetalPal: nothing animated, nothing to work out: the command itself, which also keeps what was made from it.
++  if (!command.animatedProps) {
++    return command;
++  }
+   const newProps = {
+     ...command.props
+   };
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/DrawingContext.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/DrawingContext.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/DrawingContext.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/DrawingContext.js
+@@ -9,6 +9,8 @@
+   const pathEffects = [];
+   const paintDeclarations = [];
+   const opacities = [];
++  // PetalPal: whether the paint at each depth is this depth's own copy. A paint is copied when something changes it, not at every save.
++  const own = [true];
+   let nextPaintIndex = 1;
+ 
+   // Initialize first paint and opacity
+@@ -18,16 +20,28 @@
+ 
+   // Methods (formerly class methods)
+   const savePaint = () => {
+-    // Get next available paint from pool or create new one if needed
+-    if (nextPaintIndex >= paintPool.length) {
+-      paintPool.push(Skia.Paint());
+-    }
+-    const nextPaint = paintPool[nextPaintIndex];
+-    nextPaint.assign(getCurrentPaint()); // Reuse allocation by copying properties
+-    paints.push(nextPaint);
++    pushPaint(getCurrentPaint());
+     opacities.push(opacities[opacities.length - 1]);
+-    nextPaintIndex++;
+   };
++  // PetalPal: a paint that belongs to somebody else: read it, never change it.
++  const pushPaint = paint => {
++    own[paints.push(paint) - 1] = false;
++  };
++  const ownPaint = () => {
++    const depth = paints.length - 1;
++    if (!own[depth]) {
++      // Get next available paint from pool or create new one if needed
++      if (nextPaintIndex >= paintPool.length) {
++        paintPool.push(Skia.Paint());
++      }
++      const nextPaint = paintPool[nextPaintIndex];
++      nextPaint.assign(paints[depth]); // Reuse allocation by copying properties
++      paints[depth] = nextPaint;
++      own[depth] = true;
++      nextPaintIndex++;
++    }
++    return paints[depth];
++  };
+   const getOpacity = () => {
+     return opacities[opacities.length - 1];
+   };
+@@ -60,20 +74,20 @@
+   const materializePaint = () => {
+     // Color Filters
+     if (colorFilters.length > 0) {
+-      getCurrentPaint().setColorFilter(colorFilters.reduceRight((inner, outer) => inner ? Skia.ColorFilter.MakeCompose(outer, inner) : outer));
++      ownPaint().setColorFilter(colorFilters.reduceRight((inner, outer) => inner ? Skia.ColorFilter.MakeCompose(outer, inner) : outer));
+     }
+     // Shaders
+     if (shaders.length > 0) {
+-      getCurrentPaint().setShader(shaders[shaders.length - 1]);
++      ownPaint().setShader(shaders[shaders.length - 1]);
+     }
+     // Image Filters
+     if (imageFilters.length > 0) {
+-      getCurrentPaint().setImageFilter(imageFilters.reduceRight((inner, outer) => inner ? Skia.ImageFilter.MakeCompose(outer, inner) : outer));
++      ownPaint().setImageFilter(imageFilters.reduceRight((inner, outer) => inner ? Skia.ImageFilter.MakeCompose(outer, inner) : outer));
+     }
+ 
+     // Path Effects
+     if (pathEffects.length > 0) {
+-      getCurrentPaint().setPathEffect(pathEffects.reduceRight((inner, outer) => inner ? Skia.PathEffect.MakeCompose(outer, inner) : outer));
++      ownPaint().setPathEffect(pathEffects.reduceRight((inner, outer) => inner ? Skia.PathEffect.MakeCompose(outer, inner) : outer));
+     }
+ 
+     // Clear arrays
+@@ -97,6 +111,8 @@
+     paintPool,
+     // Public methods
+     savePaint,
++    pushPaint,
++    ownPaint,
+     saveBackdropFilter,
+     get paint() {
+       return paints[paints.length - 1];
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Player.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Player.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Player.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/Player.js
+@@ -65,7 +65,7 @@
+     ctx.canvas.saveLayer(paint);
+   } else if (isDrawCommand(command, CommandType.SavePaint)) {
+     if (command.props.paint) {
+-      ctx.paints.push(command.props.paint);
++      ctx.pushPaint(command.props.paint);
+     } else {
+       // eslint-disable-next-line @typescript-eslint/no-explicit-any
+       const {
+@@ -74,7 +74,7 @@
+       ctx.savePaint();
+       if (standalone) {
+         const freshPaint = ctx.Skia.Paint();
+-        ctx.paint.assign(freshPaint);
++        ctx.ownPaint().assign(freshPaint);
+       }
+       setPaintProperties(ctx.Skia, ctx, command.props, standalone);
+     }
+@@ -84,6 +84,7 @@
+     composeColorFilters(ctx);
+   } else if (isCommand(command, CommandType.RestorePaintDeclaration)) {
+     ctx.materializePaint();
++    ctx.ownPaint(); // PetalPal: it outlives this depth, so it cannot be the parent's
+     const paint = ctx.restorePaint();
+     if (!paint) {
+       throw new Error("No paint declaration to push");
+@@ -104,16 +105,19 @@
+   } else if (isCommand(command, CommandType.ComposeImageFilter)) {
+     composeImageFilters(ctx);
+   } else if (isDrawCommand(command, CommandType.PushBlurMaskFilter)) {
+-    setBlurMaskFilter(ctx, command.props);
++    setBlurMaskFilter(ctx, command.props, command);
+   } else if (isDrawCommand(command, CommandType.SaveCTM)) {
+     saveCTM(ctx, command.props);
+   } else if (isCommand(command, CommandType.RestoreCTM)) {
+     ctx.canvas.restore();
+   } else {
+-    // TODO: is a copy needed here?
+-    // apply opacity to the current paint.
+-    const paint = ctx.paint.copy();
+-    paint.setAlphaf(paint.getAlphaf() * ctx.getOpacity());
++    // PetalPal: no copy. Drawing only reads the paint, so its opacity is applied for the draw and put back after it.
++    const paint = ctx.paint;
++    const opacity = ctx.getOpacity();
++    const alpha = opacity === 1 ? 1 : paint.getAlphaf();
++    if (opacity !== 1) {
++      paint.setAlphaf(alpha * opacity);
++    }
+     const paints = [paint, ...ctx.paintDeclarations];
+     ctx.paintDeclarations = [];
+     paints.forEach(p => {
+@@ -167,6 +171,9 @@
+       }
+       ctx.paints.pop();
+     });
++    if (opacity !== 1) {
++      paint.setAlphaf(alpha);
++    }
+   }
+ };
+ export function replay(ctx, commands) {
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ColorFilters.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ColorFilters.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ColorFilters.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ColorFilters.js
+@@ -24,7 +24,11 @@
+ export const pushColorFilter = (ctx, command) => {
+   "worklet";
+ 
+-  let cf;
++  let cf = command.made; // PetalPal: made once when nothing in it is animated
++  if (cf) {
++    ctx.colorFilters.push(cf);
++    return;
++  }
+   if (isColorFilter(command, NodeType.BlendColorFilter)) {
+     const {
+       props
+@@ -62,6 +66,9 @@
+   if (!cf) {
+     throw new Error(`Unknown color filter type: ${command.colorFilterType}`);
+   }
++  if (!isColorFilter(command, NodeType.LerpColorFilter)) {
++    command.made = cf;
++  }
+   ctx.colorFilters.push(cf);
+ };
+ //# sourceMappingURL=ColorFilters.js.map
+\ No newline at end of file
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ImageFilters.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ImageFilters.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ImageFilters.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/ImageFilters.js
+@@ -136,7 +136,7 @@
+     ctx.imageFilters.push(ctx.Skia.ImageFilter.MakeCompose(outer, inner));
+   }
+ };
+-export const setBlurMaskFilter = (ctx, props) => {
++export const setBlurMaskFilter = (ctx, props, command) => {
+   "worklet";
+ 
+   const {
+@@ -144,8 +144,9 @@
+     style,
+     respectCTM
+   } = props;
+-  const mf = ctx.Skia.MaskFilter.MakeBlur(BlurStyle[enumKey(style)], blur, respectCTM);
+-  ctx.paint.setMaskFilter(mf);
++  // PetalPal: a blur that is not animated is made once (Core.js: such a command stays the same object).
++  const mf = command.made || (command.made = ctx.Skia.MaskFilter.MakeBlur(BlurStyle[enumKey(style)], blur, respectCTM));
++  ctx.ownPaint().setMaskFilter(mf);
+ };
+ export const isPushImageFilter = command => {
+   "worklet";
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Paint.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Paint.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Paint.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Paint.js
+@@ -1,5 +1,23 @@
+ import { enumKey, processColor } from "../../../dom/nodes";
+ import { BlendMode, PaintStyle, StrokeCap, StrokeJoin } from "../../../skia/types";
++// PetalPal: the same few colour names are read every frame.
++const parsedColors = new Map();
++const paintColor = (Skia, color) => {
++  "worklet";
++
++  if (typeof color !== "string") {
++    return processColor(Skia, color);
++  }
++  let parsed = parsedColors.get(color);
++  if (!parsed) {
++    if (parsedColors.size >= 512) {
++      parsedColors.clear();
++    }
++    parsed = processColor(Skia, color);
++    parsedColors.set(color, parsed);
++  }
++  return parsed;
++};
+ export const setPaintProperties = (Skia, ctx, {
+   opacity,
+   color,
+@@ -14,19 +32,22 @@
+ }, standalone) => {
+   "worklet";
+ 
+-  const {
+-    paint
+-  } = ctx;
++  if (opacity !== undefined && !standalone) {
++    ctx.setOpacity(ctx.getOpacity() * opacity);
++  }
++  // PetalPal: only a group that changes the paint itself needs its own copy.
++  if (color === undefined && blendMode === undefined && strokeWidth === undefined && style === undefined && strokeJoin === undefined && strokeCap === undefined && strokeMiter === undefined && antiAlias === undefined && dither === undefined && !(standalone && opacity !== undefined)) {
++    return;
++  }
++  const paint = ctx.ownPaint();
+   if (opacity !== undefined) {
+     if (standalone) {
+       paint.setAlphaf(paint.getAlphaf() * opacity);
+-    } else {
+-      ctx.setOpacity(ctx.getOpacity() * opacity);
+     }
+   }
+   if (color !== undefined) {
+     paint.setShader(null);
+-    paint.setColor(processColor(Skia, color));
++    paint.setColor(paintColor(Skia, color));
+   }
+   if (blendMode !== undefined) {
+     paint.setBlendMode(BlendMode[enumKey(blendMode)]);
+diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
+--- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
++++ b/node_modules/@shopify/react-native-skia/lib/module/sksg/Recorder/commands/Shaders.js
+@@ -124,7 +124,7 @@
+   const shader = ctx.Skia.Shader.MakeTurbulence(freqX, freqY, octaves, seed, tileWidth, tileHeight);
+   ctx.shaders.push(shader);
+ };
+-const declareImageShader = (ctx, props) => {
++const declareImageShader = (ctx, props, command) => {
+   "worklet";
+ 
+   const {
+@@ -138,6 +138,11 @@
+   if (!image) {
+     return;
+   }
++  // PetalPal: made once when nothing in it is animated and its picture is still there.
++  if (command.made && !(image.ref && image.ref.isDeleted && image.ref.isDeleted())) {
++    ctx.shaders.push(command.made);
++    return;
++  }
+   const rct = getRect(ctx.Skia, imageShaderProps);
+   const m3 = ctx.Skia.Matrix();
+   if (rct) {
+@@ -159,8 +164,12 @@
+     shader = image.makeShaderCubic(TileMode[enumKey(tx)], TileMode[enumKey(ty)], sampling.B, sampling.C, lm);
+   } else {
+     var _sampling$filter, _sampling$mipmap;
+-    shader = image.makeShaderCubic(TileMode[enumKey(tx)], TileMode[enumKey(ty)], (_sampling$filter = sampling === null || sampling === void 0 ? void 0 : sampling.filter) !== null && _sampling$filter !== void 0 ? _sampling$filter : FilterMode.Linear, (_sampling$mipmap = sampling === null || sampling === void 0 ? void 0 : sampling.mipmap) !== null && _sampling$mipmap !== void 0 ? _sampling$mipmap : MipmapMode.None, lm);
++    // PetalPal: this called makeShaderCubic with filter and mipmap as B and C: on the web every plain image was blurred, at 16 reads a pixel.
++    shader = image.makeShaderOptions(TileMode[enumKey(tx)], TileMode[enumKey(ty)], (_sampling$filter = sampling === null || sampling === void 0 ? void 0 : sampling.filter) !== null && _sampling$filter !== void 0 ? _sampling$filter : FilterMode.Linear, (_sampling$mipmap = sampling === null || sampling === void 0 ? void 0 : sampling.mipmap) !== null && _sampling$mipmap !== void 0 ? _sampling$mipmap : MipmapMode.None, lm);
+   }
++  if (!(image.ref && image.ref.isDeleted && image.ref.isDeleted())) {
++    command.made = shader;
++  }
+   ctx.shaders.push(shader);
+ };
+ const declareBlend = (ctx, props) => {
+@@ -189,7 +198,7 @@
+   if (isShader(command, NodeType.Shader)) {
+     declareShader(ctx, command.props, command.children);
+   } else if (isShader(command, NodeType.ImageShader)) {
+-    declareImageShader(ctx, command.props);
++    declareImageShader(ctx, command.props, command);
+   } else if (isShader(command, NodeType.ColorShader)) {
+     declareColorShader(ctx, command.props);
+   } else if (isShader(command, NodeType.Turbulence)) {

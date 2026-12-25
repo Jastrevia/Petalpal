@@ -13,12 +13,12 @@ import { useBarClearance } from '../../hooks/useBarClearance';
 const MEDALLION = '#EAE8D7';
 export const ALBUM_COPY = {
   en: { title: 'Holiday album', close: 'Close', stamps: 'Stamps', outfits: 'Holiday outfits', count: (owned: number, total: number) => `${owned} / ${total}`,
-    arrives: (date: string) => `Letter on ${date}`, kept: 'Kept', wear: 'Ready to wear', pets: { puppy: 'Golden puppy', maltese: 'Maltese' },
-    note: 'Each holiday sends a letter with its stamp. To put on the Christmas pieces, tap a dog in the Garden, then Dress up, Holiday. The others cannot be worn yet: we are still painting how the dogs look in them.',
+    arrives: (date: string) => `Letter on ${date}`, due: (date: string) => date, kept: 'Kept', wear: 'Wearable', pets: { puppy: 'Golden pup', maltese: 'Maltese' },
+    note: 'Each holiday sends a letter with its stamp, on the date shown. To put on a piece you have, tap a dog in the Garden, then Dress up, Holiday.',
     tile: 'Holiday album', date: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '节日纪念册', close: '关闭', stamps: '邮票', outfits: '节日新衣', count: (owned: number, total: number) => `${owned} / ${total}`,
-    arrives: (date: string) => `${date}来信`, kept: '已收藏', wear: '可以穿了', pets: { puppy: '小金毛', maltese: '马尔济斯' },
-    note: '每个节日都会寄来一封信，带着它的邮票。圣诞的两件现在就能穿：在花园里点一下狗狗，选「换装」，再选「节日」。其他几件暂时还穿不上，穿上的样子我们还在画。',
+    arrives: (date: string) => `${date}来信`, due: (date: string) => `${date}来信`, kept: '已收藏', wear: '可以穿了', pets: { puppy: '小金毛', maltese: '马尔济斯' },
+    note: '每个节日都会寄来一封信，带着它的邮票。收到的节日装这样穿：在花园里点一下狗狗，选「换装」，再选「节日」。',
     tile: '节日纪念册', date: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 
@@ -35,8 +35,8 @@ export function useHolidayCollection() {
 export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; locale: BondLocale; onClose: () => void }) {
   const clear = useBarClearance(14);
   const copy = ALBUM_COPY[locale];
-  const { theme, light } = usePanelTheme();
-  const styles = useMemo(() => makeStyles(theme), [theme, light]);
+  const { theme } = usePanelTheme();
+  const styles = useMemo(() => makeStyles(theme), [theme]);
   const { width } = useWindowDimensions();
   const { stamps, pieces } = useHolidayCollection();
   useEffect(() => { if (visible) void syncMailbox(); }, [visible]);
@@ -44,7 +44,8 @@ export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; l
   const sheet = Math.min(400, width - 28);
   // (38: the sheet's padding and its border, or the fourth stamp would not fit its row.)
   const cell = Math.floor((sheet - 38 - 3 * 8) / 4);
-  const piece = Math.floor((sheet - 38 - 2 * 8) / 3);
+  // Four holidays bring pieces: the same four columns.
+  const piece = cell;
 
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={[styles.backdrop, clear]}>
@@ -57,27 +58,28 @@ export function HolidayAlbum({ visible, locale, onClose }: { visible: boolean; l
             {HOLIDAYS.map(holiday => {
               const years = stamps.get(holiday), name = HOLIDAY_NAMES[locale][holiday];
               const next = years ? null : nextHolidayDate(holiday, today);
-              const sub = years ? years.join(' · ') : next ? copy.arrives(copy.date(next)) : '';
-              return <View key={holiday} testID={`album-stamp-${holiday}`} accessible accessibilityLabel={`${name}, ${years ? `${copy.kept}, ${sub}` : sub}`}
+              const sub = years ? years.join(' · ') : next ? copy.due(copy.date(next)) : '';
+              return <View key={holiday} testID={`album-stamp-${holiday}`} accessible accessibilityLabel={`${name}, ${years ? `${copy.kept}, ${sub}` : next ? copy.arrives(copy.date(next)) : ''}`}
                 style={[styles.stampCell, { width: cell }]}>
                 <Image source={STAMP_ART[holiday]} style={[{ width: cell - 6, height: cell - 6 }, !years && styles.faint]} resizeMode="contain" accessible={false} />
-                <Text numberOfLines={1} style={[styles.label, !years && styles.dim]}>{name}</Text>
+                <Text numberOfLines={2} style={[styles.label, !years && styles.dim]}>{name}</Text>
                 <Text numberOfLines={1} style={styles.small}>{sub}</Text>
               </View>;
             })}
           </View>
 
-          <Text style={styles.section}>{copy.outfits} · {copy.count(pieces.size, HOLIDAY_PIECES.length)}</Text>
+          <Text style={styles.section}>{copy.outfits} · {copy.count(HOLIDAY_PIECES.filter(item => pieces.has(`${item.petId}:${item.id}`)).length, HOLIDAY_PIECES.length)}</Text>
           <View style={styles.grid}>
             {/* One column per holiday: the golden puppy's pieces, then the Maltese's. */}
             {[...HOLIDAY_PIECES].sort((a, b) => (a.petId === b.petId ? 0 : a.petId === 'puppy' ? -1 : 1)).map(item => {
               const owned = pieces.has(`${item.petId}:${item.id}`);
               const next = owned ? null : nextHolidayDate(item.holiday, today);
-              const state = owned ? (item.wearable ? copy.wear : copy.kept) : next ? copy.arrives(copy.date(next)) : HOLIDAY_NAMES[locale][item.holiday];
-              return <View key={`${item.petId}-${item.id}`} testID={`album-piece-${item.id}`} accessible
-                accessibilityLabel={`${item.name[locale]}, ${copy.pets[item.petId]}, ${state}`} style={[styles.pieceCell, { width: piece }]}>
-                <View style={[styles.medallion, { width: piece - 18, height: piece - 18, borderRadius: (piece - 18) / 2 }, !owned && styles.faint]}>
-                  <Image source={item.art} style={{ width: piece - 32, height: piece - 32 }} resizeMode="contain" accessible={false} />
+              const arrival = next ? copy.arrives(copy.date(next)) : HOLIDAY_NAMES[locale][item.holiday];
+              const state = owned ? (item.wearable ? copy.wear : copy.kept) : next ? copy.due(copy.date(next)) : arrival;
+              return <View key={`${item.petId}-${item.id}`} testID={`album-piece-${item.petId}-${item.id}`} accessible
+                accessibilityLabel={`${item.name[locale]}, ${copy.pets[item.petId]}, ${owned ? state : arrival}`} style={[styles.pieceCell, { width: piece }]}>
+                <View style={[styles.medallion, { width: piece - 10, height: piece - 10, borderRadius: (piece - 10) / 2 }, !owned && styles.faint]}>
+                  <Image source={item.art} style={{ width: piece - 20, height: piece - 20 }} resizeMode="contain" accessible={false} />
                 </View>
                 <Text numberOfLines={2} style={[styles.label, !owned && styles.dim]}>{item.name[locale]}</Text>
                 <Text numberOfLines={1} style={styles.small}>{copy.pets[item.petId]}</Text>

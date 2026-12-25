@@ -13,8 +13,9 @@ test("published policies are final: owners, contact, adult audience, no draft ma
     assert.match(html, /^<!doctype html>/i, name);
     assert.match(html, /Xingran Ma and Jinyin Cao/, name);
     assert.match(html, /contact@jastrevia\.com/, name);
-    // Effective the day this version went public (Web release 2026-12-21, with 1.0.1 on main).
-    assert.match(html, /Effective December 21, 2026/, name);
+    assert.match(html, name === "account-deletion" ? /Effective December 2[16], 2026/ : /Effective December 26, 2026/, name);
+    // The app is in the stores: no page may call it a beta (App Review 2.2).
+    assert.doesNotMatch(html, /\bbeta\b|内测/i, name);
     assert.doesNotMatch(html, /\[(?:OWNER|LEGAL|APPROVED|VERIFY)|draft|not been published|<script/i, name);
     for (const other of pages.filter(page => page !== name)) assert.ok(html.includes(`href="${other}.html"`), `${name} links ${other}`);
   }
@@ -26,12 +27,14 @@ test("published policies are final: owners, contact, adult audience, no draft ma
   assert.match(read("privacy"), /MET Norway/);
   assert.match(read("privacy"), /never uses location in the background/);
   assert.match(read("privacy"), /Turning Garden weather off, or deleting your account, deletes the saved point/);
-  // PetalPal VIP (2026-11-26): Apple takes the payment, RevenueCat is named, renewal and cancelling are explained,
+  // The Chinese text says the same about backups as the English (it said there were none).
+  for (const name of ["privacy", "account-deletion"]) { assert.match(read(name), /备份最多保留 30 天/, name); assert.doesNotMatch(read(name), /不保留已删除账号的备份/, name); }
+  // PetalPal VIP (2026-11-26): the store takes the payment, RevenueCat is named, renewal and cancelling are explained,
   // and deleting the account says it does not cancel the subscription.
   assert.match(read("privacy"), /RevenueCat/);
   assert.match(read("terms"), /renews automatically every month/);
   assert.match(read("terms"), /Founding Member/);
-  assert.match(read("account-deletion"), /does not cancel your App Store subscription/);
+  assert.match(read("account-deletion"), /does not cancel your App Store or Google Play subscription/);
   for (const name of ["privacy", "account-deletion"]) {
     assert.match(read(name), /no more than 30 days/, name);
     assert.match(read(name), /never used to restore a deleted account|never to restore a deleted account/, name);

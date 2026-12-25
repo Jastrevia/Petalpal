@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
 
@@ -326,6 +327,38 @@ test('a tapped puppy sits where it is until let go, then gets up and walks on al
   assert.ok(still.held && still.start === sitting.start && still.lead === 4 + visits.HOLD_SECONDS);
 });
 
+test('the camera comes near a tapped pet and nearer to dress it, with room for the menu, and never moves away', () => {
+  const ring = load('../critters/petRing'), bounds = load('../rendering/gardenWorldBounds'), size = 113;
+  for (const [width, height] of [[375, 812], [844, 390], [820, 1180], [1440, 900]]) {
+    const fit = Math.min(width / 2400, height / 1800), baseX = (width - 2400 * fit) / 2, baseY = (height - 1800 * fit) / 2;
+    const min = bounds.constrainGardenCamera(width, height, fit, baseX, baseY, 0, 0, 1).minimumZoom, limits = { min, max: Math.max(3, min * 3) };
+    for (const at of [{ x: 1200, y: 700 }, { x: 300, y: 1500 }, { x: 2271, y: 1323 }]) {
+      const near = {};
+      for (const nearness of ['ring', 'dress']) {
+        const want = ring.petCloseUp(at, size, nearness, { width, height, fit, baseX, baseY, zoom: min, limits });
+        const to = bounds.constrainGardenCamera(width, height, fit, baseX, baseY, want.x, want.y, want.zoom), scale = fit * to.zoom;
+        assert.ok(to.zoom >= min && to.zoom <= limits.max + 1e-9);
+        const pet = { x: baseX + to.x + at.x * scale, y: baseY + to.y + at.y * scale, body: size * scale };
+        assert.ok(pet.x > 20 && pet.x < width - 20 && pet.y > 60 && pet.y < height, `${width}x${height} ${JSON.stringify(pet)}`);
+        const layout = ring.ringLayout(pet, { width, height }, nearness === 'dress'), edge = ring.ringPoint(layout, layout.outer, 0);
+        assert.ok(edge.x >= 0 && edge.x <= width);
+        near[nearness] = pet.body;
+      }
+      assert.ok(near.ring > size * fit * min * 1.3, 'clearly larger than in the whole view');
+      assert.ok(near.dress > near.ring);
+      // Already nearer than that: it stays as near as it was.
+      assert.equal(ring.petCloseUp(at, size, 'ring', { width, height, fit, baseX, baseY, zoom: limits.max, limits }).zoom, limits.max);
+    }
+  }
+});
+
+test('the pet menu ignores presses until it shows, so the touch that opened it cannot close it', () => {
+  const menu = fs.readFileSync(new URL('../src/components/garden/critters/PetRingMenu.tsx', import.meta.url), 'utf8');
+  const press = menu.slice(menu.indexOf('const onBackdrop'), menu.indexOf('const spot = ringSpot'));
+  assert.match(press, /if \(playing \|\| !shown\) return;/);
+  assert.doesNotMatch(press, /onClose/);
+});
+
 test('the pet ring is a 120° third of a ring beside the pet, whole on a phone screen', () => {
   const ring = load('../critters/petRing');
   const phone = { width: 375, height: 740 };
@@ -389,9 +422,14 @@ test('a holiday piece whose letter was opened is worn alone, in its own closet t
   assert.deepEqual(plain(pets.outfits.maltese), none);
   assert.equal(looks.puppyLookOf(pets.outfits.puppy), 'star');
   assert.equal(looks.malteseLookOfOutfit({ ...none, pendant: 'christmas-bell' }), 'bell');
+  // The sets the two dogs share look the same on both.
+  for (const [outfit, look] of [[{ ...none, collar: 'rose-garland' }, 'rose'], [{ ...none, collar: 'spring-cape' }, 'spring'], [{ ...none, hat: 'mooncake-clip' }, 'mooncake']])
+    assert.deepEqual([looks.puppyLookOf(outfit), looks.malteseLookOfOutfit(outfit)], [look, look]);
   // The tab: the piece that came, and the other dog's still in its letter. An older server: no tab.
   assert.deepEqual(plain(ring.closetShelves(pets, 'puppy', 'en')), ['hat', 'collar', 'pendant', 'holiday']);
-  const [star] = ring.closetShelf(pets, 'holiday', 'puppy', 'zh-Hans'), [bell] = ring.closetShelf(pets, 'holiday', 'maltese', 'en');
+  const shelf = (pet, locale) => ring.closetShelf(pets, 'holiday', pet, locale), christmas = item => item.holiday === 'christmas';
+  assert.deepEqual(plain(shelf('puppy', 'en').map(item => item.id)), ['rose-garland', 'spring-cape', 'mooncake-clip', 'holly-wreath'], 'in calendar order');
+  const star = shelf('puppy', 'zh-Hans').find(christmas), bell = shelf('maltese', 'en').find(christmas);
   assert.deepEqual([star.id, star.name, star.unlocked, star.row], ['holly-wreath', '圣诞星星', true, 'collar']);
   assert.deepEqual([bell.name, bell.unlocked, bell.holiday], ['Christmas Bell', false, 'christmas']);
   assert.deepEqual(plain(ring.closetShelves({ accessories: [], outfits: {} }, 'puppy', 'en')), ['hat', 'collar', 'pendant']);
@@ -404,7 +442,7 @@ test('a holiday piece whose letter was opened is worn alone, in its own closet t
   assert.equal(ring.puppyHiddenPieces(pets.outfits.puppy).size, 0);
   // What the server lets a dog wear is what the app calls wearable, with the same names, a look and a picture.
   const { HOLIDAY_PIECES } = load('../../mailbox/holidayArt');
-  assert.deepEqual(plain(HOLIDAY_PIECES.filter(item => item.wearable).map(item => [item.petId, item.id, item.name])),
+  assert.deepEqual(['puppy', 'maltese'].flatMap(pet => plain(HOLIDAY_PIECES.filter(item => item.petId === pet && item.wearable).map(item => [item.petId, item.id, item.name]))),
     Object.entries(HOLIDAY_WEAR).flatMap(([petId, pieces]) => pieces.map(piece => [petId, piece.id, { ...piece.name }])));
   for (const item of HOLIDAY_PIECES) {
     assert.ok(fs.existsSync(new URL(`../${item.art.replace('@/', '')}`, import.meta.url)), item.art);
@@ -542,7 +580,7 @@ test('the Maltese eats and is patted in every look: each has both painted sheets
   const fs = await import('node:fs');
   const looks = load('../critters/puppyLooks');
   const all = ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal',
-    'noble-hat', 'noble-necklace', 'noble-hat-necklace', 'noble-cape', 'noble', 'bell'];
+    'noble-hat', 'noble-necklace', 'noble-hat-necklace', 'noble-cape', 'noble', 'bell', 'rose', 'spring', 'mooncake'];
   assert.deepEqual(Object.keys(looks.MALTESE_ACTIONS).sort(), [...all].sort());
   for (const look of all) {
     for (const kind of ['eat', 'pat']) {
@@ -559,7 +597,7 @@ test('the Maltese walks, sits and runs in every look, about half the puppy\'s si
   const fs = await import('node:fs');
   const source = fs.readFileSync(new URL('../src/components/garden/critters/GardenCritters.tsx', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf('const MALTESE_LOOKS'), source.indexOf('const ART:'));
-  for (const look of ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal', 'noble', 'bell']) {
+  for (const look of ['bare', 'hat', 'necklace', 'hat-necklace', 'cape', 'cape-hat', 'cape-necklace', 'petal', 'noble', 'bell', 'rose', 'spring', 'mooncake']) {
     const at = block.search(new RegExp(`\\n  '?${look}'?: `));
     assert.ok(at >= 0, `${look} is drawn`);
     const sheets = [...block.slice(at).matchAll(/require\('@\/(assets\/garden\/critters\/[^']+)'\)/g)].slice(0, 3).map(m => m[1]);
@@ -594,7 +632,8 @@ test('the Maltese wears the kinds of piece its friend wears: hat, necklace, cape
   assert.equal(malteseLookOfOutfit(outfit('golden-circlet', null, 'crystal-drop')), 'noble-hat');
   // From a puppy look alone (the preview), what the puppy shows: its cape hides a necklace.
   const expected = { bare: 'bare', hat: 'hat', hat2: 'hat', necklace: 'necklace', necklace2: 'necklace', 'hat-necklace': 'hat-necklace',
-    'hat-necklace2': 'hat-necklace', cape: 'cape', 'cape-hat': 'cape-hat', cape2: 'cape', 'cape2-hat': 'cape-hat', star: 'bell' };
+    'hat-necklace2': 'hat-necklace', cape: 'cape', 'cape-hat': 'cape-hat', cape2: 'cape', 'cape2-hat': 'cape-hat', star: 'bell',
+    rose: 'rose', spring: 'spring', mooncake: 'mooncake' };
   assert.deepEqual(Object.keys(expected).sort(), Object.keys(PUPPY_LOOKS).sort());
   for (const [look, maltese] of Object.entries(expected)) assert.equal(malteseLookOf(look), maltese, look);
 });
@@ -673,4 +712,42 @@ test('a locked piece says the level it opens at; pieces show their set (花间 /
   assert.equal(ring.ownPieceName('maltese', 'crystal-drop', 'zh-Hans'), '粉色蝴蝶结');
   assert.equal(ring.ownPieceName('puppy', 'crystal-drop', 'zh-Hans'), '水晶坠');
   assert.equal(ring.ownPieceName('puppy', 'lilac-beret', 'en'), null);
+});
+
+test('the Silktail Fox trails silk and blossoms while it runs, draws them back in, and rests without them', () => {
+  const trail = load('../critters/foxTrail');
+  const path = [{ x: 1200, y: 982 }, { x: 1334, y: 963 }, { x: 1430, y: 896 }, { x: 1300, y: 860 }];
+  const speed = visits.CRITTERS.silktail.speed, lead = 12;
+  const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+  const visit = { key: 1, id: 'silktail', path, start: 5, lead, duration: lead + length / speed, speed, rhythm: { cycle: 0, moving: 1 }, walked: 0, fadeIn: false };
+  const end = visit.start + visit.duration;
+  let last = null, most = 0;
+  for (let now = visit.start + lead - 0.5; now < end + trail.GATHER; now += 1 / 60) {
+    const { moved, left, silk } = trail.trailState(visit, now, Infinity);
+    assert.ok(left >= 0 && left <= 1 && silk >= 0 && silk <= 1);
+    const { points, textures } = trail.ribbonMesh(path, moved, left, now);
+    assert.equal(points.length, textures.length);
+    assert.equal(Math.max(...trail.RIBBON_TRIANGLES), points.length - 1, 'the triangles use every edge point and no other');
+    assert.ok(points.every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+    // The middle of the silk flows: no node of it ever jumps from one frame to the next.
+    const middle = points.filter((_, i) => i % 2 === 0).map((p, i) => ({ x: (p.x + points[i * 2 + 1].x) / 2, y: (p.y + points[i * 2 + 1].y) / 2 }));
+    if (last) for (let i = 0; i < middle.length; i++) assert.ok(Math.hypot(middle[i].x - last[i].x, middle[i].y - last[i].y) < 9, `node ${i} at ${now}`);
+    last = middle;
+    let shown = 0;
+    for (let i = 0; i < trail.BLOOMS; i++) {
+      const b = trail.trailBloom(visit, moved, now, i);
+      assert.ok(b.alpha >= 0 && b.alpha <= 1 && b.kind >= 0 && b.kind < 8 && Number.isFinite(b.x + b.y + b.angle + b.size));
+      if (b.alpha > 0.05) shown++;
+    }
+    most = Math.max(most, shown);
+  }
+  assert.ok(most > 40, 'many blossoms, petals and lights at once');
+  // Every one still showing is within reach of the Atlas (none is cut off before it has faded).
+  const { moved } = trail.trailState(visit, end, Infinity);
+  assert.ok(trail.trailBloom(visit, moved, end, trail.BLOOMS - 1).alpha < 0.05);
+  // At rest nothing is worked out or drawn; a leg cut short lets its silk go from then on.
+  assert.equal(trail.trailShows(visit, visit.start + 3, Infinity), false);
+  assert.equal(trail.trailShows(visit, end - 1, Infinity), true);
+  assert.equal(trail.trailShows(visit, end + 5, Infinity), false);
+  assert.ok(trail.trailState(visit, end - 0.5 + trail.GATHER, end - 0.5).left < 1e-6);
 });

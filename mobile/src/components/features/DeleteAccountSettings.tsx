@@ -2,11 +2,13 @@ import {useState} from 'react';
 import {Platform,Text,TextInput,View} from 'react-native';
 import {storeAvailable} from '../../services/purchases';
 import {useAuth} from '../../services/auth';
+import {storeNames} from '../../services/billing';
 import {useAppLocale} from '../../services/locale';
 import {FeatureActionButton,ui} from './FeatureUI';
 import { usePanelTheme } from './PanelTheme';
 // Deleting is permanent, so it is said plainly first, and the button only works once the owner
 // has typed the confirmation phrase exactly.
+const STORE=storeNames(Platform.OS);
 const COPY={en:{title:'Delete Account',warning:'Deleting your account permanently deletes all of your data. It cannot be undone or recovered.',
   what:'This removes your account, private Journals and photos, Events, memories, reflections, your Garden and its flowers, friends and messages. Minimal security and cost records, deletion retry records, backups and provider copies may remain under their retention policies. Copies other people already have cannot be recalled.',
   phrase:'DELETE',typeLabel:(phrase:string)=>`To confirm, type ${phrase} below.`,
@@ -14,7 +16,7 @@ const COPY={en:{title:'Delete Account',warning:'Deleting your account permanentl
   wrongPassword:'That isn’t your password. Try again.',
   signInAgain:'This account signs in with its email: sign out, sign in again and come back here within five minutes.',
   deleting:'Deleting…',delete:'Permanently delete my account',policy:'Read the full deletion policy',
-  subscription:'Have Monthly VIP? Deleting your account does not cancel it: cancel it first in your App Store account settings.'},
+  subscription:`Have Monthly VIP? Deleting your account does not cancel it: cancel it first in your ${STORE.account} account settings.`},
  'zh-Hans':{title:'删除账号',warning:'删除账号后，你的所有数据都会被永久删除，无法撤销，也无法恢复。',
   what:'将删除你的账号、私人日记和照片、事件、记忆、回顾、你的花园和花、好友和留言。少量安全与费用记录、删除重试记录、备份和服务商副本可能会按各自的保留政策继续保存一段时间。别人已经保存的内容无法收回。',
   phrase:'删除账号',typeLabel:(phrase:string)=>`请在下面输入「${phrase}」确认。`,
@@ -22,7 +24,7 @@ const COPY={en:{title:'Delete Account',warning:'Deleting your account permanentl
   wrongPassword:'密码不对，请再试一次。',
   signInAgain:'这个账号是用邮箱登录的：请先退出、重新登录，五分钟内回到这里删除。',
   deleting:'正在删除…',delete:'永久删除我的账号',policy:'查看完整的删除政策',
-  subscription:'订阅了按月会员？删除账号不会取消订阅，请先在 App Store 账户设置里取消。'}};
+  subscription:`订阅了按月会员？删除账号不会取消订阅，请先在 ${STORE.account} 账户设置里取消。`}};
 // `embedded`: inside the Me support list (its row is the title); `onPolicy` opens the published policy.
 export function DeleteAccountSettings({embedded=false,onPolicy}:{embedded?:boolean;onPolicy?:()=>void}={}){
  const {deleteAccount}=useAuth();const copy=COPY[useAppLocale()];const {theme}=usePanelTheme();

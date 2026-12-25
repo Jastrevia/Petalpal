@@ -4,7 +4,7 @@ import { usePanelTheme } from './PanelTheme';
 import { FeatureActionButton, FeatureSection, ui } from './FeatureUI';
 import { useAuth } from '../../services/auth';
 import { useAppLocale, type AppLocale } from '../../services/locale';
-import { loadBilling, loadServerPlans, plansToShow, syncBilling, vipShown, type BillingSummary, type ShownPlan } from '../../services/billing';
+import { loadBilling, loadServerPlans, plansToShow, storeNames, syncBilling, vipShown, type BillingSummary, type ShownPlan } from '../../services/billing';
 import { buyPackage, manageSubscription, restoreStorePurchases, storeAvailable, storePackages } from '../../services/purchases';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 
@@ -23,11 +23,12 @@ const ART = {
 };
 const GOLD = '#C9A96E', INK = '#234A3F';
 
+const STORE = storeNames(Platform.OS);
 const EN = {
     section: 'PetalPal VIP', open: 'See VIP', details: 'VIP details', loading: 'Loading VIP',
     free: 'You are on the free Garden.', trials: (n: number) => `${n} AI-written Weekly ${n === 1 ? 'letter' : 'letters'} left to try.`,
     founder: 'Founding Member · VIP for life', monthly: (date: string | null, renews: boolean) => date ? (renews ? `VIP · renews ${date}` : `VIP · until ${date}`) : 'VIP',
-    grace: 'There is a problem with your payment. Update it in your App Store account to keep VIP.',
+    grace: `There is a problem with your payment. Update it in your ${STORE.account} account to keep VIP.`,
     eyebrow: 'GROW A LITTLE FURTHER', title: 'PetalPal VIP', close: 'Close',
     benefits: (flowers: number) => [`${flowers} new flowers a day, instead of 2`, 'A Weekly letter written for you, every week', 'A Monthly letter that looks back on your month', '3 Petal Tarot readings every week'],
     everyone: 'Your Garden, journal, Events and emotion insights stay free for everyone.',
@@ -41,13 +42,13 @@ const EN = {
     buyLifetime: 'Buy once', buyMonthly: 'Subscribe',
     restore: 'Restore purchases', manage: 'Manage subscription',
     web: 'VIP is bought in the PetalPal iPhone app. Once you join there, it shows here too.',
-    soon: 'VIP opens soon.', none: 'VIP is not on sale in this build yet.',
+    none: 'VIP cannot be bought right now. Please try again later.',
     failed: 'That did not go through. Please try again.', retry: 'Try again',
     thanks: (founder: boolean): string => founder ? 'Welcome, Founding Member. Thank you for growing with us.' : 'Welcome to VIP. Thank you for growing with us.',
     pending: 'Your purchase went through. VIP will show here in a moment.',
-    restored: 'Your purchases are restored.', nothing: 'No PetalPal purchases were found for this Apple ID.',
+    restored: 'Your purchases are restored.', nothing: `No PetalPal purchases were found for this ${STORE.id}.`,
     terms: 'Terms of Use', privacy: 'Privacy Policy',
-    legal: 'Monthly VIP renews automatically every month at the price shown unless you cancel at least 24 hours before the end of the month. Payment is charged to your Apple ID when you confirm, and renewals in the 24 hours before each month ends. Manage or cancel anytime in your App Store account settings. Founding Member is a one-time purchase.',
+    legal: `Monthly VIP renews automatically every month at the price shown unless you cancel at least 24 hours before the end of the month. Payment is charged to your ${STORE.id} when you confirm, and renewals in the 24 hours before each month ends. Manage or cancel anytime in your ${STORE.account} account settings. Founding Member is a one-time purchase.`,
 };
 type Copy = typeof EN;
 const COPY: Record<AppLocale, Copy> = {
@@ -56,7 +57,7 @@ const COPY: Record<AppLocale, Copy> = {
     section: 'PetalPal 会员', open: '了解会员', details: '会员详情', loading: '正在加载会员信息',
     free: '你正在使用免费花园。', trials: (n: number) => `还可以试读 ${n} 封 AI 写的周报信。`,
     founder: '创始会员 · 终身会员', monthly: (date: string | null, renews: boolean) => date ? (renews ? `会员 · ${date} 自动续订` : `会员 · 有效至 ${date}`) : '会员',
-    grace: '付款遇到问题。请在 App Store 账户里更新付款方式，以保留会员。',
+    grace: `付款遇到问题。请在 ${STORE.account} 账户里更新付款方式，以保留会员。`,
     eyebrow: '让花园再多长一点', title: 'PetalPal 会员', close: '关闭',
     benefits: (flowers: number) => [`每天可以种 ${flowers} 朵新花（免费为 2 朵）`, '每周都有一封为你写的周报信', '每月一封回望这个月的月报信', '每周 3 次花语塔罗解读'],
     everyone: '花园、日记、事件和情绪洞察，对所有人都一直免费。',
@@ -69,13 +70,13 @@ const COPY: Record<AppLocale, Copy> = {
     buyLifetime: '立即买断', buyMonthly: '按月订阅',
     restore: '恢复购买', manage: '管理订阅',
     web: '会员请在 PetalPal iPhone App 里购买。加入后，这里也会显示。',
-    soon: '会员即将开放。', none: '这个版本暂时还不能购买会员。',
+    none: '现在暂时不能购买会员，请稍后再试。',
     failed: '没有成功，请再试一次。', retry: '再试一次',
     thanks: (founder: boolean) => founder ? '欢迎你，创始会员。谢谢你和我们一起生长。' : '欢迎加入会员。谢谢你和我们一起生长。',
     pending: '购买已经完成，会员状态马上就会显示。',
-    restored: '已恢复你的购买。', nothing: '这个 Apple ID 下没有找到 PetalPal 的购买记录。',
+    restored: '已恢复你的购买。', nothing: `这个 ${STORE.idZh} 下没有找到 PetalPal 的购买记录。`,
     terms: '使用条款', privacy: '隐私政策',
-    legal: '按月会员会在每月结束前按显示的价格自动续订，除非你在当月结束前至少 24 小时取消。确认购买时由你的 Apple ID 付款，之后在每月结束前 24 小时内续订扣款。可随时在 App Store 账户设置里管理或取消。创始会员为一次性购买。',
+    legal: `按月会员会在每月结束前按显示的价格自动续订，除非你在当月结束前至少 24 小时取消。确认购买时由你的 ${STORE.idZh} 付款，之后在每月结束前 24 小时内续订扣款。可随时在 ${STORE.account} 账户设置里管理或取消。创始会员为一次性购买。`,
   },
 };
 
@@ -240,7 +241,7 @@ export function VipSheet({ ownerId, summary, onSummary, onClose }: {
               })}
             </View> : null}
             {offer && empty ? <Text style={[styles.body, styles.center, { color: theme.text, marginTop: 12 }]}>
-              {Platform.OS === 'web' ? copy.web : loadFailed ? copy.failed : storeAvailable ? copy.none : copy.soon}</Text> : null}
+              {Platform.OS === 'web' ? copy.web : loadFailed ? copy.failed : copy.none}</Text> : null}
             {offer && empty && loadFailed ? <FeatureActionButton title={copy.retry} secondary onPress={() => setReloads(n => n + 1)} /> : null}
 
             {busy ? <ActivityIndicator color={GOLD} /> : null}

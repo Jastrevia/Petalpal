@@ -39,13 +39,35 @@ export function ringLayout(pet: PetSpot, viewport: Viewport, panel = false): Rin
   const room = outer + (panel ? 24 : 0);
   let cx = pet.x;
   const cy0 = pet.y - pet.body * 0.38;
-  const right = cx + room <= width - MARGIN, left = cx - room >= MARGIN;
+  // On a phone held sideways the calendar and the round buttons fill the right end: the menu opens to the left there.
+  const right = cx + room <= width - MARGIN - (height < 480 ? 190 : 0), left = cx - room >= MARGIN;
   const side: 1 | -1 = right ? 1 : left ? -1 : cx <= width / 2 ? 1 : -1;
   if (side === 1) cx = Math.max(Math.min(cx, width - MARGIN - room), MARGIN - inner * 0.5);
   else cx = Math.min(Math.max(cx, MARGIN + room), width - MARGIN + inner * 0.5);
   const half = outer * SIN;
   const cy = Math.max(TOP_CLEAR + header + half, Math.min(cy0, height - BOTTOM_CLEAR - half));
   return { cx, cy, side, inner, outer, header };
+}
+
+// How near the Garden's camera comes to a tapped pet: `ring` when its menu opens, `dress` while it is dressed, so its
+// outfit can be seen. `width`: how wide the pet is then drawn, as a part of the screen's shorter side. The dressed looks'
+// sheets are 418 px (293 the Maltese's) for a body, so on a phone the nearest view is still drawn from every pixel.
+export type PetNearness = 'ring' | 'dress';
+const NEARNESS: Record<PetNearness, { part: number; min: number; max: number }> = {
+  ring: { part: 0.3, min: 100, max: 170 },
+  dress: { part: 0.42, min: 130, max: 230 },
+};
+// Where the camera goes for it (before the scene's own limits): the pet and the menu beside it in the middle of the screen,
+// never further out than now. `size` is the pet's size and `at` its paws, both in the Garden's units.
+export function petCloseUp(at: { x: number; y: number }, size: number, nearness: PetNearness,
+  view: Viewport & { fit: number; baseX: number; baseY: number; zoom: number; limits: { min: number; max: number } }) {
+  const { part, min, max } = NEARNESS[nearness];
+  const wanted = clamp(Math.min(view.width, view.height) * part, min, max) / (size * view.fit);
+  const zoom = clamp(Math.max(wanted, view.zoom), view.limits.min, view.limits.max), scale = view.fit * zoom, body = size * scale;
+  const reach = clamp(body * 0.5, 30, 70) + 58; // the ring's outer radius (ringLayout)
+  const x = view.width / 2 - Math.max(0, reach - body * 0.5) / 2;
+  const y = TOP_CLEAR + (view.height - TOP_CLEAR - BOTTOM_CLEAR) / 2 + body * 0.38;
+  return { x: x - view.baseX - at.x * scale, y: y - view.baseY - at.y * scale, zoom };
 }
 
 // The direction (radians, screen axes: 0 points right, y grows down) at `t` along the ring,

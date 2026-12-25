@@ -1,23 +1,25 @@
-import { BlurMask, Circle, Group, Image, Oval, Path, RadialGradient, Skia, useImage, vec, type SkImage } from '@shopify/react-native-skia';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { Atlas, BlurMask, Circle, FilterMode, Group, Image, ImageShader, MipmapMode, Oval, Path, RadialGradient, Skia, useRectBuffer, useRSXformBuffer, vec, Vertices, type SkImage } from '@shopify/react-native-skia';
+import { useClipArt, useGardenArt } from '../rendering/gardenArt';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useDerivedValue, useReducedMotion, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 import { usePetOutfits } from '@/services/gardenPets';
 import { isGardenGroundBlocked, isOnMonthLawn, monthLawnBounds } from '../fairy/gardenGround';
 import { usePlanting } from '../planting/PlantingContext';
 import { awaitsPlanting } from '../planting/plantingPersistence';
 import { onBirdFlight, residents } from './gardenResidents';
-import { ACTION_FPS, actionSeconds, MALTESE_ACTIONS, malteseLookOf, malteseLookOfOutfit, MATCHING_FRAME, PUPPY_ACTIONS, PUPPY_LOOKS, puppyLookOf, type ActionFrames, type MalteseLook, type PuppyAction, type PuppyLook } from './puppyLooks';
+import { ACTION_FPS, actionSeconds, MALTESE_ACTIONS, malteseLookOf, malteseLookOfOutfit, MATCHING_FRAME, PUPPY_ACTIONS, PUPPY_LOOKS, puppyLookOf, type ActionFrames, type MalteseLook, type OwnCell, type PetActions, type PuppyAction, type PuppyLook } from './puppyLooks';
 import { distance, route, safeSegment, WALK_NETWORK, type Point } from '../fairy/walkNetwork';
 import SheetFrame from '../SheetFrame';
 import SoftSprite from '../rendering/SoftSprite';
 import {
-  AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, pointAlong, sitDown, visitDistance, visitPose, walkableEdges,
+  AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, sitDown, visitDistance, visitPose, walkableEdges,
   type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds,
 } from './critterVisits';
 import { dogHouse, doorSpot } from '../dogHouseState';
 import { dogLights, type DogLight } from './dogLights';
 import { HOUSE_ENTER_SECONDS } from './DogHouseOccupants';
 import type { FoxReason } from './silktailDays';
+import { BLOOM_CELL, BLOOMS, ribbonMesh, RIBBON_TRIANGLES, trailBloom, trailShows, trailState, type Bloom } from './foxTrail';
 import { useGardenLoadState, type GardenLoadStore } from '../loading/gardenReadiness';
 export type { MalteseLook } from './puppyLooks';
 
@@ -29,15 +31,15 @@ export type { MalteseLook } from './puppyLooks';
 // A flight: `fps`, played in time. `rest`: frames of settling down (same cells), played while it
 // rests between legs (`always`, or when the leg `sits`), and backwards as far as `rise`
 // (standing) to get up again. `run`: a running stride (same cells), for a leg that `chase`s.
-// `trail`: a painted petal it sheds behind it while it moves. `arrive`: frames of it taking
+// `trail`: the silk and the blossoms it trails behind it while it moves (foxTrail.ts). `arrive`: frames of it taking
 // shape (same cells), played at REST_FPS over a leg's first `arrive` seconds (planFoxArrival).
 type Frames = { columns: number; count: number; ground: number; loop: number; fps?: number;
   arrive?: { source: number; count: number };
-  rest?: { source: number; count: number; rise: number; always?: boolean };
+  rest?: { source: number; count: number; rise: number; always?: boolean; cell?: OwnCell };
   run?: { source: number; columns: number; count: number; loop: number;
     // A run in bigger cells than the walk's (a gallop stretches past them): their size, and where
     // their top left lies in the walk's cell, in walk-cell pixels.
-    cell?: { w: number; h: number; x: number; y: number } }; trail?: number };
+    cell?: OwnCell }; trail?: { silk: number; bloom: number } };
 // The Maltese (Xiaobai), from the owner's Holopix painting of it in its petal outfit (2026-11-05;
 // ~/dev/petalpal-motion/maltese/v2): that painting on green is the dressed look, the same painting
 // with every piece taken off the bare one. Each look: an oil-motion walk (a four-beat walk, one
@@ -63,6 +65,13 @@ const malteseCape = (walk: number, sit: number, run: number): Frames & { source:
   source: walk, columns: 8, count: 40, ground: 216, loop: 34.6,
   rest: { source: sit, count: 20, rise: 1 },
   run: { source: run, columns: 8, count: 60, loop: 71.2, cell: { w: 395.4, h: 237.2, x: -47.83, y: -15 } } });
+// The holiday sets it shares with its friend (puppyLooks.ts, 2026-12-25), from the same clips; it sits down in the run's wider
+// cells too, since its tail sweeps past the walk's.
+const HOLIDAY_CELL: OwnCell = { w: 395, h: 237, x: -47.83, y: -9.57 };
+const malteseHoliday = (walk: number, sit: number, run: number, [count, loop, runCount, runLoop]: readonly [number, number, number, number]): Frames & { source: number } => ({
+  source: walk, columns: 8, count, ground: 216, loop,
+  rest: { source: sit, count: 20, rise: 1, cell: HOLIDAY_CELL },
+  run: { source: run, columns: 8, count: runCount, loop: runLoop, cell: HOLIDAY_CELL } });
 const MALTESE_LOOKS: Record<MalteseLook, Frames & { source: number }> = {
   bare: malteseBare(require('@/assets/garden/critters/maltese-walk.webp'), require('@/assets/garden/critters/maltese-sit.webp'),
     require('@/assets/garden/critters/maltese-run.webp')),
@@ -73,6 +82,12 @@ const MALTESE_LOOKS: Record<MalteseLook, Frames & { source: number }> = {
   // Its Christmas Bell, laid onto the bare clips on its neck (2026-12-24, ~/dev/petalpal-motion/holiday/overlay_collar.py).
   bell: malteseBare(require('@/assets/garden/critters/maltese-looks/walk-bell.webp'), require('@/assets/garden/critters/maltese-looks/sit-bell.webp'),
     require('@/assets/garden/critters/maltese-looks/run-bell.webp')),
+  rose: malteseHoliday(require('@/assets/garden/critters/maltese-looks/walk-rose.webp'), require('@/assets/garden/critters/maltese-looks/sit-rose.webp'),
+    require('@/assets/garden/critters/maltese-looks/run-rose.webp'), [28, 18.9, 15, 33]),
+  spring: malteseHoliday(require('@/assets/garden/critters/maltese-looks/walk-spring.webp'), require('@/assets/garden/critters/maltese-looks/sit-spring.webp'),
+    require('@/assets/garden/critters/maltese-looks/run-spring.webp'), [24, 21.3, 24, 40]),
+  mooncake: malteseHoliday(require('@/assets/garden/critters/maltese-looks/walk-mooncake.webp'), require('@/assets/garden/critters/maltese-looks/sit-mooncake.webp'),
+    require('@/assets/garden/critters/maltese-looks/run-mooncake.webp'), [27, 18.2, 13, 33]),
   'hat-necklace': malteseBare(require('@/assets/garden/critters/maltese-looks/walk-hat-necklace.webp'), require('@/assets/garden/critters/maltese-looks/sit-hat-necklace.webp'),
     require('@/assets/garden/critters/maltese-looks/run-hat-necklace.webp')),
   cape: malteseCape(require('@/assets/garden/critters/maltese-looks/walk-cape.webp'), require('@/assets/garden/critters/maltese-looks/sit-cape.webp'),
@@ -129,7 +144,7 @@ const ART: Record<CritterId, { source: number; frames?: Frames; w: number; h: nu
   // out of a swirl of petals and silk ribbons (oil-motion, 2026-11-23, ending on the sit sheet's
   // last frame; ~/dev/petalpal-motion/silktail/arrive, scripts/critters/pack-arrival.py).
   silktail: { source: require('@/assets/garden/spirits/silktail-run.webp'), w: 240, h: 180,
-    frames: { columns: 8, count: 47, ground: 167, loop: 394, trail: require('@/assets/garden/spirits/silktail-petal.webp'),
+    frames: { columns: 8, count: 47, ground: 167, loop: 394, trail: { silk: require('@/assets/garden/spirits/silktail-silk.webp'), bloom: require('@/assets/garden/spirits/silktail-bloom.webp') },
       arrive: { source: require('@/assets/garden/spirits/silktail-arrive.webp'), count: 62 },
       rest: { source: require('@/assets/garden/spirits/silktail-sit.webp'), count: 62, rise: 24, always: true } } },
 };
@@ -199,7 +214,7 @@ function comeOut(key: number, id: 'puppy' | 'maltese', now: number): Visit {
 
 // The Silktail Fox comes a few seconds after the Garden opens on its days (`fox`, silktailDays.ts).
 const FOX_DELAY_MS = 6000;
-const NO_LOAD_STORE: GardenLoadStore = { publishLandsLoaded() {}, publishWater() {}, reportFailure() {}, subscribe: () => () => {}, getState: () => ({ landsLoaded: 1, landsTotal: 1, water: 'ready', failures: [] }) };
+const NO_LOAD_STORE: GardenLoadStore = { publishLandsLoaded() {}, publishWater() {}, reportFailure() {}, publishWarmed() {}, subscribe: () => () => {}, getState: () => ({ landsLoaded: 1, landsTotal: 1, water: 'ready', failures: [], warmed: true }) };
 export default memo(function GardenCritters({ clock, active, pets, shelter = false, fox = null, onFoxArrive, loadStore }: { clock: SharedValue<number>; active: boolean; pets?: MutableRefObject<GardenPetsHandle | null>; shelter?: boolean;
   fox?: FoxReason | null; onFoxArrive?: (reason: FoxReason) => void; loadStore?: GardenLoadStore }) {
   const [visits, setVisits] = useState<Visit[]>([]);
@@ -597,7 +612,7 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
 
 export function Critter({ visit, clock, zoom = 1, look = 'bare', malteseLook }: { visit: Visit; clock: SharedValue<number>; zoom?: number; look?: PuppyLook; malteseLook?: MalteseLook }) {
   const art = ART[visit.id];
-  const image = useImage(visit.id === 'puppy' || visit.id === 'maltese' ? null : art.source);
+  const image = useGardenArt(visit.id === 'puppy' || visit.id === 'maltese' ? null : art.source);
   if (visit.id === 'puppy') return <Group transform={zoom === 1 ? undefined : [{ scale: zoom }]}><Puppy visit={visit} clock={clock} look={look} /></Group>;
   // The Maltese dresses like its friend (malteseLookOf).
   if (visit.id === 'maltese') return <Group transform={zoom === 1 ? undefined : [{ scale: zoom }]}>
@@ -648,7 +663,7 @@ function Maltese({ visit, clock, look }: { visit: Visit; clock: SharedValue<numb
 }
 
 function MalteseLookWalker({ visit, clock, look, fade, onReady }: { visit: Visit; clock: SharedValue<number>; look: MalteseLook; fade?: DerivedValue<number>; onReady?: () => void }) {
-  const sheet = useImage(MALTESE_LOOKS[look].source);
+  const sheet = useGardenArt(MALTESE_LOOKS[look].source);
   if (!sheet) return null;
   return <FrameWalker visit={visit} clock={clock} sheet={sheet} frames={MALTESE_LOOKS[look]} w={ART.maltese.w} h={ART.maltese.h} fade={fade} onReady={onReady}
     actions={MALTESE_ACTIONS[look]} />;
@@ -697,7 +712,7 @@ function Puppy({ visit, clock, look }: { visit: Visit; clock: SharedValue<number
 }
 
 function PuppyLookWalker({ visit, clock, look, phase, fade, onReady }: { visit: Visit; clock: SharedValue<number>; look: PuppyLook; phase: number; fade?: DerivedValue<number>; onReady?: () => void }) {
-  const sheet = useImage(PUPPY_LOOKS[look].source);
+  const sheet = useGardenArt(PUPPY_LOOKS[look].source);
   if (!sheet) return null;
   return <FrameWalker visit={visit} clock={clock} sheet={sheet} frames={PUPPY_LOOKS[look]} w={ART.puppy.w} h={ART.puppy.h} phase={phase} fade={fade} onReady={onReady}
     actions={PUPPY_ACTIONS[look]} />;
@@ -706,7 +721,7 @@ function PuppyLookWalker({ visit, clock, look, phase, fade, onReady }: { visit: 
 // Which cell of its sheets a walker shows now: `frame` of its walk (or its run while `running`), or,
 // where they are 0 or more, of its rest and arrival sheets; `actionShown`, how much of its eating or
 // patting clip shows over the sitting frame.
-export function useWalkerCells(visit: Visit, clock: SharedValue<number>, frames: Frames, { phase = 0, reduced, actions }: { phase?: number; reduced: boolean; actions?: Record<PuppyAction, ActionFrames> }) {
+export function useWalkerCells(visit: Visit, clock: SharedValue<number>, frames: Frames, { phase = 0, reduced, actions }: { phase?: number; reduced: boolean; actions?: PetActions }) {
   const running = Boolean((visit.chase || visit.running) && frames.run);
   const stride = running ? frames.run! : frames;
   const frame = useDerivedValue(() => {
@@ -754,7 +769,7 @@ export function useWalkerCells(visit: Visit, clock: SharedValue<number>, frames:
 // frame and carries on from it.
 // `phase`: a fraction of the stride to start the walk from; `fade`: drawn fading out over another
 // look (no shadow of its own then); `onReady`: told once all its sheets are in.
-function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onReady, actions }: { visit: Visit; clock: SharedValue<number>; sheet: SkImage; frames: Frames; w: number; h: number; phase?: number; fade?: DerivedValue<number>; onReady?: () => void; actions?: Record<PuppyAction, ActionFrames> }) {
+function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onReady, actions }: { visit: Visit; clock: SharedValue<number>; sheet: SkImage; frames: Frames; w: number; h: number; phase?: number; fade?: DerivedValue<number>; onReady?: () => void; actions?: PetActions }) {
   const spec = CRITTERS[visit.id];
   const reduced = useReducedMotion();
   const scale = spec.size / Math.max(w, h);
@@ -766,11 +781,11 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
       { translateX: -w / 2 }, { translateY: -frames.ground }];
   }, [visit, scale, w, frames]);
   const { running, frame, arriveFrame, restFrame, actionShown } = useWalkerCells(visit, clock, frames, { phase, reduced: !!reduced, actions });
-  const runSheet = useImage(frames.run?.source ?? null);
+  const runSheet = useGardenArt(frames.run?.source ?? null);
   // Resting between legs (with a rest sheet): settling down, sitting, then getting up again; or,
   // getting up only (`rising`, before a chase).
-  const restSheet = useImage(frames.rest?.source ?? null);
-  const arriveSheet = useImage(frames.arrive?.source ?? null);
+  const restSheet = useGardenArt(frames.rest?.source ?? null);
+  const arriveSheet = useGardenArt(frames.arrive?.source ?? null);
   const loaded = (!frames.run || !!runSheet) && (!frames.rest || !!restSheet) && (!frames.arrive || !!arriveSheet);
   useEffect(() => { if (loaded) onReady?.(); }, [loaded, onReady]);
   const walkOpacity = useDerivedValue(() => (restFrame.value < 0 && arriveFrame.value < 0 ? 1 : 0), [restFrame, arriveFrame]);
@@ -799,14 +814,13 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
         </Oval>
       </SoftSprite>
     </Group>}
-    {frames.trail ? <PetalTrail visit={visit} clock={clock} source={frames.trail} reduced={!!reduced} /> : null}
+    {frames.trail ? <FoxTrail visit={visit} clock={clock} art={frames.trail} reduced={!!reduced} /> : null}
     <Group transform={transform}>
       <Group opacity={walkOpacity}>{running && runSheet
-        ? (frames.run!.cell ? <Group transform={[{ translateX: frames.run!.cell.x }, { translateY: frames.run!.cell.y }, { scale: 0.9986 }]}>
-            <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={395} h={237} /></Group>
-          : <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={w} h={h} />)
+        ? <InCell cell={frames.run!.cell} w={w} h={h} draw={(cw, ch) => <SheetFrame sheet={runSheet} frame={frame} columns={frames.run!.columns} count={frames.run!.count} w={cw} h={ch} />} />
         : <SheetFrame sheet={sheet} frame={frame} columns={frames.columns} count={frames.count} w={w} h={h} />}</Group>
-      {restSheet && frames.rest ? <Group opacity={restOpacity}><SheetFrame sheet={restSheet} frame={restCell} columns={frames.columns} count={frames.rest.count} w={w} h={h} /></Group> : null}
+      {restSheet && frames.rest ? <Group opacity={restOpacity}><InCell cell={frames.rest.cell} w={w} h={h}
+        draw={(cw, ch) => <SheetFrame sheet={restSheet} frame={restCell} columns={frames.columns} count={frames.rest!.count} w={cw} h={ch} />} /></Group> : null}
       {arriveSheet && frames.arrive && visit.arrive ? <Group opacity={arriveOpacity}><SheetFrame sheet={arriveSheet} frame={arriveCell} columns={frames.columns} count={frames.arrive.count} w={w} h={h} /></Group> : null}
       {actions ? (['eat', 'pat'] as const).map(kind => <ActionClip key={kind} kind={kind} spec={actions[kind]} visit={visit} clock={clock} shown={actionShown} w={w} ground={frames.ground} />) : null}
     </Group>
@@ -861,7 +875,7 @@ const PAIR_SCENES: Record<SceneKind, { source: number; columns: number; count: n
 const SCENE_FPS = 12;
 export function PairSceneClip({ scene, clock }: { scene: Scene; clock: SharedValue<number> }) {
   const spec = PAIR_SCENES[scene.kind];
-  const sheet = useImage(spec.source);
+  const sheet = useGardenArt(spec.source);
   const frame = useDerivedValue(() => Math.max(0, Math.min(spec.count - 1, Math.floor((clock.value - scene.start) * SCENE_FPS))), [scene, spec]);
   const opacity = useDerivedValue(() => sceneShown(scene, clock.value), [scene]);
   const transform = useMemo(() => [{ translateX: scene.x }, { translateY: scene.y }, { scaleX: scene.dir * spec.k }, { scaleY: spec.k },
@@ -870,55 +884,95 @@ export function PairSceneClip({ scene, clock }: { scene: Scene; clock: SharedVal
   return <Group opacity={opacity} transform={transform}><SheetFrame sheet={sheet} frame={frame} columns={spec.columns} count={spec.count} w={spec.w} h={spec.h} /></Group>;
 }
 
+// A sheet cut in its own cells, laid where they belong on the walk's. (The first gallops were cut 395.4 wide and packed at 395.)
+function InCell({ cell, w, h, draw }: { cell?: OwnCell; w: number; h: number; draw: (w: number, h: number) => ReactNode }) {
+  if (!cell) return draw(w, h);
+  return <Group transform={[{ translateX: cell.x }, { translateY: cell.y }, { scale: cell.w === 395.4 ? 0.9986 : 1 }]}>{draw(Math.floor(cell.w), Math.floor(cell.h))}</Group>;
+}
 const ACTION_FADE = 0.2;
+const CORNER = { x: 0, y: 0, width: 1, height: 1 };
 // One painted action clip, placed so its puppy lies on the walker's (its centre and paws on the
 // walker's cell centre and ground row); drawn only while that action plays.
 function ActionClip({ kind, spec, visit, clock, shown, w, ground }: { kind: PuppyAction; spec: ActionFrames; visit: Visit; clock: SharedValue<number>; shown: DerivedValue<number>; w: number; ground: number }) {
   const playing = visit.action?.kind === kind;
   // Loaded once the ring menu is open (the puppy held), so the clip is in when Feed or Pat is chosen.
-  const sheet = useImage(visit.held ? spec.source : null);
+  const sheet = useClipArt(visit.held ? spec.source : null);
+  // Its first painting sends the whole sheet to the graphics card, which can cost a few frames: done unseen while the pet
+  // sits and the menu is still, one sheet after the other, so the clip itself starts without a hitch.
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (!sheet) return;
+    const timer = setTimeout(() => setSent(true), kind === 'eat' ? 900 : 1300);
+    return () => { clearTimeout(timer); setSent(false); };
+  }, [sheet, kind]);
   const frame = useDerivedValue(() => {
     const start = visit.action?.start ?? 0;
     return Math.max(0, Math.min(spec.count - 1, Math.floor((clock.value - start) * ACTION_FPS)));
   }, [visit, spec]);
   const opacity = useDerivedValue(() => (playing ? shown.value : 0), [playing, shown]);
-  if (!playing || !sheet) return null;
-  return <Group opacity={opacity} transform={[{ translateX: w / 2 - spec.anchorX }, { translateY: ground - spec.ground }]}>
+  if (!sheet || !playing && !sent) return null;
+  // (Not playing: one empty corner of a cell, all but clear.)
+  return <Group opacity={playing ? opacity : 0.01} clip={playing ? undefined : CORNER} transform={[{ translateX: w / 2 - spec.anchorX }, { translateY: ground - spec.ground }]}>
     <SheetFrame sheet={sheet} frame={frame} columns={spec.columns} count={spec.count} w={spec.w} h={spec.h} />
   </Group>;
 }
 
-// Petals shed behind a running spirit: one every SPACING units of ground it covers, each let go at
-// its tail and drifting down and back as it fades. Each petal's age comes from when the runner
-// passed that spot (its pace is steady), so petals keep drifting and fading after it stops.
-const PETALS = 18, SPACING = 20, PETAL_LIFE = 1.8, PETAL_SIZE = 15;
-function PetalTrail({ visit, clock, source, reduced }: { visit: Visit; clock: SharedValue<number>; source: number; reduced: boolean }) {
-  const petal = useImage(source);
-  if (!petal || reduced) return null;
-  return <>{Array.from({ length: PETALS }, (_, i) => <Petal key={i} index={i} visit={visit} clock={clock} petal={petal} />)}</>;
+// What the Silktail Fox trails behind it (foxTrail.ts): its silk, one mesh, and everything it lets go,
+// one Atlas. A leg's trail outlives the leg: it is drawn back in and falls while the fox sits down
+// for the next one, so the leg before is kept until this one sets off.
+type TrailArt = { silk: number; bloom: number };
+function FoxTrail({ visit, clock, art, reduced }: { visit: Visit; clock: SharedValue<number>; art: TrailArt; reduced: boolean }) {
+  const [legs, setLegs] = useState<{ visit: Visit; before?: Visit }>({ visit });
+  // (The same leg may come again as a new object: it is still the same leg.)
+  if (legs.visit !== visit) setLegs({ visit, before: legs.visit.start === visit.start ? legs.before : legs.visit });
+  const { before } = legs;
+  const [shown, setShown] = useState<Visit | null>(null);
+  useEffect(() => {
+    let timer = setTimeout(function look() {
+      const now = clock.value;
+      setShown(trailShows(visit, now, Infinity) ? visit : before && trailShows(before, now, visit.start) ? before : null);
+      timer = setTimeout(look, 250);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visit, before, clock]);
+  const silk = useGardenArt(reduced ? null : art.silk), bloom = useGardenArt(reduced ? null : art.bloom);
+  if (!silk || !bloom || reduced || !shown) return null;
+  return <TrailOf leg={shown} until={shown === visit ? Infinity : visit.start} clock={clock} silk={silk} bloom={bloom} />;
 }
 
-function Petal({ index, visit, clock, petal }: { index: number; visit: Visit; clock: SharedValue<number>; petal: SkImage }) {
-  const size = CRITTERS[visit.id].size;
-  const state = useDerivedValue(() => {
-    const now = clock.value, moved = visitDistance(visit, now);
-    const at = (Math.floor(moved / SPACING) - index) * SPACING;
-    const age = now - (visit.start + visit.lead + at / visit.speed);
-    if (at < 0 || age < 0 || age > PETAL_LIFE) return { x: 0, y: 0, o: 0, r: 0 };
-    const p = pointAlong(visit.path, at), back = p.dx < 0 ? 1 : -1;
-    // Let go from the tail (behind and a little up), then drift back, down and sideways.
-    const x = p.x + back * (size * 0.42 + age * 16) + Math.sin(age * 4 + index) * 5;
-    const y = p.y - size * 0.32 + age * age * 14 + age * 8;
-    const o = Math.min(1, age / 0.15) * (1 - age / PETAL_LIFE);
-    return { x, y, o, r: age * 2.2 + index * 0.9 };
-  }, [visit, index, size]);
-  const opacity = useDerivedValue(() => state.value.o, [state]);
-  const transform = useDerivedValue(() => [{ translateX: state.value.x }, { translateY: state.value.y }, { rotate: state.value.r },
-    { translateX: -PETAL_SIZE / 2 }, { translateY: -PETAL_SIZE / 2 }], [state]);
-  return <Group opacity={opacity} transform={transform}>
-    <Image image={petal} x={0} y={0} width={PETAL_SIZE} height={PETAL_SIZE} fit="fill" />
+function TrailOf({ leg, until, clock, silk, bloom }: { leg: Visit; until: number; clock: SharedValue<number>; silk: SkImage; bloom: SkImage }) {
+  const state = useDerivedValue(() => trailState(leg, clock.value, until), [leg, until]);
+  const mesh = useDerivedValue(() => ribbonMesh(leg.path, state.value.moved, state.value.left, clock.value), [leg, state]);
+  const points = useDerivedValue(() => mesh.value.points, [mesh]);
+  const textures = useDerivedValue(() => mesh.value.textures, [mesh]);
+  const silkOpacity = useDerivedValue(() => state.value.silk, [state]);
+  const blooms = useDerivedValue(() => {
+    const now = clock.value, all: Bloom[] = [];
+    for (let i = 0; i < BLOOMS; i++) all.push(trailBloom(leg, state.value.moved, now, i));
+    return all;
+  }, [leg, state]);
+  const cells = useRectBuffer(BLOOMS, (cell, i) => {
+    'worklet';
+    cell.setXYWH((blooms.value[i]?.kind ?? 0) * BLOOM_CELL, 0, BLOOM_CELL, BLOOM_CELL);
+  });
+  const places = useRSXformBuffer(BLOOMS, (place, i) => {
+    'worklet';
+    const b = blooms.value[i];
+    if (!b) return;
+    const k = b.size / BLOOM_CELL, cos = Math.cos(b.angle) * k, sin = Math.sin(b.angle) * k, half = BLOOM_CELL / 2;
+    place.set(cos, sin, b.x - (cos - sin) * half, b.y - (sin + cos) * half);
+  });
+  const colors = useDerivedValue(() => blooms.value.map(b => [1, 1, 1, b.alpha]), [blooms]);
+  return <Group>
+    <Group opacity={silkOpacity}>
+      <Vertices vertices={points} textures={textures} indices={RIBBON_TRIANGLES}>
+        <ImageShader image={silk} tx="repeat" ty="clamp" sampling={TRAIL_SAMPLING} />
+      </Vertices>
+    </Group>
+    <Atlas image={bloom} sprites={cells} transforms={places} colors={colors as never} colorBlendMode="modulate" sampling={TRAIL_SAMPLING} />
   </Group>;
 }
+const TRAIL_SAMPLING = { filter: FilterMode.Linear, mipmap: MipmapMode.None };
 
 function Flyer({ visit, clock, image }: { visit: Visit; clock: SharedValue<number>; image: SkImage }) {
   const art = ART[visit.id], spec = CRITTERS[visit.id];

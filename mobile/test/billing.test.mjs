@@ -59,9 +59,13 @@ test('the store: RevenueCat customer is the PetalPal account, a cancel is not an
 
 test('the sheet shows what Apple asks for: price per period, auto-renewal, restore, Terms and Privacy', () => {
   const sheet = source('components/features/VipMembership.tsx');
-  for (const text of ['renews automatically', 'cancel at least 24 hours', 'Apple ID', 'Restore purchases', 'Terms of Use', 'Privacy Policy', 'per month', '每月', '自动续订', '恢复购买']) {
+  for (const text of ['renews automatically', 'cancel at least 24 hours', 'STORE.id', 'Restore purchases', 'Terms of Use', 'Privacy Policy', 'per month', '每月', '自动续订', '恢复购买']) {
     assert.ok(sheet.includes(text), text);
   }
+  const { storeNames } = service(async () => null).billing;
+  assert.deepEqual([storeNames('ios').id, storeNames('ios').account], ['Apple ID', 'App Store']);
+  assert.deepEqual([storeNames('android').id, storeNames('android').account], ['Google account', 'Google Play'], 'each store names only itself');
+  assert.ok(!/Apple ID|'[^'\n]*App Store/.test(sheet.slice(sheet.indexOf('const EN'), sheet.indexOf('const dateText'))), 'no store is written into the copy');
   assert.match(sheet, /EXPO_PUBLIC_TERMS_URL/);
   assert.match(sheet, /EXPO_PUBLIC_PRIVACY_POLICY_URL/);
   // Prices come from the store only (plan.price), never a number written in the app.

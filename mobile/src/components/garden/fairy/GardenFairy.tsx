@@ -5,7 +5,8 @@ import { FairyNavigation, type FairyState } from './FairyNavigation';
 import SwingFlightOcclusion from './SwingFlightOcclusion';
 import FlyingFairy from './FlyingFairy';
 import { SWING_APPROACH } from './swingDestination';
-import { Circle, Group, Image, Path, useImage } from '@shopify/react-native-skia';
+import { Circle, Group, Image, Path } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { WALK_NETWORK, WALK_START, WALK_FRAMES, WALK_IDLE, walkFrame, type Point } from './walkNetwork';
@@ -27,7 +28,7 @@ const RETARGET_MS=450,RETARGET_FLYING_MS=900,TURN_MS=140;
 const polyline=(points:Point[])=>points.map((p,i)=>`${i?'L':'M'}${p.x},${p.y}`).join(' ');
 const networkPath=WALK_NETWORK.edges.map(e=>polyline([WALK_NETWORK.nodes[e.a],WALK_NETWORK.nodes[e.b]])).join(' ');
 function WalkSprite({frame}:{frame:SharedValue<number>}) {
-  const standing=useImage(STANDING),walking=useImage(WALKING);
+  const standing=useGardenArt(STANDING),walking=useGardenArt(WALKING);
   const standingOpacity=useDerivedValue(()=>frame.value===WALK_IDLE?1:0);
   const walkingOpacity=useDerivedValue(()=>frame.value===WALK_IDLE?0:1);
   const cell=useDerivedValue(()=>Math.max(0,frame.value));

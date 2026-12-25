@@ -1,5 +1,6 @@
 import { FilterMode, MipmapMode, Skia, TileMode, type SkImage, type SkRuntimeEffect } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
+import type { MakeOffscreen } from '../gardenStaticRuns';
 import { useUIThreadImages } from '../rendering/uiThreadImages';
 import { RESTING_WATER_BOUNDS, RESTING_WATER_SCALE } from './waterFieldShaders';
 
@@ -12,13 +13,13 @@ export function useRestingWater(effect: SkRuntimeEffect | null, count: number, f
     // Made here: Skia.Matrix cannot be called from this worklet.
     const fill = (image: SkImage) => Skia.Matrix().scale(2400 / image.width(), 1800 / image.height());
     const firstFill = fill(first), secondFill = fill(second);
-    return () => {
+    return (offscreen?: MakeOffscreen) => {
       'worklet';
       const maps = [first.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None, firstFill),
         second.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Linear, MipmapMode.None, secondFill)];
       const pages: SkImage[] = [];
       for (let page = 0; page < count; page++) {
-        const surface = Skia.Surface.MakeOffscreen(width * scale, height * scale);
+        const surface = offscreen ? offscreen(width * scale, height * scale) : Skia.Surface.MakeOffscreen(width * scale, height * scale);
         if (!surface) { pages.forEach(made => made.dispose()); return null; }
         const canvas = surface.getCanvas(), paint = Skia.Paint();
         canvas.scale(scale, scale);

@@ -1,4 +1,5 @@
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { memo, useEffect, useRef, useState } from 'react';
 import { useDerivedValue, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 import { isOnMonthLawn } from '../fairy/gardenGround';
@@ -42,7 +43,7 @@ export default memo(function Butterfly({ clock, active }: { clock: SharedValue<n
     schedule((8 + Math.random() * 15) * 1000);
     return () => clearTimeout(timer);
   }, [active, reduced, clock]);
-  const image = useImage(ART);
+  const image = useGardenArt(ART);
   const transform = useDerivedValue(() => {
     const t = clock.value, pose = flutterPose(flutter, t);
     // Resting: wings slowly open and close; flying: a quick flap, a little drift.

@@ -156,6 +156,7 @@ import {
   PASSWORD_RULE, spendPasswordTime, usernameProblem, validNewPassword, verifyPassword
 } from "./lib/accounts.js";
 import { deleteFirebaseUser } from "./lib/firebase-admin.js";
+import { endSessions } from "./lib/session-ender.js";
 import { firebaseRelay } from "./lib/firebase-relay.js";
 import { verifyFirebaseIdToken, findFirebaseUserByEmail } from './lib/firebase-admin.js';
 import { createNativeSecurityHarnessBridge, nativeSecurityHarnessRouter, assertNativeTestDeletion } from './lib/native-security-harness.js';
@@ -185,7 +186,7 @@ import { finishTea, startTea, TeaError, teaState } from "./lib/fairy-tea.js";
 import { cancelGathering, createGathering, GatheringError, gardenVisitorLimit, listGatherings, respondToGathering } from "./lib/gatherings.js";
 import { choosePersona, PersonaError, personaSummary } from "./lib/fairy-persona.js";
 import { createFeedback, FeedbackError, listFeedback, updateFeedback } from "./lib/app-feedback.js";
-import { billingPlans, billingSummary, dailyFlowerLimitFor, revenueCatWebhookAuthorized, syncEntitlement, webhookUserIds } from "./lib/billing.js";
+import { billingPlans, billingSummary, dailyFlowerLimitFor, deleteRevenueCatSubscriber, revenueCatWebhookAuthorized, syncEntitlement, webhookUserIds } from "./lib/billing.js";
 import { FlowerPlacementError, plantFlowerOnce } from "./lib/flower-placement.js";
 import { isBetaTester } from "./lib/beta-cohort.js";
 import { installAppConfig, featurePaused } from "./lib/app-config.js";
@@ -241,6 +242,13 @@ const staffHealthRateLimit = rateLimit({
   windowMs: 60 * 1000, limit: 30, standardHeaders: false, legacyHeaders: false, validate: false,
   keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
   handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Wait a moment, then try again.", code: "RATE_LIMITED" })
+});
+// Replacing a password: failed attempts per signed-in account, the same bound as passwordChangeRateLimit, in
+// express-rate-limit as well as the app's own limiter so code scanning sees the route is limited.
+const passwordReplaceRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10, skipSuccessfulRequests: true, standardHeaders: false, legacyHeaders: false, validate: false,
+  keyGenerator: req => req.auth?.userId || ipKeyGenerator(req.ip || ""),
+  handler: (_req, res) => res.status(429).set("Cache-Control", "no-store").json({ error: "Too many requests. Try again later." })
 });
 const { admission: admissionRateLimit, general: generalRateLimit, auth: authRateLimit, authAccount: authAccountRateLimit, ai: aiRateLimit, newAccount: newAccountRateLimit, passwordLogin: passwordLoginRateLimit, passwordChange: passwordChangeRateLimit } = rateLimiters();
 
@@ -1313,10 +1321,12 @@ app.get("/auth/recovery", async (req, res) => {
 });
 
 // Replacing a password takes the old one, or a sign-in with the connected email just now (how a forgotten one is reset).
-app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyFields(["password", "currentPassword"]), async (req, res) => {
+// `endOtherSessions` (apps from 1.0.2 on): whoever still holds the old password's sign-in is signed out everywhere, and
+// this device carries on with the returned token. An older app cannot use that token, so for it nothing else changes.
+app.put("/auth/password", authRateLimit, passwordChangeRateLimit, passwordReplaceRateLimit, allowBodyFields(["password", "currentPassword", "endOtherSessions"]), async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    const { password, currentPassword } = req.body || {};
+    const { password, currentPassword, endOtherSessions } = req.body || {};
     if (!validNewPassword(password)) return res.status(400).json({ error: PASSWORD_RULE, code: "PASSWORD_INVALID" });
     const existing = await prisma.accountPassword.findUnique({ where: { userId: req.auth.userId }, select: { hash: true } });
     // The way back for a forgotten password: a sign-in just now with the account's email, and only a
@@ -1327,7 +1337,17 @@ app.put("/auth/password", authRateLimit, passwordChangeRateLimit, allowBodyField
     }
     const hash = await hashPassword(password);
     await prisma.accountPassword.upsert({ where: { userId: req.auth.userId }, update: { hash }, create: { userId: req.auth.userId, hash } });
-    return res.json({ hasPassword: true });
+    if (!existing || endOtherSessions !== true) return res.json({ hasPassword: true });
+    try {
+      // The token first: if it cannot be made, this device keeps its sign-in too.
+      const before = new Date(), signInToken = await issueFirebaseSignInToken(req.auth.firebaseUid);
+      await endSessions(req.auth.firebaseUid, before);
+      return res.json({ hasPassword: true, signInToken });
+    } catch (error) {
+      // The new password is saved either way; only the other sign-ins stay until they are ended by hand.
+      logServerError("PUT /auth/password end sessions error", error);
+      return res.json({ hasPassword: true });
+    }
   } catch (error) {
     logServerError("PUT /auth/password error", error);
     return res.status(500).json({ error: "Unable to save your password" });
@@ -4593,6 +4613,8 @@ app.delete("/users/:id", passwordChangeRateLimit, accountDeletionRateLimit, asyn
         { userId:id, firebaseUid:req.auth.firebaseUid }, firebaseUserDeleter));
       res.status(deletion.success ? 200 : 202).json(deletion);
       if (!deletion.success) return;
+      // The purchase record kept by RevenueCat goes too (it holds the account id, never entries).
+      void deleteRevenueCatSubscriber(id).catch(error => logServerError("RevenueCat record deletion error", error));
       try {
         await createAuditEvent({ eventType: "ACCOUNT_DELETION_COMPLETED", outcome: "COMPLETED", correlationId: req.requestId, actorUserId: req.auth.userId, targetClass: "account", targetSafeId: id, actionCode: "ACCOUNT_DELETION" });
       } catch {

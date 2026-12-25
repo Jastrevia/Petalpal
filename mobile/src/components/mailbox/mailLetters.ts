@@ -4,6 +4,8 @@ import type { Letter } from './types';
 // letter, when, and what gift it holds). Written as the PetalPal team, never pushy: no streaks, no
 // "don't miss out". Chinese copy calls the fairy 小花仙 PPL.
 export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern' | 'dragon-boat' | 'qixi' | 'mid-autumn' | 'christmas';
+export type HolidayTask = 'check-in' | 'feed' | 'journal' | 'event';
+export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'journal', 'event'];
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
 export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[] };
 /** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
@@ -12,6 +14,8 @@ export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
   granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[] } | null;
   holiday?: HolidayId; year?: number; details?: MailDetails;
+  /** A holiday letter whose pieces are earned: what was done in the holiday's week, until they are given. */
+  tasks?: { done: HolidayTask[]; needed: number; until: string; open: boolean };
 }
 type Words = Pick<Letter, 'sender' | 'subject' | 'snippet' | 'headline' | 'body' | 'signoff' | 'signature' | 'footerQuote' | 'postmarkText'>;
 type Look = Pick<Letter, 'category' | 'botanicalIcon' | 'paperTone' | 'illustrationType' | 'estimatedHeight'>;
@@ -24,7 +28,7 @@ const LOOK: Record<string, Look> = {
   'mail-welcome-5': { category: 'invitation', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 600 },
   // Holiday letters (one per holiday each year; the year is not part of these keys).
   'mail-holiday-new-year': { category: 'seasonal', botanicalIcon: 'crocus', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 580 },
-  'mail-holiday-valentines': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 580 },
+  'mail-holiday-valentines': { category: 'seasonal', botanicalIcon: 'chamomile', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
   'mail-holiday-spring-festival': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
   'mail-holiday-lantern': { category: 'seasonal', botanicalIcon: 'bellflower', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 580 },
   'mail-holiday-dragon-boat': { category: 'seasonal', botanicalIcon: 'sprig', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 580 },
@@ -65,10 +69,9 @@ const ART: Record<string, number> = {
   'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
 
-// The dogs' Spring Festival and Mid-Autumn pieces cannot be worn yet: each needs its own painting of the
-// dog dressed. The Christmas pair can (holidayArt.ts `wearable`).
-const PIECES_EN = 'For the dogs there is a new holiday piece each. They cannot wear them just yet: we are still painting how they look dressed. Until then the pieces wait in your Holiday album, in Collection.';
-const PIECES_ZH = '还有给两只狗狗的节日新衣，一只一件。它们暂时还穿不上：穿上的样子我们还在画。在那之前，衣服先收在「收藏」里的节日纪念册。';
+// Every holiday's pieces can be worn (holidayArt.ts `wearable`).
+const piecesEn = (what: string) => `For the dogs there is ${what}. Any three of the four small things below, whenever you like this week, and it is theirs. To put it on, tap a dog in the Garden, then Dress up, Holiday.`;
+const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。这一周里，下面四件小事随意做三件，礼物就是它们的了。在花园里点一下狗狗，选「换装」，再选「节日」就能穿上。`;
 const WEAR_EN = 'There is something for the dogs too: a gold star on a red ribbon for the golden puppy, and a gold bell to match for the Maltese. To put them on, tap a dog in the Garden, then Dress up, Holiday. After dark they glow, so you can find the dogs at night.';
 const WEAR_ZH = '还有给两只狗狗的礼物：小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛。在花园里点一下狗狗，选「换装」，再选「节日」就能戴上。天黑以后它们会发光，晚上也能看清狗狗在哪儿。';
 
@@ -117,12 +120,12 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-valentines': { ...TEAM_EN, sender: 'The PetalPal team', subject: "For Valentine's Day",
       snippet: 'A day for the people we love, you included…', headline: "Happy Valentine's Day.",
       body: "Today is for the people you love, and that includes you. Whether today feels warm or a little lonely, both are welcome in the garden.\n\n"
-        + "Inside is a Valentine's stamp for your Holiday album, and a few treats for the dogs.",
+        + "Inside is a Valentine's stamp for your Holiday album and a few treats. " + piecesEn('a small rose garland each, a matching pair'),
       footerQuote: 'SMALL CARE. A BRIGHTER WORLD.' },
     'mail-holiday-spring-festival': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Happy Lunar New Year',
       snippet: 'Red lanterns, plum blossom, and something for the dogs…', headline: 'Happy Lunar New Year.',
       body: 'Wherever you are spending the new year, at a full table or far from home, we hope it finds you well.\n\n'
-        + 'Inside is a Spring Festival stamp for your Holiday album and a few treats. ' + PIECES_EN,
+        + 'Inside is a Spring Festival stamp for your Holiday album and a few treats. ' + piecesEn('a red brocade cape each, with gold clouds, plum blossom and a white fur trim'),
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
     'mail-holiday-lantern': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'The Lantern Festival',
       snippet: 'The first full moon of the year…', headline: 'Happy Lantern Festival.',
@@ -143,7 +146,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-mid-autumn': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Happy Mid-Autumn Festival',
       snippet: 'The roundest moon of the year…', headline: 'Happy Mid-Autumn Festival.',
       body: 'The same moon is over everyone tonight, however far apart. We hope you get to look up at it for a moment.\n\n'
-        + 'Inside is a Mid-Autumn stamp for your Holiday album and a few treats. ' + PIECES_EN,
+        + 'Inside is a Mid-Autumn stamp for your Holiday album and a few treats. ' + piecesEn('a mooncake hair clip each, blue for the golden puppy and pink for the Maltese, with a jade rabbit in the moon'),
       footerQuote: 'EVERY DAY BECOMES PART OF YOUR GARDEN' },
     'mail-holiday-christmas': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Merry Christmas',
       snippet: 'A candle, some snow, and something for the dogs…', headline: 'Merry Christmas.',
@@ -231,12 +234,12 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-valentines': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '情人节快乐',
       snippet: '今天属于你爱的人，也属于你自己……', headline: '情人节快乐。',
       body: '今天属于你爱的人，也包括你自己。今天是温暖也好，有一点孤单也好，花园都欢迎。\n\n'
-        + '信里有一枚情人节邮票，放进你的节日纪念册，还有几份狗狗点心。',
+        + '信里有一枚情人节邮票，放进你的节日纪念册，还有几份狗狗点心。' + piecesZh('一只一条玫瑰小花环，正好是一对'),
       footerQuote: '小小照料，世界更亮。' },
     'mail-holiday-spring-festival': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '春节快乐',
       snippet: '红灯笼、梅花，还有给狗狗的礼物……', headline: '春节快乐。',
       body: '不管你今年在哪里过年，是一桌热闹，还是远在他乡，都希望新的一年待你温柔。\n\n'
-        + '信里有一枚春节邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+        + '信里有一枚春节邮票，放进你的节日纪念册，还有几份狗狗点心。' + piecesZh('一只一件大红锦披风，绣着金色祥云和梅花，镶着白毛边'),
       footerQuote: '慢慢生长，一天一天来。' },
     'mail-holiday-lantern': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '元宵节快乐',
       snippet: '一年里的第一个满月……', headline: '元宵节快乐。',
@@ -256,7 +259,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-mid-autumn': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '中秋快乐',
       snippet: '一年里最圆的月亮……', headline: '中秋快乐。',
       body: '今晚，不管隔得多远，大家头顶都是同一个月亮。希望你能抬头看它一会儿。\n\n'
-        + '信里有一枚中秋邮票，放进你的节日纪念册，还有几份狗狗点心。' + PIECES_ZH,
+        + '信里有一枚中秋邮票，放进你的节日纪念册，还有几份狗狗点心。' + piecesZh('一只一枚月饼发夹，小金毛是蓝色的，马尔济斯是粉色的，月牙里还坐着一只玉兔'),
       footerQuote: '每一天，都会成为你花园的一部分。' },
     'mail-holiday-christmas': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '圣诞快乐',
       snippet: '一支蜡烛，一点雪，还有给狗狗的礼物……', headline: '圣诞快乐。',
@@ -311,13 +314,21 @@ export const MAIL_GIFT_COPY = {
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
     piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them',
-    wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday' },
+    wearable: 'To wear: tap a dog in the Garden, then Dress up, Holiday',
+    tasksTitle: (done: number, needed: number, until: string) => `For the outfits: any ${needed} by ${until} (${done} / ${needed})`,
+    tasksReady: 'All done. The outfits are ready.', tasksOver: "This week is over. The outfits come again with next year's letter.", claimOutfits: 'Claim outfits', taskDone: 'done',
+    tasks: { 'check-in': 'Check in with PPL', feed: 'Feed a dog', journal: 'Write a journal page', event: 'Save an Event' },
+    day: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
     piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上',
-    wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上' },
+    wearable: '在花园点一下狗狗，选「换装」，再选「节日」就能戴上',
+    tasksTitle: (done: number, needed: number, until: string) => `领新衣：到${until}为止，任选 ${needed} 件（${done} / ${needed}）`,
+    tasksReady: '都做好了，新衣可以领了。', tasksOver: '这一周过去了，明年的信会再带新衣来。', claimOutfits: '领取新衣', taskDone: '已完成',
+    tasks: { 'check-in': '和 PPL 签到', feed: '喂一次狗狗', journal: '写一页日记', event: '记一件事' },
+    day: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日` },
 };
 
 // A companion letter's sentence about the owner's own numbers, leaving out what is zero.

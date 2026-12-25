@@ -55,7 +55,9 @@ export function GardenWeatherSettings() {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) { if (live.current) setDenied(true); return; }
       const position = await Location.getLastKnownPositionAsync({ maxAge: 60 * 60 * 1000 })
-        ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest });
+        // A phone may never answer (indoors, or without Google's services): then it is a failure to try again, not a wait without end.
+        ?? await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest }),
+          new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('No position')), 20000); })]);
       // Rounded here too, so not even the request carries more than a rough place.
       const round = (value: number) => Math.round(value * 10) / 10;
       const answer = await saveWeatherLocation({ lat: round(position.coords.latitude), lon: round(position.coords.longitude) });

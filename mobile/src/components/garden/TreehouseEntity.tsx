@@ -1,4 +1,5 @@
-import { ColorMatrix, Group, Image, useImage } from '@shopify/react-native-skia';
+import { ColorMatrix, Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from './rendering/gardenArt';
 import { useCallback, useEffect, useState } from 'react';
 import { LOOKS, gardenWind } from './weather/gardenWeather';
 import {
@@ -95,7 +96,7 @@ function useProductionImage(source: number) {
   const onError = useCallback((reason: Error) => {
     if (__DEV__) setError(reason.message);
   }, []);
-  const image = useImage(source, onError);
+  const image = useGardenArt(source, onError);
   return { image, error };
 }
 

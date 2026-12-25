@@ -1,4 +1,5 @@
-import { Group, Image, useImage } from '@shopify/react-native-skia';
+import { Group, Image } from '@shopify/react-native-skia';
+import { useGardenArt } from '../rendering/gardenArt';
 import { SIGN_ANCHOR, SIGN_SIZE, type SignPlacement } from './signPlacement';
 const SOURCES = [
   require('@/assets/garden/month-signs/month-sign-01-jan.webp'),
@@ -15,7 +16,7 @@ const SOURCES = [
   require('@/assets/garden/month-signs/month-sign-12-dec.webp'),
  ];
 function Sign({placement:p}:{placement:SignPlacement}) {
-  const image=useImage(SOURCES[p.month-1]);const size=SIGN_SIZE*p.scale;
+  const image=useGardenArt(SOURCES[p.month-1]);const size=SIGN_SIZE*p.scale;
   return image?<Image image={image} x={p.x-size*SIGN_ANCHOR.x} y={p.y-size*SIGN_ANCHOR.y} width={size} height={size} fit="fill"/>:null;
 }
 export default function MonthlySignLayer({placements}:{placements:SignPlacement[]}) {

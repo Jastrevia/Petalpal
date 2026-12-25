@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
+import { deleteRevenueCatSubscriber,
   billingPlans, billingSummary, dailyFlowerLimitFor, entitlementFromSubscriber, localWeekStart, monthlyAiAllowed,
   reserveWeeklyAiTrial, releaseWeeklyAiTrial, revenueCatWebhookAuthorized, syncEntitlement, vipFrom, weeklyAiAccess, webhookUserIds
 } from "../../lib/billing.js";
@@ -195,4 +195,16 @@ test("the local week starts on Monday, by calendar date only", () => {
   assert.equal(localWeekStart("2026-11-22"), "2026-11-16"); // Sunday
   assert.equal(localWeekStart("2026-11-01"), "2026-10-26"); // Sunday of the fall-back weekend
   assert.equal(localWeekStart("2027-01-01"), "2026-12-28");
+});
+
+test("a deleted account's RevenueCat record is deleted, and only for a real account id", async () => {
+  const calls = [], env = { REVENUECAT_SECRET_API_KEY: "sk_test_secret_value" };
+  const answer = status => async (url, options) => { calls.push([url, options.method, options.headers.Authorization]); return { ok: status < 400, status }; };
+  assert.equal(await deleteRevenueCatSubscriber(USER, { env, fetchImpl: answer(200) }), true);
+  assert.deepEqual(calls, [[`https://api.revenuecat.com/v1/subscribers/${USER}`, "DELETE", "Bearer sk_test_secret_value"]]);
+  assert.equal(await deleteRevenueCatSubscriber(USER, { env, fetchImpl: answer(404) }), true, "nothing there is fine");
+  await assert.rejects(deleteRevenueCatSubscriber(USER, { env, fetchImpl: answer(500) }), { code: "BILLING_PROVIDER_FAILED" });
+  assert.equal(await deleteRevenueCatSubscriber(USER, { env: {}, fetchImpl: answer(200) }), false);
+  assert.equal(await deleteRevenueCatSubscriber("../v2/projects", { env, fetchImpl: answer(200) }), false);
+  assert.equal(calls.length, 3);
 });

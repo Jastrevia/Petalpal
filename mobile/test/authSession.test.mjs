@@ -212,6 +212,15 @@ test('A name or PP number signs in through the server; an email through Firebase
   assert.equal(state.phase, 'signedOut'); assert.match(state.error, /isn’t verified/);
   assert.equal(u.requests.some(r => r.path === '/auth/password'), false);
 });
+test('Replacing a password asks for every other device to be signed out, and this one signs in again with what comes back', async () => {
+  const s = setup(); let state = await s.ready();
+  await state.login('Bloom', 'synthetic password'); state = await s.hooks.flush();
+  s.setHandler(async () => response({ hasPassword: true, signInToken: 'pass-again' }));
+  await state.setPassword('another password 2', 'synthetic password'); state = await s.hooks.flush();
+  assert.deepEqual(JSON.parse(s.requests.findLast(r => r.path === '/auth/password').options.body),
+    { password: 'another password 2', currentPassword: 'synthetic password', endOtherSessions: true });
+  assert.equal(s.auth.currentUser.uid, 'pass-new', 'the fixture’s custom-token sign-in happened');
+});
 test('A wrong password shows the one failure message and signs nobody in', async () => {
   const s = setup(); let state = await s.ready();
   s.setHandler(async () => response({ error: 'Check your name or PP number and password, then try again.', code: 'LOGIN_FAILED' }, 400));

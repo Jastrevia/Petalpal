@@ -16,6 +16,7 @@ export interface GardenCameraApi {
   /** Counts the Garden putting its camera back to the whole view (its size settling, a new layout); a tour
    *  step that frames something frames it again when this changes. */
   resets: number;
-  /** Ease to a camera frame; resolves true when it arrived, false if interrupted. */
-  animateTo: (frame: CameraFrame, durationMs: number) => Promise<boolean>;
+  /** Ease to a camera frame; resolves true when it arrived, false if interrupted.
+   *  `brisk`: it sets off at once and settles slowly, for a move that answers a tap. */
+  animateTo: (frame: CameraFrame, durationMs: number, brisk?: boolean) => Promise<boolean>;
 }

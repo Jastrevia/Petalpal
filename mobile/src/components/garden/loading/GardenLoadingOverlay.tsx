@@ -18,7 +18,7 @@ export function GardenLoadingOverlay({ store, title }: { store: GardenLoadStore;
   const load = useGardenLoadState(store);
   // A phone held sideways has no room for the flower fact under the bar: it ran off the screen behind the bottom icons.
   const { compactHeight } = useLayoutClass();
-  const ready = load.water === 'ready' && load.landsLoaded >= load.landsTotal;
+  const ready = load.water === 'ready' && load.landsLoaded >= load.landsTotal && load.warmed;
   const [elapsed, setElapsed] = useState(0);
   // Ready, and the loading screen has faded: nothing left to cover.
   const [exited, setExited] = useState(false);
