@@ -776,3 +776,19 @@ test('a pet never turns see-through while a clip fades in or out over it', () =>
     assert.ok(covered > 0.93, `${shown.toFixed(2)}: ${covered.toFixed(2)}`);
   }
 });
+
+test('the pet menu can always be closed: its button is clear of the status bar and of the ring', () => {
+  const ring = load('../critters/petRing'), { width, height } = ring.CLOSE_SIZE;
+  // An Android phone held sideways and upright (its bar 45 high), an iPhone upright.
+  for (const [view, safeTop] of [[{ width: 800, height: 360 }, 45], [{ width: 360, height: 800 }, 45], [{ width: 393, height: 852 }, 59]]) {
+    for (const body of [40, 108]) for (let x = 120; x < view.width - 120; x += 40) for (let y = 60; y < view.height - 60; y += 40) {
+      const layout = ring.ringLayout({ x, y, body }, view), at = ring.closeSpot(layout, view, safeTop);
+      assert.ok(at.top >= safeTop && at.left >= 8 && at.left + width <= view.width - 8, `${x},${y}`);
+      for (let i = 0; i <= 6; i++) for (let j = 0; j <= 3; j++)
+        assert.equal(ring.ringSpot(layout, at.left + width * i / 6, at.top + height * j / 3), null, `${view.width}: ${x},${y}, side ${layout.side}`);
+    }
+  }
+  // Where there is room above, as on an iPhone held sideways, it stays there.
+  const layout = ring.ringLayout({ x: 400, y: 200, body: 108 }, { width: 844, height: 390 });
+  assert.ok(ring.closeSpot(layout, { width: 844, height: 390 }, 0).top < ring.ringPoint(layout, layout.outer, -1).y - 30);
+});

@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { leaveBook } from '@/components/opening/openingStage';
 import { StorybookOpening } from '@/components/opening/StorybookOpening';
+import SidewaysStatusBar from '@/components/SidewaysStatusBar';
 import AppTabs from '@/components/app-tabs';
 import { FeedbackDraftProvider, GlobalHelpFeedback } from '../components/feedback';
 import { WorldTimeProvider } from '@/components/garden/world-time';
@@ -49,7 +50,7 @@ export default function Layout() {
     const { OnboardingPreviewShell } = onboardingPreview;
     return <OnboardingPreviewShell><AuthGate><RoutedContent /></AuthGate></OnboardingPreviewShell>;
   }
-  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}<StorybookOpening /></AuthProvider>;
+  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}<StorybookOpening /><SidewaysStatusBar /></AuthProvider>;
 }
 
 function RoutedContent() {

@@ -4,6 +4,7 @@ import { momentsOpenAt, type ClosenessSummary } from '../../services/fairyClosen
 import { fairyRuntimeBlock, refreshFairyRuntime } from '../../services/fairyRuntime';
 import { useFairyName, withFairyName } from '../../services/fairyName';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
+import { useUprightWidth } from '../../hooks/uprightWidth';
 
 const HEART = require('@/assets/fairy-entry/bond-heart.webp');
 const BOOK = require('@/assets/fairy-entry/moments-book.webp');
@@ -46,6 +47,7 @@ export function FairyEntryCard({ visible, locale, closeness, closenessOn, moment
   const opensAt = momentsOpenAt(closenessOn ? closeness : null);
   const waiting = fairyRuntimeBlock() === 'onboarding' ? 'onboarding' : fairyRuntimeBlock() === null && opensAt ? 'bond' : null;
   const bondDot = Boolean(closeness && !closeness.checkIn.checkedInToday);
+  const maxWidth = useUprightWidth(420, 16);
   const close = () => { setNote(''); setLocked(false); onClose(); };
   async function retry() {
     setRetrying(true);
@@ -55,7 +57,7 @@ export function FairyEntryCard({ visible, locale, closeness, closenessOn, moment
   }
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible={visible} animationType="fade" onRequestClose={close} statusBarTranslucent>
     <Pressable accessibilityLabel={copy.close} onPress={close} style={styles.backdrop}>
-      <Pressable accessibilityViewIsModal onPress={() => undefined} style={styles.frame}>
+      <Pressable accessibilityViewIsModal onPress={() => undefined} style={[styles.frame, { maxWidth }]}>
         {/* English leads; Chinese is the quieter second line, only for zh-Hans owners. */}
         <Text style={styles.heading}>{COPY.en.heading}</Text>
         {locale === 'zh-Hans' ? <Text style={styles.subheading}>{COPY['zh-Hans'].heading}</Text> : null}
@@ -104,7 +106,7 @@ function Tile({ image, en, zh, dot, label, onPress }: {
 const GOLD = '#C9A55C', INK = '#2E5A4A';
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: '#00000040' },
-  frame: { width: '100%', maxWidth: 420, borderRadius: 22, padding: 14, paddingTop: 16, gap: 12,
+  frame: { width: '100%', borderRadius: 22, padding: 14, paddingTop: 16, gap: 12,
     backgroundColor: '#123D37', borderWidth: 2, borderColor: GOLD },
   heading: { fontFamily: 'serif', fontSize: 16, lineHeight: 23, color: '#F3EBD3', textAlign: 'center' },
   subheading: { fontFamily: 'serif', fontSize: 12, color: '#D8CDA9', textAlign: 'center', marginTop: -8 },

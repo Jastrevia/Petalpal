@@ -86,6 +86,23 @@ export function ringPoint(layout: RingLayout, r: number, t: number) {
   return { x: layout.cx + r * Math.cos(a), y: layout.cy + r * Math.sin(a) };
 }
 
+// The ring's close button: just past its top end (away from the pet). With the status bar there (`safeTop`: a phone held
+// sideways has no room above the ring, and Android's bar takes the taps), beside that end instead, clear of the plate.
+export const CLOSE_SIZE = { width: 72, height: 30 };
+export function closeSpot(layout: RingLayout, viewport: Viewport, safeTop: number) {
+  const end = ringPoint(layout, layout.outer, -1), { cx, cy, side, outer } = layout, { width, height } = CLOSE_SIZE;
+  const above = end.y - 40, beside = above < safeTop + 2, top = beside ? Math.max(safeTop + 4, end.y - 12) : Math.max(8, above);
+  // The plate widens downwards: clear of it at the button's lower edge, and of the blossom on its end.
+  const clear = Math.max(outer * 0.5 + 16, arcOffset(outer, Math.min(0, top + height - cy)) + 8);
+  let left = !beside ? end.x - width / 2 + side * 10 : side === 1 ? cx + clear : cx - clear - width;
+  // No room out there: on the end's other side, over the ring's open part.
+  if (beside && (left < 8 || left + width > viewport.width - 8)) {
+    const open = Math.max(0, cy - top - height) / Math.sqrt(3) - 16;
+    left = side === 1 ? cx + open - width : cx - open;
+  }
+  return { left: clamp(left, 8, viewport.width - width - 8), top };
+}
+
 // Where a screen point falls: outside the ring (null), or `t` along it and the segment (0 top).
 export function ringSpot(layout: RingLayout, x: number, y: number) {
   const dx = x - layout.cx, dy = y - layout.cy, r = Math.hypot(dx, dy);

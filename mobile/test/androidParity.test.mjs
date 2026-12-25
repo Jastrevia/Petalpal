@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { loadPlantingModules } from './loadPlantingModules.mjs';
 
 // Android ships the same app as the released iOS one: same splash, same store rules.
 const require = createRequire(import.meta.url);
@@ -62,4 +63,15 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   assert.match(view, /letGoPicture\(\)/); assert.match(view, /purgeCache\(\)/);
   assert.match(part('android/cpp/jni/include/JniSkiaBaseView.h'), /^\+ +_skiaAndroidView->letGoIfClosing\(\);/m);
   assert.match(part('android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp'), /^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m);
+});
+
+test('a phone held sideways hides its status bar on Android, as iOS does by itself', () => {
+  const at = (width, height, OS = 'android') => {
+    const calls = [];
+    const { default: Bar } = loadPlantingModules({}, { useEffect: run => { run(); } }, {}, false, {
+      'react-native': { Platform: { OS }, StatusBar: { setHidden: hidden => calls.push(hidden) }, useWindowDimensions: () => ({ width, height }) } })('../../SidewaysStatusBar');
+    Bar();
+    return calls;
+  };
+  assert.deepEqual([at(800, 360), at(360, 800), at(1280, 800), at(800, 360, 'ios')], [[true], [false], [false], []]);
 });

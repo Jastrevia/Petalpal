@@ -139,7 +139,8 @@ export const FloatingLetterStack = memo(function FloatingLetterStack({
 
   const clusterWidth = maxContentWidth;
 
-  const isWide = clusterWidth >= 700;
+  // The envelopes beside the letter, also on a phone held sideways once its navigation keys and notch are taken off.
+  const isWide = clusterWidth >= 640;
 
   const isNarrowMobile = clusterWidth < 500;
 
@@ -147,7 +148,7 @@ export const FloatingLetterStack = memo(function FloatingLetterStack({
 
   const letterExpandedWidth = isWide
 
-    ? 385
+    ? Math.min(385, clusterWidth - 300)
 
     : isNarrowMobile
 
