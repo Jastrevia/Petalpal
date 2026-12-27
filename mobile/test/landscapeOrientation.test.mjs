@@ -61,3 +61,10 @@ test('upright phones and wide screens keep the pavilion book they had', () => {
     assert.ok(table.height <= height * .63 + .01, `${width} × ${height}`);
   }
 });
+
+// `left: 0, right: 0` beats alignSelf, so a sheet with a maxWidth sat in the left corner of a wide window.
+test('the journal menu stays in the middle of a wide window', () => {
+  const sheet = read('src/components/bookhouse/JournalActions.tsx').match(/  sheet: \{[^}]*\}/)[0];
+  assert.match(sheet, /alignSelf: 'center', width: '100%', maxWidth: 520/);
+  assert.doesNotMatch(sheet, /\b(left|right): /);
+});

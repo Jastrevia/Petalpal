@@ -65,7 +65,8 @@ export function JournalActions({ visible, locked, date, onClose, onEdit, onDelet
 
 const styles = StyleSheet.create({
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#1A1009B3' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, alignSelf: 'center', width: '100%', maxWidth: 520, paddingHorizontal: 16, paddingTop: 16, gap: 10,
+  // No left or right: with them the 520-wide sheet sticks to the left edge of an iPad or Mac window.
+  sheet: { position: 'absolute', bottom: 0, alignSelf: 'center', width: '100%', maxWidth: 520, paddingHorizontal: 16, paddingTop: 16, gap: 10,
     backgroundColor: '#F4E7CB', borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1.5, borderBottomWidth: 0, borderColor: palette.gold },
   action: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, borderRadius: 14,
     backgroundColor: '#FBF4E4', borderWidth: 1, borderColor: '#E1CBA0' },
