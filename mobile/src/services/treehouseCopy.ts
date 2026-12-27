@@ -1,3 +1,4 @@
+import { EMOTIONS_ZH } from './emotionNames';
 import { flowerNameText } from './flowerNames';
 
 // The Treehouse's words in the owner's language (Me → language, services/locale.ts). Like the rest of the app, English
@@ -40,9 +41,7 @@ export const MONTH_FLOWERS_ZH = ['雪花莲', '紫罗兰', '水仙', '紫藤', '
 const MOOD_ZH: Record<string, string> = {
   SUNNY_BLOOM: '开心', PEACEFUL_BLOOM: '平静', GENTLE_BLOOM: '温柔', WONDER_BLOOM: '好奇', HEALING_BLOOM: '治愈',
   QUIET_BLOOM: '低落', DRIFTING_BLOOM: '迷茫', FIRE_BLOOM: '愤怒',
-  admiration: '欣赏', amusement: '开怀', anger: '生气', annoyance: '烦躁', approval: '认可', caring: '关爱', confusion: '困惑',
-  curiosity: '好奇', disappointment: '失望', disapproval: '不认同', disgust: '反感', excitement: '兴奋', fear: '害怕',
-  gratitude: '感激', joy: '快乐', love: '爱', neutral: '平常', optimism: '乐观', remorse: '懊悔', sadness: '难过', surprise: '惊讶',
+  ...EMOTIONS_ZH,
 };
 
 const ZH: Record<string, string> = {

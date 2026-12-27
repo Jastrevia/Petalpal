@@ -236,6 +236,12 @@ test("summary and keepsake book", async () => {
   assert.equal(before.collection.received, db.tables.fairyKeepsakeGrant.length);
   assert.deepEqual(plain(before.today.find(row => row.source === "EVENT")), { source: "EVENT", count: 1, dailyCap: 3, points: 5, pointsEach: 5 });
   assert.equal(before.today.length, Object.keys(CLOSENESS_SOURCES).length);
+  // The mood row asks for no more Events than the owner can write that day (2, VIP 3); other rows keep their own caps.
+  const capped = async dailyEventLimit => Object.fromEntries((await closenessSummary(db, { userId: "owner-1", now: at("2026-10-21"), dailyEventLimit })).today
+    .map(row => [row.source, row.dailyCap]));
+  assert.deepEqual(plain(await capped(2)), Object.fromEntries(Object.entries(CLOSENESS_SOURCES).map(([source, rule]) => [source, source === "EVENT" ? 2 : rule.dailyCap])));
+  assert.equal((await capped(3)).EVENT, 3);
+  assert.equal((await capped(9)).EVENT, 3, "points still stop at the third mood");
   assert.deepEqual(plain(before.monthly), {
     month: "2026-10", checkIns: 6, needed: 20, keepsake: { id: "crocus-brooch", rarity: "MONTHLY", name: "番红花胸针", month: 10 }, earned: false
   });

@@ -11,6 +11,7 @@ import { EVENT_NOT_SAVED, useEventJournal } from '../../hooks/useEventJournal';
 import { PRIMARY_MOODS, type PrimaryMood } from '../../services/events';
 import { loadFlowerChoice, saveFlowerChoice } from '../../services/flowerChoices';
 import { useAppLocale } from '../../services/locale';
+import { emotionNameText } from '../../services/emotionNames';
 import { flowerNameText } from '../../services/flowerNames';
 import { clearAnswer, pendingAnswer } from '../../services/questionAnswer';
 import { FlowerThumb } from '../garden/planting/FlowerThumb';
@@ -192,7 +193,7 @@ export function EventsPanel({ onClose, onGardenChanged, introOpen = false }: { o
           : status === 'PENDING' || status === 'RUNNING' ? <View style={ui.row}><ActivityIndicator color="#477D70" /><Text style={styles.text}>{copy.pending}</Text></View>
           : status === 'SUCCESS' ? <>
             <View style={styles.chips}>{(saved.event.secondaryEmotions.length ? saved.event.secondaryEmotions : []).map(item =>
-              <Text key={item} style={styles.chip}>{item}</Text>)}</View>
+              <Text key={item} style={styles.chip}>{emotionNameText(item, locale)}</Text>)}</View>
             {!saved.event.secondaryEmotions.length ? <Text style={styles.text}>{copy.noEmotions}</Text> : null}
             <Text style={styles.caption}>{copy.notDiagnosis}</Text>
             <AiOutputReport kind="event" outputId={saved.event.id} />
