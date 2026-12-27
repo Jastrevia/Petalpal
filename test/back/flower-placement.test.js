@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
+import { withPlantableSpecies } from "../../lib/event-flower.js";
 import { CLUSTER_FOOTPRINT_RADIUS, LAND_CLUSTER_SIZE, plantFlowerOnce } from "../../lib/flower-placement.js";
 
 // In-memory Flower rows behind the same calls the module makes inside its transaction.
@@ -154,4 +155,22 @@ test("HTTP: only the owner plants, once; a move is a 409", async (t) => {
   assert.equal(moved.status, 409);
   assert.equal((await moved.json()).code, "PLACEMENT_LOCKED");
   assert.equal(rows[0].worldX, 1000);
+});
+
+test("an early flower without Garden art is shown and planted as one of the same mood that has art", async () => {
+  const early = flower("old", { name: "Blue Rose", mood: "DRIFTING_BLOOM", speciesCode: "BLUE_ROSE", meaning: "Mystery", img: "🥀", sourceEventId: "event-old" });
+  const shown = withPlantableSpecies(early);
+  assert.ok(["DANDELION", "ASTER", "YELLOW_RAPESEED_FLOWER"].includes(shown.speciesCode));
+  assert.deepEqual(withPlantableSpecies({ ...early }), shown, "always the same flower");
+  assert.equal(early.speciesCode, "BLUE_ROSE", "reading changes nothing");
+
+  const rows = [early];
+  await plantFlowerOnce(fakeDatabase(rows), { userId: "owner", flowerId: "old", body: { worldX: 1100, worldY: 900, landId: "Land04" }, now });
+  for (const field of ["name", "speciesCode", "meaning", "img"]) assert.equal(rows[0][field], shown[field]);
+  assert.equal(rows[0].worldX, 1100);
+
+  // Flowers with art, planted ones, and moods without a pool stay as they are.
+  for (const kept of [{ ...early, name: "Aster", speciesCode: "ASTER" }, { ...early, worldX: 10 }, { ...early, sourceEventId: null }, { ...early, mood: "happy" }]) {
+    assert.equal(withPlantableSpecies(kept), kept);
+  }
 });

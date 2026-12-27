@@ -32,7 +32,7 @@ import { classifyEmotion } from "./lib/emotion-classifier.js";
 import { generateFlowerMetadata } from "./lib/flower-engine.js";
 import { classifyEventSecondaryEmotions, eventSecondaryEmotionEnabled, EVENT_SECONDARY_MODEL_ID, EVENT_SECONDARY_MODEL_VERSION } from "./lib/event-emotion.js";
 import { classifyHaikuEventSecondaryEmotions, eventEmotionProvider, withHaikuEventWriteFence } from "./lib/haiku-event-emotion.js";
-import { canonicalEventLabels, previewEventFlower } from "./lib/event-flower.js";
+import { canonicalEventLabels, previewEventFlower, withPlantableSpecies } from "./lib/event-flower.js";
 import {
   CANONICAL_PRIMARY_GARDEN_MOODS,
   isSupportedPrimaryGardenMood,
@@ -863,7 +863,7 @@ async function getGardenResponse(userId, { includePrivate = false, viewerUserId 
 
   return filterSocialPayload(serializeGardenResponse({
     owner: user,
-    garden: { ...fullGarden, flowers: await withGardenFlowerSupportState(database, fullGarden.flowers, viewerUserId) },
+    garden: { ...fullGarden, flowers: await withGardenFlowerSupportState(database, fullGarden.flowers.map(withPlantableSpecies), viewerUserId) },
     activeVisitors: getActiveVisitors(fullGarden.id),
     includePrivate
   }), await hiddenSocialIds(database, viewerUserId));
@@ -1091,7 +1091,7 @@ app.get("/users/:userId/garden", async (req, res) => {
         where: { userId: req.auth.userId }, select: historyFlowerSelect,
         orderBy: { createdAt: "desc" }
       });
-      return res.json({ owner: { id: req.auth.userId }, flowers: flowers.map(historyFlowerMetadata) });
+      return res.json({ owner: { id: req.auth.userId }, flowers: flowers.map(withPlantableSpecies).map(historyFlowerMetadata) });
     } catch (error) {
       logServerError("GET Garden metadata error", error);
       return res.status(500).json({ error: "Unable to load Garden metadata" });
@@ -1951,12 +1951,17 @@ app.get("/users/:userId/events", async (req, res) => {
       select: {
         id: true, content: true, localDate: true, occurredAt: true, primaryGardenMood: true, secondaryEmotions: true,
         emotionStatus: true, emotionOutcome: true,
-        flower: { select: { id: true, name: true, img: true, mood: true, meaning: true, speciesCode: true, colorAccent: true, createdAt: true } }
+        flower: { select: { id: true, name: true, img: true, mood: true, meaning: true, speciesCode: true, colorAccent: true, createdAt: true,
+          sourceEventId: true, worldX: true } }
       },
       orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
       take: 500
     });
-    return res.json({ events });
+    return res.json({ events: events.map((event) => {
+      if (!event.flower) return event;
+      const { sourceEventId: _source, worldX: _worldX, ...flower } = withPlantableSpecies(event.flower);
+      return { ...event, flower };
+    }) });
   } catch (error) {
     logServerError("GET /users/:userId/events error", error);
     return res.status(500).json({ error: "Failed to load Events" });
@@ -2257,7 +2262,8 @@ const closenessRoute = (label, handler) => async (req, res) => {
 };
 
 app.get("/api/fairy/closeness", closenessRoute("GET /api/fairy/closeness",
-  req => closenessSummary(prisma, { userId: req.auth.userId, now: new Date() })));
+  async req => closenessSummary(prisma, { userId: req.auth.userId, now: new Date(),
+    dailyEventLimit: flowerLimitEnabled() ? await dailyFlowerLimitFor(prisma, req.auth.userId) : null })));
 
 app.get("/api/fairy/check-ins", (req, res, next) => {
   const month = req.query.month;

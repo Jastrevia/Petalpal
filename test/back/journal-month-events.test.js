@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withPlantableSpecies } from '../../lib/event-flower.js';
 import test from 'node:test';
 import prisma from '../../lib/prisma.js';
 import { setFirebaseTokenVerifierForTests } from '../../lib/auth.js';
@@ -52,5 +53,14 @@ test('Treehouse month Events are owner-only, read-only, filtered by stored local
   assert.deepEqual(queries[0].where, { ownerId: 'owner', localDate: { gte: '2026-10-01', lte: '2026-10-31' } });
   assert.equal(queries[0].select.ownerId, undefined);
   assert.equal(queries[0].take, 500);
+
+  // An early flower without Garden art shows as the one it will be planted as (lib/event-flower.js).
+  const old = { id: 'f-old', name: 'Blue Rose', img: '🥀', mood: 'DRIFTING_BLOOM', meaning: 'Mystery', speciesCode: 'BLUE_ROSE', sourceEventId: 'e2', worldX: null };
+  prisma.event.findMany = async () => [{ id: 'e2', flower: old }, { id: 'e3', flower: { ...old, worldX: 10 } }];
+  const [waiting, planted] = (await (await get('/users/owner/events?month=2026-10')).json()).events;
+  assert.equal(waiting.flower.name, withPlantableSpecies(old).name);
+  assert.notEqual(waiting.flower.name, 'Blue Rose');
+  assert.equal(planted.flower.name, 'Blue Rose');
+  for (const { flower } of [waiting, planted]) assert.ok(!('sourceEventId' in flower) && !('worldX' in flower));
   assert.deepEqual(writes, []);
 });
