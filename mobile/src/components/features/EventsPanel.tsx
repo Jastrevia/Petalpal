@@ -1,4 +1,6 @@
-import { dispatchOnboarding } from '../onboarding/onboardingSignals';
+import { router } from 'expo-router';
+import { EventReplyCard } from '../fairy/EventReplyCard';
+import { dispatchOnboarding, onboardingActive } from '../onboarding/onboardingSignals';
 import { onboardingTarget } from '../onboarding/onboardingTargets';
 import { EmotionalSafetyNote } from './EmotionalSafetyNote';
 import { AiOutputReport } from './AiPrivacySettings';
@@ -71,7 +73,8 @@ const COPY = {
   },
 };
 
-export function EventsPanel({ onClose, onGardenChanged, introOpen = false }: { onClose: () => void; onGardenChanged?: () => void; introOpen?: boolean }) {
+export function EventsPanel({ onClose, onGardenChanged, introOpen = false, onReplyAt }: { onClose: () => void; onGardenChanged?: () => void; introOpen?: boolean;
+  /** Where her reply starts on this page, so the panel can bring it into view (null: a new, empty Event). */ onReplyAt?: (y: number | null) => void }) {
   const { theme } = usePanelTheme();
   const styles = createStyles(theme);
   const locale = useAppLocale(), copy = COPY[locale];
@@ -163,7 +166,7 @@ export function EventsPanel({ onClose, onGardenChanged, introOpen = false }: { o
 
     {/* Write another sits right under Saved, ready for the next one: Plant is what ends the page. */}
     {saved ? <><EventAction secondary title={copy.saved} onPress={() => {}} disabled />
-      {journal.eventsDone ? null : <EventAction secondary title={copy.another} onPress={() => { journal.reset(); setShowToFriends(false); setHelp(false); }} />}</>
+      {journal.eventsDone ? null : <EventAction secondary title={copy.another} onPress={() => { journal.reset(); onReplyAt?.(null); setShowToFriends(false); setHelp(false); }} />}</>
       : <View {...onboardingTarget('events.save')}><EventAction title={journal.busy ? copy.saving : copy.save} onPress={() => safety.guard(() => void journal.saveEvent())}
         disabled={journal.busy || voice.active || journal.eventsDone || !journal.mood} /></View>}
     {!saved && !journal.mood && !journal.eventsDone ? <Text style={styles.caption}>{copy.moodHint}</Text> : null}
@@ -174,6 +177,10 @@ export function EventsPanel({ onClose, onGardenChanged, introOpen = false }: { o
 
     {/* After Save & Analyze: the flower, what AI read, who can see it, and planting. */}
     {saved ? <>
+      {/* Her reply first: someone answers what was just written. (The first-time tour goes on to its flower.) */}
+      <EventReplyCard key={saved.event.id} eventId={saved.event.id} choices={!onboardingActive()}
+        onLayout={event => { if (!onboardingActive()) onReplyAt?.(event.nativeEvent.layout.y); }}
+        onWrite={() => { onClose(); router.push({ pathname: '/bookhouse', params: { journal: 'today' } }); }} />
       {saved.dailyFlowers?.limitReached ? <View style={styles.notice}><Text style={styles.text}>{copy.limit(saved.dailyFlowers.limit)}</Text></View> : null}
       {flower ? <View style={styles.card}>
         <View style={ui.row}>

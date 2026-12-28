@@ -736,6 +736,7 @@ model Event {
   memory   EventMemory?
   insightExtraction EventInsightExtraction?
   questionAnswer    QuestionAnswer?
+  reply    EventReply?
   aiJobs   AiJob[]
   evidence AiEvidence[]
   flower   Flower?
@@ -743,6 +744,27 @@ model Event {
   @@unique([id, ownerId])
   @@unique([ownerId, idempotencyKey])
   @@index([ownerId, occurredAt])
+  @@index([ownerId, localDate])
+}
+
+/// Her reply to an Event (lib/event-reply.js). source: PRESET (her own stored words), AI or SAFETY (no words:
+/// the app shows its help page). low: a heavy moment, asked about once the day after (followUp, followUpAnswer).
+model EventReply {
+  eventId        String   @id
+  ownerId        String
+  localDate      String   @db.VarChar(10)
+  locale         String   @db.VarChar(16)
+  source         String   @db.VarChar(8)
+  text           String   @db.VarChar(400)
+  low            Boolean  @default(false)
+  concern        String?  @db.VarChar(16)
+  followUp       String?  @db.VarChar(200)
+  followUpAnswer String?  @db.VarChar(8)
+  createdAt      DateTime @default(now())
+
+  event Event @relation(fields: [eventId, ownerId], references: [id, ownerId], onDelete: Cascade)
+
+  @@unique([eventId, ownerId])
   @@index([ownerId, localDate])
 }
 

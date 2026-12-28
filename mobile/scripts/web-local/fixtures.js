@@ -46,6 +46,7 @@
   if (tour.fairyName) fairyName = tour.fairyName;
   const saveTour = () => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ ...tour, fairyName })); } catch {} };
   const tourView = () => ({ ...tour, fairyName });
+  let followAnswered = false; // (her day-after question, answered in this tab)
   const petNames = {}; // (renamed in this preview session)
   const petPieces = [['lilac-beret', 'hat', 'Lilac Beret', '紫藤贝雷帽'], ['straw-sun-hat', 'hat', 'Straw Sun Hat', '草编遮阳帽'], ['sage-bonnet', 'hat', 'Sage Bonnet', '鼠尾草小帽'],
     ['blossom-wreath', 'hat', 'Blossom Wreath', '花环'], ['flower-sprig', 'hat', 'Flower Sprig', '鬓边花枝'], ['starlit-plume-cap', 'hat', 'Starlit Plume Cap', '星羽军帽'],
@@ -522,6 +523,27 @@
         ownFlowers.unshift(flower); plantedToday++;
         return json({ event, flower, emotion: { status: event.emotionStatus, labels: [] }, memoryJob: null, dailyFlowers: { limit: 2, planted: plantedToday, limitReached: false } }, 201, 900);
       }
+      // Her reply (lib/event-reply.js, simplified). ?reply=off is a server from before it; ?follow=1 has yesterday's question waiting.
+      const eventReply = p.match(/^\/events\/([^/]+)\/reply$/), zhReply = user.preferredLocale === 'zh-Hans';
+      if (eventReply && method === 'POST') {
+        const event = events.get(eventReply[1]);
+        if (!event || new URLSearchParams(location.search).get('reply') === 'off') return json({ error: 'Event not found' }, 404);
+        if (/不想活|自杀|kill myself/i.test(event.content)) return json({ eventId: event.id, source: 'SAFETY', text: '', low: true, concern: 'self_harm' }, 200, 300);
+        const low = ['QUIET_BLOOM', 'FIRE_BLOOM', 'DRIFTING_BLOOM'].includes(event.primaryGardenMood), ai = consent.aiProcessing && event.content;
+        const text = zhReply ? (low ? ai ? '小组作业一个人做到半夜，换谁都会委屈的。先不用懂事，我在这儿陪你。' : '谢谢你愿意告诉我。低落的时候不用急着好起来，我在这儿。' : '真好呀。今天的花园，好像比平时暖一点。')
+          : low ? ai ? 'Finishing the group work alone until midnight would hurt anyone. You don’t have to be fine about it yet. I’m here.' : 'Thank you for telling me. There’s no hurry to feel better. I’m right here.' : 'How lovely. The garden feels a touch warmer today.';
+        return json({ eventId: event.id, source: ai ? 'AI' : 'PRESET', text, low, concern: null }, 200, ai ? 2500 : 300);
+      }
+      if (p === '/api/fairy/follow-up' && method === 'GET') return json({ followUp: !followAnswered && new URLSearchParams(location.search).get('follow') === '1'
+        ? { eventId: 'yesterday', question: zhReply ? '昨天那份小组作业，今天心里还堵着吗？' : 'Is yesterday’s group work still sitting heavy today?' } : null });
+      if (p.startsWith('/api/fairy/follow-up/') && method === 'POST') {
+        followAnswered = true;
+        const words = zhReply ? { BETTER: '真好。昨天的你，也很不容易。', SAME: '嗯，不用急。心情有它自己的步子。', HARD: '谢谢你告诉我。那今天，我们慢一点。' }
+          : { BETTER: 'I’m glad. Yesterday’s you did well to get here.', SAME: 'Mm, no hurry. Feelings walk at their own pace.', HARD: 'Thank you for telling me. Then let’s go slowly today.' };
+        return json({ answer: request.answer, text: words[request.answer] ?? null }, 200, 300);
+      }
+      if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST') return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {

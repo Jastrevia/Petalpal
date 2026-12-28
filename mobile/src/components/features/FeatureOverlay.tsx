@@ -76,10 +76,18 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
   // The ⓘ beside the Events title unfolds what an Event is.
   const [eventsIntro, setEventsIntro] = useState(false);
   const scroller = useRef<ScrollView>(null), contentHeight = useRef(0);
+  // Her reply to a saved Event is what comes into view; the flower and Plant follow below it.
+  const replyAt = useRef<number | null>(null);
+  const showReply = (y: number | null) => {
+    if (replyAt.current === y) return;
+    replyAt.current = y;
+    if (y === null) return;
+    setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, y - 4), animated: true }), 80);
+  };
   const locale = useAppLocale();
   const closeLabel = OVERLAY_COPY[locale].close;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- another panel starts without the add-friend and Events intro states, with its measured height
-  useEffect(() => { setAddingFriend(false); setEventsIntro(false); contentHeight.current = 0; }, [feature?.id]);
+  useEffect(() => { setAddingFriend(false); setEventsIntro(false); contentHeight.current = 0; replyAt.current = null; }, [feature?.id]);
   // The first-time tour follows the Events and Friends panels opening and closing.
   useEffect(() => {
     const id = feature?.id;
@@ -118,10 +126,10 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
         </> : null}
         <ScrollView ref={scroller} onScroll={onboardingScrollHandler('panel')} scrollEventThrottle={32} onContentSizeChange={(_width, height) => {
           // A saved Event's flower appears below the fold: bring it, its share switch and Plant into view.
-          if (feature.id === 'events' && contentHeight.current && height - contentHeight.current > 120) scroller.current?.scrollToEnd({ animated: true });
+          if (feature.id === 'events' && replyAt.current == null && contentHeight.current && height - contentHeight.current > 120) scroller.current?.scrollToEnd({ animated: true });
           contentHeight.current = height;
         }} style={[styles.scroll, feature.id === 'events' && styles.eventsScroll]} contentContainerStyle={[styles.content, feature.id === 'events' && styles.eventsContent]} keyboardShouldPersistTaps="handled">
-          <FeatureContent key={feature.id} feature={feature} onClose={onClose} onGardenChanged={onGardenChanged} onOpenSettings={onOpenSettings} eventsIntro={eventsIntro}
+          <FeatureContent key={feature.id} feature={feature} onClose={onClose} onGardenChanged={onGardenChanged} onOpenSettings={onOpenSettings} eventsIntro={eventsIntro} onReplyAt={showReply}
             addingFriend={addingFriend} onAddFriend={() => setAddingFriend(true)} onCloseAddFriend={() => setAddingFriend(false)} />
         </ScrollView>
         {feature.id === 'friends' ? <View {...onboardingTarget('friends.return')} style={styles.floatingClose}><Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose}
@@ -134,8 +142,8 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
   </Modal>;
 }
 
-function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eventsIntro = false, addingFriend, onAddFriend, onCloseAddFriend }: {
-  feature: Feature; onClose: () => void; onGardenChanged?: () => void; onOpenSettings?: () => void; eventsIntro?: boolean;
+function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eventsIntro = false, onReplyAt, addingFriend, onAddFriend, onCloseAddFriend }: {
+  feature: Feature; onClose: () => void; onGardenChanged?: () => void; onOpenSettings?: () => void; eventsIntro?: boolean; onReplyAt?: (y: number | null) => void;
   addingFriend?: boolean; onAddFriend?: () => void; onCloseAddFriend?: () => void;
 }) {
   const { theme, light, loading, error: themeError, setLight } = usePanelTheme();
@@ -146,7 +154,7 @@ function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eve
   const [aiOpen, setAiOpen] = useState(false);
   const locale = useAppLocale();
   const copy = OVERLAY_COPY[locale];
-  if (feature.id === 'events') return <EventsPanel onClose={onClose} onGardenChanged={onGardenChanged} introOpen={eventsIntro} />;
+  if (feature.id === 'events') return <EventsPanel onClose={onClose} onGardenChanged={onGardenChanged} introOpen={eventsIntro} onReplyAt={onReplyAt} />;
   if (feature.id === 'friends') return <FriendsPanel key={session?.user.id} addingFriend={addingFriend}
     onAddFriend={onAddFriend} onCloseAddFriend={onCloseAddFriend} onClose={onClose} />;
   // Me: the profile and every setting on one page (no separate Settings step).

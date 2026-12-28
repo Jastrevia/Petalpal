@@ -31,6 +31,7 @@ The controlling repository records are [WARNING.md](WARNING.md), [SECURITY.md](S
 | --- | --- | --- | --- |
 | Event secondary emotion analysis | Claude Haiku 5.5 | Anthropic through Cloudflare AI Gateway | Planned Tier 1 |
 | Fairy Moments captions | Claude Haiku 5.5 | Anthropic through Cloudflare AI Gateway | Implemented, default OFF (`AI_FAIRY_MOMENT_MODEL`); preset captions otherwise |
+| Her reply to an Event, with one day-after question | Claude Haiku 5.5 | Anthropic through Cloudflare AI Gateway | Implemented, default OFF (`AI_EVENT_REPLY_MODEL`); her own stored words otherwise |
 | EventMemory extraction | Existing deterministic extractor | Local backend | Retain |
 | EventMemory embedding | BGE Small EN v1.5 | Cloudflare Workers AI | Retain active 384d profile |
 | Semantic retrieval | PostgreSQL pgvector | Existing owner-scoped backend | Retain |

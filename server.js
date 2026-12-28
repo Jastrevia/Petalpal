@@ -182,6 +182,7 @@ import { silktailFor } from "./lib/silktail.js";
 import { deitySummary } from "./lib/flower-deity.js";
 import { petHomesFor, PetHomeError, placePetHome } from "./lib/pet-homes.js";
 import { createWeatherService, gardenWeather, setWeatherLocation, WeatherError } from "./lib/weather.js";
+import { answerFollowUp, replyToEvent, waitingFollowUp } from "./lib/event-reply.js";
 import { finishTea, startTea, TeaError, teaState } from "./lib/fairy-tea.js";
 import { cancelGathering, createGathering, GatheringError, gardenVisitorLimit, listGatherings, respondToGathering } from "./lib/gatherings.js";
 import { choosePersona, PersonaError, personaSummary } from "./lib/fairy-persona.js";
@@ -2820,6 +2821,30 @@ app.get("/events/:eventId", async (req, res) => {
   if (!event) return res.status(404).json({ error: "Event not found" });
   return res.json(event);
 });
+
+// Her reply to an Event and the day-after question (lib/event-reply.js). The app asks for the reply once
+// the Event is saved, so a slow or refused model never holds up saving.
+const eventReplyRoute = (label, handler) => async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: "Invalid query" });
+  try { return await handler(req, res); }
+  catch (error) {
+    logServerError(`${label} error`, { name: error?.name, code: error?.code });
+    return res.status(500).json({ error: "Reply unavailable" });
+  }
+};
+app.post("/events/:eventId/reply", aiRateLimit, allowBodyFields([]), eventReplyRoute("POST /events/:eventId/reply", async (req, res) => {
+  if (!validId(req.params.eventId)) return res.status(400).json({ error: "Unsupported request" });
+  const reply = await replyToEvent(prisma, { ownerId: req.auth.userId, eventId: req.params.eventId });
+  return reply ? res.json(reply) : res.status(404).json({ error: "Event not found" });
+}));
+app.get("/api/fairy/follow-up", eventReplyRoute("GET /api/fairy/follow-up", async (req, res) =>
+  res.json({ followUp: await waitingFollowUp(prisma, { ownerId: req.auth.userId }) })));
+app.post("/api/fairy/follow-up/:eventId", allowBodyFields(["answer"]), eventReplyRoute("POST /api/fairy/follow-up/:eventId", async (req, res) => {
+  if (!validId(req.params.eventId)) return res.status(400).json({ error: "Unsupported request" });
+  const result = await answerFollowUp(prisma, { ownerId: req.auth.userId, eventId: req.params.eventId, answer: req.body.answer });
+  if (!result) return res.status(404).json({ error: "Not found" });
+  return result.invalid ? res.status(400).json({ error: "Choose an answer" }) : res.json(result);
+}));
 
 app.delete("/events/:eventId", async (req, res) => {
   try {
