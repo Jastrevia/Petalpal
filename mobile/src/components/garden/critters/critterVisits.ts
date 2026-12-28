@@ -11,7 +11,7 @@ import { distance, type Network, type Point } from '../fairy/walkNetwork';
 // planFoxArrival), so it is left out of CRITTER_IDS.
 // Nor are the bluebird and the butterfly any more: they live on the Garden's perches and stones
 // (spirits/Bluebird.tsx, Butterfly.tsx).
-export type CritterId = 'butterfly' | 'bluebird' | 'rabbit' | 'hedgehog' | 'puppy' | 'silktail' | 'maltese';
+export type CritterId = 'butterfly' | 'bluebird' | 'rabbit' | 'hedgehog' | 'puppy' | 'silktail' | 'maltese' | 'lamb';
 export type CritterKind = 'flyer' | 'walker';
 export type CritterSpec = {
   id: CritterId; kind: CritterKind;
@@ -34,6 +34,9 @@ export const MALTESE_SIZE = 49.6, MALTESE_SPEED = 38;
 // choice, 2026-11-05) on its own short strides, so its legs go much quicker: about 4.4 strides a
 // second to the puppy's one stride of 178 units each 1.23 s.
 export const MALTESE_RUN_SPEED = 145;
+// The Year of the Goat lamb (lambLooks.ts): bigger than the Maltese, about three quarters of the puppy. Its painted
+// stride covers about 34 units (lambLooks.ts); it walks a touch quicker than its video, on small light steps.
+export const LAMB_SIZE = 100, LAMB_SPEED = 31;
 export const CRITTERS: Readonly<Record<CritterId, CritterSpec>> = {
   butterfly: { id: 'butterfly', kind: 'flyer', size: 30, speed: 46, altitude: [36, 90] },
   bluebird: { id: 'bluebird', kind: 'flyer', size: 92, speed: 140, altitude: [120, 200] },
@@ -49,9 +52,11 @@ export const CRITTERS: Readonly<Record<CritterId, CritterSpec>> = {
   // The Maltese, the puppy's tiny best friend (follows it: planFollow). Size and pace set from its
   // painted walk (GardenCritters ART.maltese).
   maltese: { id: 'maltese', kind: 'walker', size: MALTESE_SIZE, speed: MALTESE_SPEED, altitude: [0, 0] },
+  // The one lamb its owner lets out (services/gardenLamb.ts): planLambVisit, lambPause.
+  lamb: { id: 'lamb', kind: 'walker', size: LAMB_SIZE, speed: LAMB_SPEED, altitude: [0, 0] },
 };
-// (The Maltese is not one of them: it comes with the puppy, planFriendVisit.)
-export const CRITTER_IDS = (Object.keys(CRITTERS) as CritterId[]).filter(id => id !== 'silktail' && id !== 'bluebird' && id !== 'butterfly' && id !== 'maltese');
+// (The Maltese is not one of them: it comes with the puppy, planFriendVisit. Nor is the lamb: planLambVisit.)
+export const CRITTER_IDS = (Object.keys(CRITTERS) as CritterId[]).filter(id => id !== 'silktail' && id !== 'bluebird' && id !== 'butterfly' && id !== 'maltese' && id !== 'lamb');
 // The puppy and the rabbit and/or the hedgehog can be in at once (the Maltese counts too).
 export const MAX_VISITORS = 3;
 // Seconds between one visitor arriving and the next.
@@ -61,7 +66,7 @@ export const FADE_SECONDS = 0.8;
 export const AWAY_SECONDS = 10 * 60;
 // Seconds a visitor rests where a leg ended before the next one (the bluebird flies on).
 export const REST: Readonly<Record<CritterId, [number, number]>> = {
-  butterfly: [0.4, 2.5], bluebird: [0, 0], rabbit: [2, 7], hedgehog: [3, 9], puppy: [3, 10], silktail: [12, 24], maltese: [2, 5],
+  butterfly: [0.4, 2.5], bluebird: [0, 0], rabbit: [2, 7], hedgehog: [3, 9], puppy: [3, 10], silktail: [12, 24], maltese: [2, 5], lamb: [2, 5],
 };
 
 // How a visitor moves: in bursts of `moving` (fraction) of every `cycle` seconds, still otherwise
@@ -71,7 +76,7 @@ export type Rhythm = { cycle: number; moving: number };
 export const RHYTHMS: Readonly<Record<CritterId, Rhythm>> = {
   butterfly: { cycle: 0, moving: 1 }, bluebird: { cycle: 0, moving: 1 },
   rabbit: { cycle: 1.1, moving: 0.5 }, hedgehog: { cycle: 4, moving: 0.65 }, puppy: { cycle: 7, moving: 0.8 },
-  silktail: { cycle: 0, moving: 1 }, maltese: { cycle: 0, moving: 1 },
+  silktail: { cycle: 0, moving: 1 }, maltese: { cycle: 0, moving: 1 }, lamb: { cycle: 0, moving: 1 },
 };
 // World units covered in one burst (the rabbit: one hop).
 export const burstLength = (id: CritterId) => CRITTERS[id].speed * RHYTHMS[id].cycle * RHYTHMS[id].moving;
@@ -102,6 +107,9 @@ export type Visit = {
   // Rain (dogHouseState.ts): the pair hurrying home to their house door (`going`), then sitting
   // there (`arrived`) until both are in place and the house's clip takes them inside.
   homing?: 'going' | 'arrived';
+  // The lamb: which of the six it is (`coat`), and its play head-butt, `butt` seconds into the leg's
+  // lead (lying down until then when the leg `sits`), lasting BUTT_SECONDS.
+  coat?: string; butt?: number;
 };
 
 // The puppy chases the bluebird about half the times it takes off: it runs (its painted gallop,
@@ -687,4 +695,51 @@ export function planFoxArrival({ key, now, network, edges, random, others = [] }
   const lead = FOX_ARRIVE_SECONDS + between(FOX_SITS_AFTER, random);
   return { key, id: 'silktail', path, start: now, lead, duration: lead + travelSeconds(pathLength(path) / spec.speed, rhythm),
     speed: spec.speed, rhythm, fadeIn: false, walked: 0, arrive: FOX_ARRIVE_SECONDS };
+}
+
+// The Year of the Goat lamb (小羊进花园): one lamb at a time, the one its owner lets out. It strolls the
+// paths like the others and, where a leg ends, lies down for a while, plays a head-butt at the air
+// (lambs do), or just stands. It takes no visitor's place and keeps out of the dogs' way.
+export const BUTT_FRAMES = 40, BUTT_FPS = 15, BUTT_SECONDS = BUTT_FRAMES / BUTT_FPS;
+export const LAMB_REST_FRAMES = 32;
+// (Getting up is the lying-down clip backwards, at REST_FPS 12.)
+const LAMB_RISE = LAMB_REST_FRAMES / 12;
+export const LAMB_LIES: [number, number] = [12, 24], LAMB_SLEEPS: [number, number] = [40, 80];
+// Ends a leg on a whole stride (`loop` units of ground), a little short of the path's end, so the lamb stops standing, not mid-step.
+export function wholeStrides(visit: Visit, loop: number): Visit {
+  const length = pathLength(visit.path), stop = Math.floor((visit.walked + length) / loop + 1e-6) * loop - visit.walked;
+  return stop > loop / 2 ? { ...visit, duration: visit.lead + stop / visit.speed } : visit;
+}
+export function planLambVisit({ key, coat, now, network, edges, random, others = [] }: {
+  key: number; coat: string; now: number; network: Network; edges: Network['edges']; random: () => number; others?: readonly Point[];
+}): Visit | null {
+  const spec = CRITTERS.lamb;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const path = planWalk(network, edges, random);
+    if (!path || path.length < 2 || attempt < 11 && others.some(other => distance(path[0], other) < APART * 1.5)) continue;
+    return { key, id: 'lamb', coat, path, start: now, duration: FADE_SECONDS + travelSeconds(pathLength(path) / spec.speed, RHYTHMS.lamb),
+      speed: spec.speed, rhythm: RHYTHMS.lamb, lead: FADE_SECONDS, fadeIn: true, walked: 0 };
+  }
+  return null;
+}
+// What it does before its next leg (`next`, from planNextLeg): at night or in the rain (`calm`) it lies down and stays.
+export function lambPause(next: Visit, random: () => number, calm = false): Visit {
+  const walking = next.duration - next.lead, dice = random();
+  const as = (lead: number, more: Partial<Visit>): Visit => ({ ...next, butt: undefined, sits: false, rising: false, ...more, lead, duration: lead + walking });
+  if (calm) return as(between(LAMB_SLEEPS, random), { sits: true });
+  if (dice < 0.45) return as(between(LAMB_LIES, random), { sits: true });
+  if (dice < 0.8) return as(0.6 + BUTT_SECONDS + between([0.4, 2], random), { butt: 0.6 });
+  return as(next.lead, {});
+}
+// Tapped: it stops where it is (gets up first if it was lying down) and head-butts, then goes on along its path. Null while it
+// is fading, leaving, or already about to.
+export function pokeLamb(visit: Visit, now: number): Visit | null {
+  const elapsed = now - visit.start;
+  if (visit.leaving || visit.fadeIn && elapsed < visit.lead || visit.butt !== undefined && elapsed < visit.butt + BUTT_SECONDS) return null;
+  if (visit.sits && elapsed < visit.lead) {
+    // Lying (or still lying down: it finishes that first), then up.
+    const butt = Math.min(visit.lead, Math.max(elapsed, LAMB_RISE) + LAMB_RISE), lead = butt + BUTT_SECONDS + 0.4;
+    return { ...visit, butt, lead, duration: visit.duration - visit.lead + lead };
+  }
+  return { ...sitDown({ ...visit, sits: false }, now, BUTT_SECONDS + 0.4), sits: false, butt: 0 };
 }
