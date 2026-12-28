@@ -570,12 +570,15 @@ export function breakOff(visit: Visit, now: number, crowded = false): Visit {
 }
 
 // A free spot `APART` from `other`, on the side `from` is on (else the other side), for a pair
-// member that ended up too close; null when neither side is free.
-export function asideFrom(from: Point, other: Point, blocked: (p: Point) => boolean): Point | null {
+// member that ended up too close; null when none is free. The whole way there must be clear
+// (`segmentClear`), not just the spot: across a narrow channel the far bank is dry, and the puppy,
+// stopping short of it, sat down on the water. Beside the water it steps up or down the path instead.
+const ASIDE_TURNS = [0, 45, -45, 90, -90].map(turn => turn * Math.PI / 180);
+export function asideFrom(from: Point, other: Point, segmentClear: (a: Point, b: Point) => boolean): Point | null {
   const side = from.x >= other.x ? 1 : -1;
-  for (const s of [side, -side]) {
-    const spot = { x: other.x + s * APART, y: from.y };
-    if (!blocked(spot)) return spot;
+  for (const turn of ASIDE_TURNS) for (const s of [side, -side]) {
+    const spot = { x: other.x + s * APART * Math.cos(turn), y: (turn ? other.y : from.y) + APART * Math.sin(turn) };
+    if (segmentClear(from, spot)) return spot;
   }
   return null;
 }
