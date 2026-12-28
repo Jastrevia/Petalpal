@@ -234,6 +234,12 @@
   let mailbox = {};
   // The Year of the Goat lambs: two small things done, the New Year's gift still to open (in its letter or on the page).
   const lambMode = new URLSearchParams(location.search).get('lambs');
+  // The class timetable like lib/class-timetable.js. ?timetable=off: an older server; =full: two weeks' worth of classes; =over: a class that ended two minutes ago.
+  const timetableMode = new URLSearchParams(location.search).get('timetable'), clockAt = minutes => { const d = new Date(Date.now() + minutes * 60000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let timetable = { classes: timetableMode === 'full' ? [['数学', [1, 3, 5], '10:00', '10:50'], ['Introduction to CS', [1, 3, 5], '11:00', '11:50'], ['', [2, 4], '14:00', '15:20'], ['Lab', [2], '18:00', '20:50']]
+    .map(([name, days, start, end], index) => ({ id: `c${index}`, name, days, start, end }))
+    : timetableMode === 'over' ? [{ id: 'c0', name: 'Maths', days: [new Date().getDay() || 7], start: clockAt(-52), end: clockAt(-2) }] : [], endsOn: null,
+    gift: timetableMode ? { id: 'swing-ribbon', name: { en: 'Swing Ribbon', 'zh-Hans': '花之秋千' }, note: { en: 'From my favourite swing. Now you have a place to rest too.', 'zh-Hans': '来自我最喜欢的秋千，现在你也有一个能歇一歇的地方了。' } } : null };
   const lambs = { off: lambMode === 'off', worn: false, done: { 'check-in': 3, event: 1, journal: 2, tea: 0 }, spring: lambMode === 'last',
     rows: lambMode === 'last' ? [['new-year', 'black'], ['check-in', 'white'], ['event', 'grey'], ['journal', 'brown'], ['tea', 'spotted']] : [] };
   const giveLamb = source => {
@@ -468,6 +474,14 @@
         const created = !checkedInToday; checkedInToday = true;
         return json({ created, locale: 'en', checkIn: { localDate: day(0), streak: 4, graceUsed: false }, awarded: created ? 2 : 0, levelUp: null,
           keepsakes: created ? [{ id: 'acorn-teacup', rarity: 'COMMON', name: 'Acorn Teacup', note: 'I saved this one for you.', reason: 'DAILY', firstTime: true }] : [] });
+      }
+      if (p === '/api/activities/timetable') {
+        if (timetableMode === 'off') return json({ error: 'Not found' }, 404);
+        if (method !== 'PUT') return json(timetable);
+        const given = request.classes.length > 0 && !timetable.gift;
+        timetable = { classes: request.classes, endsOn: request.endsOn, gift: timetable.gift ?? (given ? { id: 'wisteria-music-box', name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
+          note: { en: 'It plays the song the wisteria hums in spring. Wind it when you miss the garden.', 'zh-Hans': '它会放紫藤春天哼的歌，想念花园的时候就转一转。' } } : null) };
+        return json({ ...timetable, given }, 200, 400);
       }
       // The Year of the Goat lambs like lib/year-lambs.js. ?lambs=off: an older server; ?lambs=last: one lamb short of all six.
       if (p.startsWith('/api/collection/lambs')) {

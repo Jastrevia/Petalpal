@@ -34,10 +34,12 @@ test('free signing: the app declares no capability a Personal Team cannot sign',
   assert.equal(appJson.expo.ios.associatedDomains, undefined);
   assert.equal(appJson.expo.ios.usesAppleSignIn, undefined);
   assert.equal(appJson.expo.ios.usesIcloudStorage, undefined);
-  for (const name of ['expo-notifications', 'expo-apple-authentication', 'expo-in-app-purchases', 'react-native-iap', 'expo-background-task', 'expo-maps']) {
+  for (const name of ['expo-apple-authentication', 'expo-in-app-purchases', 'react-native-iap', 'expo-background-task', 'expo-maps']) {
     assert.equal(packageJson.dependencies[name], undefined, name);
   }
   const plugins = appJson.expo.plugins.map(plugin => Array.isArray(plugin) ? plugin[0] : plugin);
+  // Class reminders are local: our plugin, listed first, takes the push entitlement of expo-notifications out again.
+  assert.ok(plugins.indexOf('./plugins/withLocalNotificationsOnly') >= 0 && plugins.indexOf('./plugins/withLocalNotificationsOnly') < plugins.indexOf('expo-notifications'));
   assert.equal(plugins.includes('expo-sharing'), false, 'its plugin adds a share extension and App Group');
 });
 

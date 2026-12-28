@@ -60,6 +60,7 @@ const routes = [
   ["POST /api/gatherings", "hostId is req.auth.userId; field allowlist; guests must be friends and not blocked; host allows visits; content check on title"],
   ["POST /api/gatherings/:gatheringId/respond", "only the invited req.auth.userId may answer; accept boolean only"],
   ["POST /api/gatherings/:gatheringId/cancel", "only the host (req.auth.userId) may cancel; empty body"],
+  ["PUT /api/activities/timetable", "owner is req.auth.userId; classes and endsOn only, at most 30 classes; names cleaned and private; its one keepsake once per owner"],
   ["PUT /api/fairy/persona", "owner's active fairy only (req.auth.userId); personaId allowlist; once per 30 days"],
   ["PATCH /api/onboarding", "owner is req.auth.userId; step and result allowlist; tour ids must be the owner's own"],
   ["PATCH /users/me/garden-privacy", "owner is req.auth.userId; one boolean, under the social lock"],

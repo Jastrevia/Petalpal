@@ -24,6 +24,7 @@ import { startFriendAlerts, stopFriendAlerts, useFriendAlerts } from '../../serv
 import { GardenDock } from './GardenDock';
 import { GardenRefreshButton } from './GardenRefreshButton';
 import { GardenNotices } from './GardenNotices';
+import { ClassBreakCard } from './ClassBreakCard';
 import { FollowUpCard } from './FollowUpCard';
 import { UpdateNotice } from './UpdateNotice';
 import { AiConsentPrompt } from '../features/AiConsentPrompt';
@@ -172,6 +173,9 @@ export function GardenHud({ onFocusFairy, onOpenLetter, paused = false }: { onFo
       paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
     {/* The day after a heavy Event: her one question, behind every other card. */}
     {ownerId ? <FollowUpCard key={ownerId} locale={locale}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
+    {/* Just out of class: her invitation to rest, last of all. */}
+    {ownerId ? <ClassBreakCard key={`class-${ownerId}`} ownerId={ownerId} locale={locale}
       paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
     <AvatarCollection visible={avatarsOpen} locale={locale} onClose={() => setAvatarsOpen(false)} />
     <FairyMomentsPanel visible={momentsOpen} highlightNewest={momentsHighlight} onClose={leaveMoments}

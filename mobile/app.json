@@ -175,6 +175,14 @@
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
+      ],
+      "./plugins/withLocalNotificationsOnly",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#8E6FB0"
+        }
       ]
     ],
     "experiments": {

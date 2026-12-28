@@ -85,6 +85,7 @@ import {
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
 import { installYearLambs, isLambAvatar } from "./lib/year-lambs.js";
+import { installClassTimetable } from "./lib/class-timetable.js";
 import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
 import { providerAuthFailures } from "./lib/ai-provider-health.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -875,6 +876,7 @@ async function getGardenResponse(userId, { includePrivate = false, viewerUserId 
 installCommunityPolicy(app, prisma);
 installMailbox(app, { db: prisma });
 installYearLambs(app, { db: prisma });
+installClassTimetable(app, { db: prisma });
 installAiOutputReporting(app, prisma);
 app.get("/ai/disclosure", (_req,res) => res.json(aiDisclosure()));
 installSocialSafety(app, { db: prisma, realtime, clearVisitors: async (tx, a, b) => {

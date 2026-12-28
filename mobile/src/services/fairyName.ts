@@ -50,5 +50,6 @@ type Named<T> = T extends string ? string : T extends (...args: never[]) => unkn
 export function withFairyName<T>(copy: T, name: string): Named<T> {
   if (typeof copy === 'string') return copy.split('{fairy}').join(name) as Named<T>;
   if (!copy || typeof copy !== 'object') return copy as Named<T>;
+  if (Array.isArray(copy)) return copy.map(value => withFairyName(value, name)) as Named<T>;
   return Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, withFairyName(value, name)])) as Named<T>;
 }
