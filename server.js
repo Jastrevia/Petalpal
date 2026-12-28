@@ -84,6 +84,7 @@ import {
   nextUnlockableFairy
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
+import { installYearLambs, isLambAvatar } from "./lib/year-lambs.js";
 import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
 import { providerAuthFailures } from "./lib/ai-provider-health.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -873,6 +874,7 @@ async function getGardenResponse(userId, { includePrivate = false, viewerUserId 
 
 installCommunityPolicy(app, prisma);
 installMailbox(app, { db: prisma });
+installYearLambs(app, { db: prisma });
 installAiOutputReporting(app, prisma);
 app.get("/ai/disclosure", (_req,res) => res.json(aiDisclosure()));
 installSocialSafety(app, { db: prisma, realtime, clearVisitors: async (tx, a, b) => {
@@ -888,7 +890,7 @@ app.get("/users", async (req, res) => {
       select: {
         id: true,
         name: true,
-        avatar: true,
+        avatar: true, avatarFrame: true,
       },
       orderBy: {
         createdAt: "asc",
@@ -936,7 +938,7 @@ app.get("/users/search", async (req, res) => {
           id: true,
           name: true,
           accountId: true,
-          avatar: true
+          avatar: true, avatarFrame: true
         },
   
         orderBy: {
@@ -1019,7 +1021,7 @@ app.get("/users/:userId", async (req, res) => {
       },
       ...(req.auth.userId === req.params.userId
         ? { include: { friends: true } }
-        : { select: { id: true, name: true, avatar: true } }),
+        : { select: { id: true, name: true, avatar: true, avatarFrame: true } }),
     });
 
     if (!user) {
@@ -1029,7 +1031,7 @@ app.get("/users/:userId", async (req, res) => {
     res.json({
       id: user.id,
       name: user.name,
-      avatar: user.avatar,
+      avatar: user.avatar, avatarFrame: user.avatarFrame ?? null,
       ...(Array.isArray(user.friends)
         ? { friends: user.friends.map((friendship) => friendship.friendId) }
         : {}),
@@ -1065,7 +1067,7 @@ app.get("/users/:userId/friends", async (req, res) => {
             name: true,
             accountId: true,
             allowGardenVisits: true,
-            avatar: true,
+            avatar: true, avatarFrame: true,
           },
         },
       },
@@ -1690,7 +1692,7 @@ app.post("/legacy-register-disabled", async (req, res) => {
       // Library avatars are worn only once owned (lib/avatar-collection.js); the one already worn
       // stays wearable. Legacy emoji avatars keep the old rule.
       const trimmed = avatar.trim();
-      if (isLibraryAvatar(trimmed) && !await ownsAvatar(prisma, { userId, avatar: trimmed })) {
+      if ((isLibraryAvatar(trimmed) || isLambAvatar(trimmed)) && !await ownsAvatar(prisma, { userId, avatar: trimmed })) {
         const current = await prisma.user.findUnique({ where: { id: userId }, select: { avatar: true } });
         if (current?.avatar !== trimmed) return res.status(403).json({ error: "Unlock this avatar first", code: "AVATAR_NOT_OWNED" });
       }
@@ -1759,7 +1761,7 @@ app.get("/session", async (req, res) => {
       accountId: true,
       name: true,
       email: true,
-      avatar: true,
+      avatar: true, avatarFrame: true,
       timezone: true,
       preferredLocale: true,
       createdAt: true
@@ -3577,7 +3579,7 @@ app.get("/users/:userId/subscription", async (req, res) => {
                     id: true,
                     name: true,
                     accountId: true,
-                    avatar: true
+                    avatar: true, avatarFrame: true
                   }
                 }
               },
@@ -3598,7 +3600,7 @@ app.get("/users/:userId/subscription", async (req, res) => {
                     id: true,
                     name: true,
                     accountId: true,
-                    avatar: true
+                    avatar: true, avatarFrame: true
                   }
                 }
               },

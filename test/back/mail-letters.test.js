@@ -18,7 +18,7 @@ const at = (localDate, time = "20:00") => new Date(`${localDate}T${time}:00.000Z
 
 // In-memory tables behind the calls lib/mail-letters.js and lib/mailbox.js make.
 function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} } = {}) {
-  const mail = [], avatars = [], foods = [], states = [], keepsakes = [];
+  const mail = [], avatars = [], foods = [], states = [], keepsakes = [], lambs = [];
   // What the owner did, one row per act: { userId, task, localDate } (the four HOLIDAY_TASKS).
   const did = [];
   const first = (task, ok = () => true) => async ({ where }) => did.find(row => row.task === task && row.userId === (where.userId ?? where.ownerId)
@@ -55,6 +55,10 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
         if (!row) return { count: 0 };
         Object.assign(row, data); return { count: 1 };
       }
+    },
+    yearLamb: {
+      findMany: async ({ where }) => lambs.filter(row => row.userId === where.userId),
+      createMany: async ({ data }) => { lambs.push(...data); }
     },
     avatarOwnership: {
       findMany: async ({ where }) => avatars.filter(row => row.userId === where.userId),

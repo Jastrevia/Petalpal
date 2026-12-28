@@ -1,7 +1,12 @@
+import type { LambId } from '../../services/yearLambs';
+import { LAMB_ART, lambAvatar } from '../collection/lambArt';
+
 // The avatar library bundled in the app, keyed by the server's ids (lib/avatars.js), in three
 // tiers: Level 1 from the start (the original portraits fairy-1 … fairy-8 from
 // scripts/compress-avatars.mjs, then l1-*), Level 2 from Fairy Bond Lv 6, Level 3 from Lv 14.
 // The tiered sheets are cut by scripts/crop-avatar-sheets.py. Requires stay literal for Metro.
+// The Year of the Goat lambs an owner may wear (lib/year-lambs.js): not part of the library or its count.
+const LAMB_PORTRAITS: Record<string, number> = Object.fromEntries(Object.entries(LAMB_ART).map(([id, art]) => [lambAvatar(id as LambId), art]));
 export const AVATAR_ART: Record<string, number> = {
   'fairy-1': require('@/assets/avatars/fairy-1.webp'),
   'fairy-2': require('@/assets/avatars/fairy-2.webp'),
@@ -96,4 +101,4 @@ export const avatarTier = (id?: string | null): AvatarTier | null => AVATAR_TIER
 export const LEGACY_AVATAR_IDS = AVATAR_TIERS[0].ids.filter(id => id.startsWith('fairy-'));
 export const DEFAULT_AVATAR = 'fairy-1';
 // Accounts made before the library keep their emoji (🦋, 🐝, 🐦) until they choose a portrait.
-export const avatarArt = (avatar?: string | null) => (avatar ? AVATAR_ART[avatar] : undefined);
+export const avatarArt = (avatar?: string | null) => (avatar ? AVATAR_ART[avatar] ?? LAMB_PORTRAITS[avatar] : undefined);

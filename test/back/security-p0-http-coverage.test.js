@@ -53,6 +53,8 @@ const routes = [
   ["PUT /api/weather/location", "owner is req.auth.userId; location body field only; stored as a ~11 km grid point; null deletes it"],
   ["POST /events/:eventId/reply", "owner is req.auth.userId; empty body; Event looked up in the owner's own rows; one reply per Event, one model attempt behind consent, daily limit and budget"],
   ["POST /api/fairy/follow-up/:eventId", "owner is req.auth.userId; answer allowlist; reply looked up in the owner's own rows"],
+  ["POST /api/collection/lambs/:source/claim", "owner is req.auth.userId; empty body; source allowlist; once per source, only when its day has come or its small thing is done"],
+  ["PUT /api/collection/lambs/frame", "owner is req.auth.userId; worn boolean only; needs all six lambs"],
   ["POST /api/fairy/tea", "owner is req.auth.userId; drink allowlist; one open session, cooldown and daily limit under an advisory lock"],
   ["POST /api/fairy/tea/:sessionId/finish", "owner is req.auth.userId; empty body; session scoped to the owner; minimum brew time; Bond award keyed by session"],
   ["POST /api/gatherings", "hostId is req.auth.userId; field allowlist; guests must be friends and not blocked; host allows visits; content check on title"],

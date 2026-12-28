@@ -18,6 +18,8 @@ model User {
   firebaseUid           String?     @unique
   emailVerifiedAt       DateTime?
   avatar                String      @default("🦋")
+  /// The frame worn around the avatar (lib/year-lambs.js GOAT_FRAME); null = none.
+  avatarFrame           String?     @db.VarChar(24)
   /// When the one-time welcome avatar gift was given (lib/avatar-collection.js); null = still to choose.
   avatarWelcomeAt       DateTime?
   timezone              String      @default("UTC") @db.VarChar(64)
@@ -71,6 +73,7 @@ model User {
   gardenPetFoods          GardenPetFood[]
   gardenPetOutfits        GardenPetOutfit[]
   avatarOwnerships        AvatarOwnership[]
+  yearLambs               YearLamb[]
   petalCardDraws          PetalCardDraw[]
   petalCardReadings       PetalCardReading[]
   redeemCodeClaims        RedeemCodeClaim[]
@@ -530,6 +533,20 @@ model AvatarOwnership {
 
   @@id([userId, avatarId])
   @@unique([userId, rewardLevel])
+}
+
+/// The Year of the Goat lambs an owner has (lib/year-lambs.js): each lamb once, each source once.
+model YearLamb {
+  userId    String
+  lambId    String   @db.VarChar(16)
+  source    String   @db.VarChar(24)
+  localDate String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lambId])
+  @@unique([userId, source])
 }
 
 /// Closeness ledger: one row per award, `awardKey` makes each award idempotent and the

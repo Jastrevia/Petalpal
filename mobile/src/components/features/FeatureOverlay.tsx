@@ -25,6 +25,7 @@ import { FEATURE_COLORS as colors, FeatureSection, StatusChip, ui } from './Feat
 import { AvatarCollection } from '../avatars/AvatarCollection';
 import { avatarCopy } from '../avatars/avatarCopy';
 import { useAvatarCollection } from '../../services/avatars';
+import { useYearLambs } from '../../services/yearLambs';
 import { useCollectionAlertsSnapshot } from '../../services/collectionAlerts';
 import { UserAvatar } from '../avatars/UserAvatar';
 import { momentLocale } from '../moments/momentFormat';
@@ -226,6 +227,7 @@ function ProfileHero({ theme }: { theme: PanelTheme }) {
   const [choosing, setChoosing] = useState(false);
   const words = avatarCopy(locale);
   const { collection: avatars } = useAvatarCollection(Boolean(profile));
+  const { state: lambs } = useYearLambs(Boolean(profile));
   const alerts = useCollectionAlertsSnapshot();
   // Online is what friends see: this device's live connection to the owner's user room.
   const [online, setOnline] = useState(userRealtimeConnected());
@@ -233,7 +235,7 @@ function ProfileHero({ theme }: { theme: PanelTheme }) {
   return <View style={styles.profileHero}>
     <Pressable accessibilityRole="button" accessibilityLabel={copy.change} disabled={!profile}
       onPress={() => setChoosing(true)} style={({ pressed }) => [pressed && ui.pressed]}>
-      <UserAvatar avatar={profile?.avatar} size={76} style={styles.avatar} fallback="○" />
+      <UserAvatar avatar={profile?.avatar} frame={lambs?.frame.worn ? lambs.frame.id : null} size={76} style={styles.avatar} fallback="○" />
       <View style={styles.avatarEdit}><SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={13} tintColor={colors.ink} /></View>
       <View testID="profile-presence-dot" style={[styles.presenceDot, { backgroundColor: online ? '#7FB77E' : '#9AA79F' }]} />
     </Pressable>

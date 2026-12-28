@@ -232,6 +232,22 @@
   const reactions = {};
   const MAILBOX_KEY = 'petalpal-local-preview-mailbox-v1';
   let mailbox = {};
+  // The Year of the Goat lambs: two small things done, the New Year's gift still to open (in its letter or on the page).
+  const lambMode = new URLSearchParams(location.search).get('lambs');
+  const lambs = { off: lambMode === 'off', worn: false, done: { 'check-in': 3, event: 1, journal: 2, tea: 0 }, spring: lambMode === 'last',
+    rows: lambMode === 'last' ? [['new-year', 'black'], ['check-in', 'white'], ['event', 'grey'], ['journal', 'brown'], ['tea', 'spotted']] : [] };
+  const giveLamb = source => {
+    const before = lambs.rows.find(row => row[0] === source);
+    if (before) return { created: false, lamb: before[1] };
+    const pool = ['white', 'black', 'blackface', 'grey', 'brown', 'spotted'].filter(id => !lambs.rows.some(row => row[1] === id));
+    const lamb = pool[Math.floor(Math.random() * pool.length)] ?? null;
+    if (lamb) lambs.rows.push([source, lamb]);
+    return { created: Boolean(lamb), lamb };
+  };
+  const lambState = () => { const came = id => lambs.rows.some(row => row[0] === id); return { open: true, total: 6, lambs: lambs.rows.map(([source, id]) => ({ id, source, localDate: '2027-01-01' })),
+    gifts: [{ id: 'new-year', from: '2027-01-01', open: true, claimed: came('new-year') }, { id: 'spring-festival', from: '2027-02-06', open: lambs.spring, claimed: came('spring-festival') }],
+    goals: [['check-in', 3], ['event', 3], ['journal', 2], ['tea', 1]].map(([id, needed]) => ({ id, needed, done: came(id) ? needed : lambs.done[id], claimed: came(id) })),
+    frame: { id: 'goat-2027', earned: lambs.rows.length === 6, worn: lambs.worn } }; };
   try { mailbox = JSON.parse(sessionStorage.getItem(MAILBOX_KEY) || '{}') || {}; } catch { /* fine */ }
   const saveMailbox = () => { try { sessionStorage.setItem(MAILBOX_KEY, JSON.stringify(mailbox)); } catch { /* fine */ } };
   let messageSeq = 0;
@@ -453,6 +469,13 @@
         return json({ created, locale: 'en', checkIn: { localDate: day(0), streak: 4, graceUsed: false }, awarded: created ? 2 : 0, levelUp: null,
           keepsakes: created ? [{ id: 'acorn-teacup', rarity: 'COMMON', name: 'Acorn Teacup', note: 'I saved this one for you.', reason: 'DAILY', firstTime: true }] : [] });
       }
+      // The Year of the Goat lambs like lib/year-lambs.js. ?lambs=off: an older server; ?lambs=last: one lamb short of all six.
+      if (p.startsWith('/api/collection/lambs')) {
+        if (lambs.off) return json({ error: 'Not found' }, 404);
+        if (method === 'PUT') { lambs.worn = request.worn; return json(lambState()); }
+        const source = p.match(/lambs\/([a-z-]+)\/claim$/)?.[1];
+        return source ? json({ ...giveLamb(source), ...lambState() }, 200, 500) : json(lambState());
+      }
       // Mailbox state like lib/mailbox.js: read, then delete (only once read), for this owner only.
       // Kept for this browser tab (sessionStorage), so a reload shows what a real server would keep.
       if (p === '/mailbox/letters/state') return json({ read: Object.keys(mailbox).filter(id => mailbox[id] === 'read'), deleted: Object.keys(mailbox).filter(id => mailbox[id] === 'deleted') });
@@ -465,6 +488,7 @@
         ['mail-holiday-spring-festival-2026', { stamp: 'spring-festival', foods: 5, pieces: [{ petId: 'puppy', id: 'spring-cape' }, { petId: 'maltese', id: 'spring-cape' }] }, 310, 'spring-festival', 2026],
         ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }, 82, 'mid-autumn', 2026],
         ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
+        ['mail-holiday-new-year-2027', { stamp: 'new-year', foods: 5, lamb: true }, 0, 'new-year', 2027],
         // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
         [`mail-back-${day(2)}`, { foods: 5 }, 2],
@@ -490,6 +514,7 @@
         if (!letter) return json({ error: 'Unsupported request' }, 400);
         if (letter.claimed && !(letter.tasks?.done.length >= 3)) return json({ created: false, letter });
         mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
+          ...(letter.gift.lamb ? { lamb: giveLamb('new-year').lamb } : {}),
           ...(letter.gift.keepsake ? { keepsake: 'wisteria-music-box' } : {}),
           ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.tasks && letter.tasks.done.length < 3 ? [] : letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
@@ -543,7 +568,7 @@
         return json({ answer: request.answer, text: words[request.answer] ?? null }, 200, 300);
       }
       if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
-      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST') return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1)) return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {
@@ -691,7 +716,7 @@
         { id: 'v1', visitorId: friend, visitorName: 'Friend Preview', visitorAvatar: '🌼', action: 'started visiting your garden', createdAt: new Date(Date.now() - 25 * 60e3).toISOString() },
         { id: 'v0', visitorId: friend, visitorName: 'Friend Preview', visitorAvatar: '🌼', action: 'started visiting your garden', createdAt: new Date(Date.now() - 26 * 3600e3).toISOString() }] });
       if (p === `/users/${uid}/journals`) return json({ journals, nextCursor: null });
-      if (p === `/users/${uid}/friends`) return json(blocked ? [] : [{ id: friend, name: 'Friend Preview', avatar: '🌼', allowGardenVisits: true, online: true }]);
+      if (p === `/users/${uid}/friends`) return json(blocked ? [] : [{ id: friend, name: 'Friend Preview', avatar: '🌼', allowGardenVisits: true, online: true, avatarFrame: 'goat-2027' }]);
       if (p === `/friends/requests/${uid}`) return json({ incoming: incomingRequests, outgoing: outgoingRequests });
       if (p === '/users/search') { const q = (url.searchParams.get('name') || '').toLowerCase().replace(/^@/, '');
         return json(people.filter(person => `${person.name} ${person.accountId}`.toLowerCase().includes(q)), 200, 400); }

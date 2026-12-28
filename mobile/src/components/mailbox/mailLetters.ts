@@ -1,3 +1,4 @@
+import type { LambId } from '../../services/yearLambs';
 import type { Letter } from './types';
 
 // The words of the personal letters the server delivers (lib/mail-letters.js decides who gets which
@@ -7,12 +8,12 @@ export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern
 export type HolidayTask = 'check-in' | 'feed' | 'journal' | 'event';
 export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'journal', 'event'];
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
-export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: 'RARE' };
+export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: 'RARE'; lamb?: true };
 /** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
 export type MailDetails = { days?: number; flowers?: number; events?: number; template?: 'sorry' | 'thanks'; note?: string };
 export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
-  granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: string | null } | null;
+  granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: string | null; lamb?: LambId | null } | null;
   /** The keepsake a claimed letter gave, with PPL's note, in both languages. */
   keepsake?: { id: string; name: Record<'en' | 'zh-Hans', string>; note: Record<'en' | 'zh-Hans', string> };
   holiday?: HolidayId; year?: number; details?: MailDetails;
@@ -332,6 +333,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
 export const MAIL_GIFT_COPY = {
   en: { title: 'Attached', claim: 'Claim', claiming: 'Claiming…', claimed: 'Claimed', failed: "The gift didn't open. Try again.",
     foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? 'A Starlight avatar' : tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
+    lamb: 'A lamb, one of six', gotLamb: (name: string) => `${name}. It is in Collection now.`,
     keepsake: 'A rare keepsake from PPL', gotKeepsake: 'Added to My keepsakes',
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
@@ -343,6 +345,7 @@ export const MAIL_GIFT_COPY = {
     day: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
+    lamb: '一只小羊，六只里随机一只', gotLamb: (name: string) => `${name}来了，已放进「收藏」`,
     keepsake: 'PPL 的一件稀有信物', gotKeepsake: '已放进「我的信物」',
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
@@ -374,13 +377,20 @@ function letterKey(delivery: MailDelivery): string {
   return delivery.id;
 }
 
+// The 2027 New Year's and Spring Festival letters also bring a Year of the Goat lamb: one more paragraph.
+export const LAMB_LINES: Record<'en' | 'zh-Hans', string> = {
+  en: 'It is the Year of the Goat, so a lamb has come along too. Nobody knows which one until you open the gift. There are six, and yours are waiting in Collection.',
+  'zh-Hans': '2027 是羊年，所以还有一只小羊跟着信一起来了。是哪一只，打开礼物才知道。小羊一共六只，都在「收藏」里等你。',
+};
+
 /** The delivered letter as a Mailbox letter in the owner's language, or null for an id this app does not know. */
 export function mailLetter(delivery: MailDelivery, locale: string, read: boolean): Letter | null {
   const zh = locale === 'zh-Hans';
   const key = letterKey(delivery);
   const found = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][key], look = LOOK[key];
   if (!found || !look) return null;
-  const words = found.body.includes('{stats}') ? { ...found, body: found.body.replace('{stats}', companionStats(delivery.details, zh)) } : found;
+  const body = found.body.replace('{stats}', () => companionStats(delivery.details, zh)) + (delivery.gift?.lamb ? `\n\n${LAMB_LINES[zh ? 'zh-Hans' : 'en']}` : '');
+  const words = { ...found, body };
   const note = delivery.details?.note?.trim();
   const [, month, day] = delivery.localDate.split('-').map(Number);
   const date = zh ? `${month}月${day}日` : new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
