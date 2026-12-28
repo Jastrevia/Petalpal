@@ -14,8 +14,8 @@ export const bondLevelSeenKey = (userId: string) => `petalpal_bond_avatar_level_
 // When the Fairy Bond level has risen since this device last showed it and an avatar reward is
 // waiting: a small celebration with the new level and a way into the avatar collection. Dismissing
 // it only marks the level as seen here; the rewards stay waiting on the server.
-export function BondLevelUp({ userId, locale, summary, paused, onChoose }: {
-  userId: string; locale: BondLocale; summary: ClosenessSummary | null; paused: boolean; onChoose: () => void;
+export function BondLevelUp({ userId, locale, summary, paused, onChoose, onOpenChange }: {
+  userId: string; locale: BondLocale; summary: ClosenessSummary | null; paused: boolean; onChoose: () => void; onOpenChange?: (open: boolean) => void;
 }) {
   const copy = avatarCopy(locale);
   const { theme, light } = usePanelTheme();
@@ -35,6 +35,7 @@ export function BondLevelUp({ userId, locale, summary, paused, onChoose }: {
   }, [userId]);
   const visible = !paused && !held && !welcomeActive && seen !== undefined && level >= 2 && (seen === null || level > seen)
     && Boolean(collection?.bondOn && !collection.welcome.needed && collection.ready > 0 && collection.level === level);
+  useEffect(() => { onOpenChange?.(visible); }, [visible, onOpenChange]);
   useEffect(() => {
     if (!visible) return;
     bloom.setValue(0);

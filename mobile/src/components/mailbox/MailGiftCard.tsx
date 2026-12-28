@@ -2,6 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AVATAR_ART } from '../avatars/avatarArt';
 import { avatarsChanged } from '../../services/avatars';
+import { closenessChanged } from '../../services/fairyCloseness';
+import { keepsakeArt } from '../bond/keepsakeArt';
 import { useAppLocale } from '../../services/locale';
 import { claimMailGift, mailDelivery, refreshMail, subscribeMailbox } from '../../services/mailbox';
 import { HOLIDAY_NAMES, STAMP_ART, holidayPiece } from './holidayArt';
@@ -29,7 +31,7 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
   const foods = delivery.claimed ? granted?.foods.length ?? 0 : gift.foods ?? 0;
   const open = async () => {
     setBusy(true); setFailed(false);
-    try { const result = await claimMailGift(letterId); if (result.granted?.avatar) avatarsChanged(); }
+    try { const result = await claimMailGift(letterId); if (result.granted?.avatar) avatarsChanged(); if (result.granted?.keepsake) closenessChanged(); }
     catch { setFailed(true); }
     finally { setBusy(false); }
   };
@@ -48,6 +50,10 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
     if (avatar && AVATAR_ART[avatar]) slots.push({ key: 'avatar', image: AVATAR_ART[avatar], fit: 'cover', label: copy.gotAvatar });
   } else if (gift.avatarTier) {
     slots.push({ key: 'avatar', image: AVATAR_ART[gift.avatarTier === 2 ? 'l2-01' : 'l1-02'] ?? TREATS, fit: 'cover', veiled: true, label: copy.avatar(gift.avatarTier) });
+  }
+  const kept = delivery.claimed ? delivery.keepsake : undefined;
+  if (kept || (!delivery.claimed && gift.keepsake)) {
+    slots.push({ key: 'keepsake', image: keepsakeArt(kept?.id ?? 'star-candy-jar') ?? TREATS, fit: 'contain', veiled: !kept, label: kept?.name[lang] ?? copy.keepsake });
   }
   if (foods) slots.push({ key: 'foods', image: TREATS, fit: 'cover', count: foods, label: copy.foods(foods) });
   return <View style={styles.wrap} accessible={false}>
@@ -75,6 +81,9 @@ export function MailGiftCard({ letterId, ink, inkSoft }: { letterId: string; ink
       }) : null}
     </View> : null}
     {pieces.length ? <Text style={[styles.note, { color: inkSoft }]}>{pieces.some(piece => holidayPiece(piece)?.wearable) ? copy.wearable : copy.notWearable}</Text> : null}
+    {/* The keepsake is a surprise until the gift is opened: then its name and PPL's note, as at a check-in. */}
+    {kept ? <Text testID="mail-keepsake" style={[styles.keepsake, { color: ink }]}>{lang === 'zh-Hans' ? `「${kept.name[lang]}」${kept.note[lang]}` : `${kept.name[lang]}: “${kept.note[lang]}”`}</Text> : null}
+    {kept ? <Text style={[styles.note, { color: inkSoft }]}>{copy.gotKeepsake}</Text> : null}
     {failed ? <Text accessibilityLiveRegion="polite" style={[styles.note, { color: inkSoft }]}>{copy.failed}</Text> : null}
   </View>;
 }
@@ -98,6 +107,7 @@ const styles = StyleSheet.create({
   buttonText: { fontFamily: 'serif', fontSize: 14, color: '#234A3F' },
   pressed: { transform: [{ scale: 0.97 }] },
   note: { fontSize: 11 },
+  keepsake: { fontFamily: 'serif', fontSize: 14, lineHeight: 21 },
   tasks: { gap: 4, marginTop: 2 },
   task: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   box: { width: 15, height: 15, borderRadius: 8, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },

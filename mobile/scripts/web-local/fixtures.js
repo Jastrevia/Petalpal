@@ -468,6 +468,8 @@
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
         [`mail-back-${day(2)}`, { foods: 5 }, 2],
         ['mail-beta-beta-gift-2026-10', { avatarTier: 3, foods: 10 }, 1],
+        // The 1.0.2 update letter: the Garden's card (UpdateNotice.tsx) shows while it is unread.
+        ['mail-update-1-0-2', { avatarTier: 2, keepsake: 'RARE', foods: 5 }, 0],
         ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '你说的秋千问题，原因是打开两次信箱以后，秋千的动画没有重新开始。现在打开几次都会接着荡了。' }]];
       if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
         pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }; saveMailbox(); }
@@ -477,6 +479,8 @@
         const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
         const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
         return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
+          ...(granted?.keepsake ? { keepsake: { id: granted.keepsake, name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
+            note: { en: 'It plays the song the wisteria hums in spring. Wind it when you miss the garden.', 'zh-Hans': '它会放紫藤春天哼的歌，想念花园的时候就转一转。' } } } : {}),
           ...(item[5] ? { details: item[5] } : {}) }; };
       if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
       const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
@@ -485,6 +489,7 @@
         if (!letter) return json({ error: 'Unsupported request' }, 400);
         if (letter.claimed && !(letter.tasks?.done.length >= 3)) return json({ created: false, letter });
         mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
+          ...(letter.gift.keepsake ? { keepsake: 'wisteria-music-box' } : {}),
           ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.tasks && letter.tasks.done.length < 3 ? [] : letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
       }

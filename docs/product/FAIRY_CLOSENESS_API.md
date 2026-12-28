@@ -59,7 +59,7 @@
 
 - `keepsakes`：今天领到的信物，通常 1 个，最多 3 个，按顺序一个个弹出。
   - `note`：放在画面 4 的信纸上，后面落款「— PPL ♡」。
-  - `reason`：`DAILY` 每日 / `STREAK_7` 连签第 7 天 / `MONTHLY` 本月限定。
+  - `reason`：`DAILY` 每日 / `STREAK_7` 连签第 7 天 / `MONTHLY` 本月限定；信里送的信物用那封信自己的名字（如 `UPDATE-1-0-2`，lib/mail-letters.js）。
   - `firstTime: true`：可以加一个「新收集」标记。
 - `awarded`：这次加了多少亲密度。
 - `levelUp`：升级了才有值，不为 null 时弹「升级到 Lv3 · 渐渐熟悉」。

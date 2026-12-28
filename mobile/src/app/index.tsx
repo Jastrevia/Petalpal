@@ -21,12 +21,14 @@ export default function HomeScreen() {
   // A tap on the mailbox, treehouse or pavilion opens it straight away; a second tap (or another
   // place) while the Garden is leaving does nothing, so a double tap never stacks two screens.
   const leaving = useRef(false);
-  const leaveTo = useCallback((path: '/mailbox' | '/bookhouse' | '/reflection' | { pathname: '/reflection'; params: { month: string } }) => {
+  const leaveTo = useCallback((path: '/mailbox' | '/bookhouse' | '/reflection' | { pathname: '/mailbox'; params: { letter: string } } | { pathname: '/reflection'; params: { month: string } }) => {
     if (leaving.current) return;
     leaving.current = true;
     router.push(path);
   }, []);
   const openMailbox = useCallback(() => leaveTo('/mailbox'), [leaveTo]);
+  // The update card opens the Mailbox at its own letter.
+  const openLetter = useCallback((letter: string) => leaveTo({ pathname: '/mailbox', params: { letter } }), [leaveTo]);
   const openBookhouse = useCallback(() => leaveTo('/bookhouse'), [leaveTo]);
   // A month sign opens the pavilion at its month; the pavilion itself opens at the current one.
   const openReflection = useCallback((month?: number) =>
@@ -64,7 +66,7 @@ export default function HomeScreen() {
   if (!session) return null;
   return <GestureHandlerRootView style={{ flex: 1 }}>
     <GardenScene ref={gardenRef} enableFairyWalk={!tourHoldsFairy} renderOverlay={renderOnboarding} key={session.user.id} initialWaterfallVersion="v2" monthLawnOpensEvents session={session} gardenOwnerUserId={session.user.id} backendMode showCalendar holdIntroCards={tourHoldsFairy} locale={experience?.user.preferredLocale} onOpenBookhouse={openBookhouse} onOpenEvents={openEvents} onOpenReflection={openReflection} onMailboxOpened={openMailbox} showDevControls={false}>
-      <GardenHud onFocusFairy={focusFairy} paused={tourHoldsFairy} />
+      <GardenHud onFocusFairy={focusFairy} onOpenLetter={openLetter} paused={tourHoldsFairy} />
     </GardenScene>
   </GestureHandlerRootView>;
 }

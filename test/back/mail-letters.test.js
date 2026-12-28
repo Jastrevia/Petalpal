@@ -7,7 +7,8 @@ import express from "express";
 import { PGlite } from "@electric-sql/pglite";
 import { vector } from "@electric-sql/pglite/vector";
 import { avatarTier, avatarsOfTier } from "../../lib/avatars.js";
-import { BETA_LETTER, COMPANION_LETTERS, FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, HOLIDAY_TASKS, HOLIDAY_TASKS_NEEDED, STAFF_GIFTS, STAFF_NOTE_CHARS, WELCOME_SERIES, dueComeBackLetter, dueCompanionLetter, dueWelcomeLetter, mailAvatar, mailLetterById, sendStaffLetter, staffLetterStates } from "../../lib/mail-letters.js";
+import { BETA_LETTER, COMPANION_LETTERS, FALLBACK_FOODS, HOLIDAY_FOODS, HOLIDAY_PIECES, HOLIDAY_TASKS, HOLIDAY_TASKS_NEEDED, STAFF_GIFTS, STAFF_NOTE_CHARS, UPDATE_LETTERS, WELCOME_SERIES, dueComeBackLetter, dueCompanionLetter, dueUpdateLetter, dueWelcomeLetter, mailAvatar, mailKeepsake, mailLetterById, sendStaffLetter, staffLetterStates } from "../../lib/mail-letters.js";
+import { FAIRY_KEEPSAKES, KEEPSAKES_BY_ID, keepsakesOf } from "../../lib/fairy-keepsakes.js";
 import { HOLIDAY_IDS, HOLIDAY_WINDOW_DAYS, holidaysOpen } from "../../lib/holidays.js";
 import { installMailbox } from "../../lib/mailbox.js";
 
@@ -17,7 +18,7 @@ const at = (localDate, time = "20:00") => new Date(`${localDate}T${time}:00.000Z
 
 // In-memory tables behind the calls lib/mail-letters.js and lib/mailbox.js make.
 function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} } = {}) {
-  const mail = [], avatars = [], foods = [], states = [];
+  const mail = [], avatars = [], foods = [], states = [], keepsakes = [];
   // What the owner did, one row per act: { userId, task, localDate } (the four HOLIDAY_TASKS).
   const did = [];
   const first = (task, ok = () => true) => async ({ where }) => did.find(row => row.task === task && row.userId === (where.userId ?? where.ownerId)
@@ -59,6 +60,10 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
       findMany: async ({ where }) => avatars.filter(row => row.userId === where.userId),
       createMany: async ({ data }) => { for (const row of data) if (!avatars.some(item => item.userId === row.userId && item.avatarId === row.avatarId)) avatars.push(row); }
     },
+    fairyKeepsakeGrant: {
+      findMany: async ({ where }) => keepsakes.filter(row => row.userId === where.userId),
+      createMany: async ({ data }) => { for (const row of data) if (!keepsakes.some(item => item.userId === row.userId && item.localDate === row.localDate && item.reason === row.reason)) keepsakes.push(row); }
+    },
     gardenPetFood: {
       findFirst: first("feed", where => where.reason === "FEED"),
       findMany: async ({ where }) => foods.filter(row => row.userId === where.userId && where.awardKey.in.includes(row.awardKey)),
@@ -79,7 +84,7 @@ function fakeDb(users, { claims = [], feedback = {}, flowers = {}, events = {} }
       }
     }
   };
-  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods, claims, did };
+  return { db: { ...tx, $transaction: async operation => operation(tx) }, mail, avatars, foods, keepsakes, claims, did };
 }
 
 async function client(t, users, extra) {
@@ -179,7 +184,7 @@ test("every personal letter has text in both languages in the app", async () => 
   const source = await readFile(path.join(root, "mobile/src/components/mailbox/mailLetters.ts"), "utf8");
   for (const { id } of WELCOME_SERIES) assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
   for (const id of HOLIDAY_IDS) assert.equal(source.split(`'mail-holiday-${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
-  for (const id of [...COMPANION_LETTERS.map(letter => letter.id), "mail-back", BETA_LETTER.id, "mail-staff-sorry", "mail-staff-thanks"])
+  for (const id of [...COMPANION_LETTERS.map(letter => letter.id), "mail-back", BETA_LETTER.id, ...UPDATE_LETTERS.map(letter => letter.id), "mail-staff-sorry", "mail-staff-thanks"])
     assert.equal(source.split(`'${id}'`).length - 1 >= 2, true, `${id} has en and zh-Hans text`);
   const art = await readFile(path.join(root, "mobile/src/components/mailbox/holidayArt.ts"), "utf8");
   for (const id of HOLIDAY_IDS) assert.match(art, new RegExp(`assets/mailbox/stamps/${id}\\.webp`), `${id} has a stamp`);
@@ -375,6 +380,52 @@ test("routes: a beta code brings one thank-you letter; claiming it marks the red
   assert.equal(claims[0].rewardStatus, "granted");
   assert.ok(claims[0].grantedAt instanceof Date);
   assert.equal((await api.mail("alice")).letters.filter(letter => letter.id === BETA_LETTER.id).length, 1, "sent once");
+});
+
+test("update letter: once, to accounts from before the version, never on their first day or after the last day", async t => {
+  const letter = UPDATE_LETTERS.at(-1), id = letter.id, users = {
+    // Joined 2026-12-28 22:00 in Vancouver (06:00 UTC on the 29th).
+    alice: { timezone: "America/Vancouver", createdAt: new Date("2026-12-29T06:00:00.000Z") },
+    late: { timezone: "UTC", createdAt: new Date(letter.accountsBefore) } };
+  const api = await client(t, users);
+  const has = async user => (await api.mail(user)).letters.find(item => item.id === id);
+  api.setNow(at("2026-12-29", "07:30")); // still the 28th in Vancouver
+  assert.equal(await has("alice"), undefined, "the first day is the welcome letter's");
+  api.setNow(at("2026-12-29"));
+  assert.deepEqual(await has("alice"), { id, localDate: "2026-12-29", gift: { avatarTier: 2, keepsake: "RARE", foods: 5 }, claimed: false, granted: null });
+  // Seven of the eight rare keepsakes collected: the gift is the one still missing.
+  const rare = keepsakesOf("RARE"), missing = rare[3];
+  api.keepsakes.push(...rare.filter(item => item !== missing).map((item, index) => ({ userId: "alice", keepsakeId: item.id, reason: "DAILY", localDate: `2026-12-0${index + 1}` })));
+  const claimed = await (await api.claim("alice", id)).json();
+  assert.equal(claimed.letter.granted.foods.length, 5);
+  assert.equal(avatarTier(claimed.letter.granted.avatar), 2);
+  assert.equal(claimed.letter.granted.keepsake, missing.id);
+  assert.deepEqual(claimed.letter.keepsake, { id: missing.id, name: missing.name, note: missing.note });
+  assert.deepEqual(api.keepsakes.filter(row => row.userId === "alice").length, 8);
+  assert.ok(api.keepsakes.every(row => row.reason.length <= 16), "the reason fits its column");
+  assert.equal((await (await api.claim("alice", id)).json()).created, false);
+  assert.equal((await api.mail("alice")).letters.filter(item => item.id === id).length, 1);
+  assert.equal(api.foods.filter(row => row.userId === "alice" && row.reason === "MAIL").length, 5, "treats once");
+  assert.equal(api.keepsakes.length, 8, "one keepsake, once");
+  api.setNow(at("2027-01-05"));
+  assert.equal(await has("late"), undefined, "an account made after the version already has it");
+  assert.equal((await api.claim("late", id)).status, 404);
+  const old = new Date("2026-11-01T12:00:00.000Z");
+  assert.equal(dueUpdateLetter([], old, "2026-11-01", letter.lastDay)?.id, id);
+  assert.equal(dueUpdateLetter([], old, "2026-11-01", "2027-04-01"), null, "not news any more");
+});
+
+test("update letters mix their gifts, and a keepsake gift falls back to treats once all of its rarity are collected", async t => {
+  for (const letter of UPDATE_LETTERS) assert.ok(Object.keys(letter.gift).length >= 2 && Object.keys(letter.gift).some(kind => kind !== "foods"), `${letter.id} is more than treats`);
+  const all = new Set(FAIRY_KEEPSAKES.map(item => item.id));
+  assert.equal(mailKeepsake("u", "mail-update-1-0-2", "RARE", all), null);
+  assert.equal(KEEPSAKES_BY_ID.get(mailKeepsake("u", "mail-update-1-0-2", "RARE", new Set())).rarity, "RARE");
+  const id = UPDATE_LETTERS.at(-1).id, api = await client(t, { alice: { timezone: "UTC", createdAt: new Date("2026-11-01T12:00:00.000Z") } });
+  api.keepsakes.push(...keepsakesOf("RARE").map((item, index) => ({ userId: "alice", keepsakeId: item.id, reason: "DAILY", localDate: `2026-12-0${index + 1}` })));
+  await api.mail("alice");
+  const { letter } = await (await api.claim("alice", id)).json();
+  assert.equal(letter.granted.keepsake, null); assert.equal(letter.keepsake, undefined);
+  assert.equal(letter.granted.foods.length, 5 + FALLBACK_FOODS);
 });
 
 test("staff letters: one per feedback item, to its sender only, with a preset gift and a plain-text note", async t => {

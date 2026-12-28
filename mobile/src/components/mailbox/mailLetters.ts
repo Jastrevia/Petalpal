@@ -7,12 +7,14 @@ export type HolidayId = 'new-year' | 'valentines' | 'spring-festival' | 'lantern
 export type HolidayTask = 'check-in' | 'feed' | 'journal' | 'event';
 export const HOLIDAY_TASKS: readonly HolidayTask[] = ['check-in', 'feed', 'journal', 'event'];
 export type HolidayPiece = { petId: 'puppy' | 'maltese'; id: string };
-export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[] };
+export type MailGift = { foods?: number; avatarTier?: 1 | 2 | 3; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: 'RARE' };
 /** What a letter carries beyond its words: a companion letter's numbers, a staff letter's template and note. */
 export type MailDetails = { days?: number; flowers?: number; events?: number; template?: 'sorry' | 'thanks'; note?: string };
 export interface MailDelivery {
   id: string; localDate: string; gift: MailGift | null; claimed: boolean;
-  granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[] } | null;
+  granted: { foods: string[]; avatar: string | null; stamp?: HolidayId; pieces?: HolidayPiece[]; keepsake?: string | null } | null;
+  /** The keepsake a claimed letter gave, with PPL's note, in both languages. */
+  keepsake?: { id: string; name: Record<'en' | 'zh-Hans', string>; note: Record<'en' | 'zh-Hans', string> };
   holiday?: HolidayId; year?: number; details?: MailDetails;
   /** A holiday letter whose pieces are earned: what was done in the holiday's week, until they are given. */
   tasks?: { done: HolidayTask[]; needed: number; until: string; open: boolean };
@@ -41,6 +43,8 @@ const LOOK: Record<string, Look> = {
   'mail-companion-365': { category: 'garden', botanicalIcon: 'chamomile', paperTone: 'aged', illustrationType: 'none', estimatedHeight: 640 },
   'mail-back': { category: 'invitation', botanicalIcon: 'lavender', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 580 },
   'mail-beta-beta-gift-2026-10': { category: 'invitation', botanicalIcon: 'crocus', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
+  // What a new version brought; the same news is on the Garden's card (garden/updateNews.ts).
+  'mail-update-1-0-2': { category: 'garden', botanicalIcon: 'crocus', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 660 },
   'mail-staff-sorry': { category: 'system', botanicalIcon: 'sprig', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 600 },
   'mail-staff-thanks': { category: 'system', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 600 },
 };
@@ -65,6 +69,7 @@ const ART: Record<string, number> = {
   'mail-companion-365': require('@/assets/mailbox/letters/companion-365.webp'),
   'mail-back': require('@/assets/mailbox/letters/back.webp'),
   'mail-beta-beta-gift-2026-10': require('@/assets/mailbox/letters/beta.webp'),
+  'mail-update-1-0-2': require('@/assets/mailbox/letters/staff-thanks.webp'),
   'mail-staff-sorry': require('@/assets/mailbox/letters/staff-sorry.webp'),
   'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
@@ -183,6 +188,14 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
         + 'Many of the things that work well now are here because people like you tried them first and told us what felt wrong.\n\n'
         + 'In this letter is a Starlight avatar, one that usually waits for bond level 14, and treats for the dogs. A small thanks for a big help.',
       footerQuote: 'Every day becomes part of your garden.' },
+    'mail-update-1-0-2': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'New in your garden',
+      snippet: 'What changed in PetalPal 1.0.2, and three small things for you…', headline: 'The garden has a few new things.',
+      body: 'PetalPal 1.0.2 is here. We have been busy in the garden, and wanted to tell you ourselves what is new.\n\n'
+        + 'The dogs have holiday outfits, and your Collection holds a holiday album. Letters can bring small gifts now, like this one. '
+        + 'Our Bond shows what the next level takes and what it brings. If you ever forget your password, you can reset it by email from the sign-in page. '
+        + 'Pages fit better when you turn your phone sideways, the Garden moves more smoothly, and voice recording is quicker.\n\n'
+        + 'We tucked three things into this envelope: a Bloom avatar, a rare keepsake PPL had been saving, and a few treats for the dogs. Thank you for being here.',
+      footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
     'mail-staff-sorry': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'We fixed it',
       snippet: 'About the problem you told us about…', headline: 'Thank you for telling us.',
       body: 'Something in PetalPal did not work the way it should, and you took the time to tell us. We found it and fixed it. Sorry for the trouble.\n\n'
@@ -295,6 +308,14 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
       body: '你来的时候，PetalPal 还在搭建：有毛边，也有奇怪的 bug。现在很多好用的地方，都是因为有你这样的人先用了，再告诉我们哪里不对。\n\n'
         + '信里有一个星光头像，平时要到亲密度 Lv 14 才有，还有几份狗狗点心。小小的谢意，谢谢你帮了大忙。',
       footerQuote: '每一天，都会成为你花园的一部分。' },
+    'mail-update-1-0-2': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '花园里的新东西',
+      snippet: 'PetalPal 1.0.2 更新了什么，还有三样小礼物…', headline: '花园里添了些新东西。',
+      body: 'PetalPal 1.0.2 来了。这段时间我们一直在花园里忙，想亲口告诉你多了些什么。\n\n'
+        + '狗狗有了节日新衣，收藏里多了一本节日纪念册，花园里的来信也会带上小礼物，就像这一封。'
+        + '亲密度页面会告诉你，离下一级还差什么，升级会得到什么。忘记密码的话，在登录页用邮箱就能重设。'
+        + '手机横过来时，各个页面显示得更合适，花园更流畅，语音录入也更快了。\n\n'
+        + '随信放了三样小东西：一个花开头像，一件小花仙 PPL 悄悄收着的稀有信物，还有几份狗狗点心。谢谢你一直在这里。',
+      footerQuote: '慢慢生长，一天一天来。' },
     'mail-staff-sorry': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '我们修好了',
       snippet: '关于你告诉我们的那个问题……', headline: '谢谢你告诉我们。',
       body: 'PetalPal 有个地方没有好好工作，你花时间告诉了我们。我们找到了问题，已经修好。给你添麻烦了，对不起。\n\n'
@@ -311,6 +332,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
 export const MAIL_GIFT_COPY = {
   en: { title: 'Attached', claim: 'Claim', claiming: 'Claiming…', claimed: 'Claimed', failed: "The gift didn't open. Try again.",
     foods: (n: number) => `${n} treats for the dogs`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? 'A Starlight avatar' : tier === 2 ? 'A Bloom avatar' : 'A new Sprout avatar'),
+    keepsake: 'A rare keepsake from PPL', gotKeepsake: 'Added to My keepsakes',
     gotAvatar: 'Added to your avatars', keepFirst: 'Open the gift before putting this letter away',
     stamp: (name: string) => `The ${name} stamp`, gotStamp: 'Added to your Holiday album',
     piece: (name: string, pet: string) => `${name} for ${pet}`, notWearable: 'Outfits wait in the Holiday album until the dogs can wear them',
@@ -321,6 +343,7 @@ export const MAIL_GIFT_COPY = {
     day: (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) },
   'zh-Hans': { title: '附件', claim: '领取', claiming: '正在领取…', claimed: '已领取', failed: '礼物没打开，再试一次。',
     foods: (n: number) => `${n} 份狗狗点心`, avatar: (tier: 1 | 2 | 3) => (tier === 3 ? '一个星光头像' : tier === 2 ? '一个花开头像' : '一个新的初芽头像'),
+    keepsake: 'PPL 的一件稀有信物', gotKeepsake: '已放进「我的信物」',
     gotAvatar: '已放进你的头像收藏', keepFirst: '先打开礼物，再把信收起来',
     stamp: (name: string) => `一枚${name}邮票`, gotStamp: '已放进你的节日纪念册',
     piece: (name: string, pet: string) => `给${pet}的「${name}」`, notWearable: '新衣先收在节日纪念册，狗狗暂时还穿不上',

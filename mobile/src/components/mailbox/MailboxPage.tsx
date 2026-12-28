@@ -150,7 +150,8 @@ function useSafeWorldTimeNight(): boolean {
 
 
 
-export const MailboxPage = memo(function MailboxPage() {
+/** `openLetter`: the letter to turn to first (the Garden's update card opens its letter). */
+export const MailboxPage = memo(function MailboxPage({ openLetter }: { openLetter?: string }) {
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
@@ -269,7 +270,7 @@ export const MailboxPage = memo(function MailboxPage() {
     const refresh = () => {
       const next = mailboxLetters(locale);
       setLetters(next);
-      const fresh = next.find((letter) => letter.mail && (!letter.read || hasUnclaimedGift(letter.id)));
+      const fresh = next.find((letter) => letter.id === openLetter) ?? next.find((letter) => letter.mail && (!letter.read || hasUnclaimedGift(letter.id)));
       if (fresh && !turnedToMail.current && restingRef.current) { turnedToMail.current = true; setSelectedLetterId(fresh.id); }
     };
 
@@ -279,7 +280,7 @@ export const MailboxPage = memo(function MailboxPage() {
 
     return stop;
 
-  }, [locale]);
+  }, [locale, openLetter]);
 
 
 
