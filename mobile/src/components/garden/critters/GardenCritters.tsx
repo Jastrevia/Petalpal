@@ -477,7 +477,7 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
           const end = visitPose(visit, visit.start + visit.duration), mate = visitPose(friend, now);
           const here = { x: end.x, y: end.y }, leader = { x: mate.x, y: mate.y };
           const path = !visit.play && distance(here, leader) > FOLLOW_NEAR ? pathTo(here, leader) : null;
-          const aside = distance(here, leader) < APART ? asideFrom(here, leader, isGardenGroundBlocked) : null;
+          const aside = distance(here, leader) < APART ? asideFrom(here, leader, (a, b) => safeSegment(a, b, isGardenGroundBlocked)) : null;
           return [{ ...planFollow({ visit, now, here, leader, path, random: Math.random, aside }), play: false }];
         }
         const plan = () => planNextLeg({ visit, now, network: WALK_NETWORK, edges: EDGES, points: POINTS, random: Math.random, lawns: lawns.current });

@@ -24,6 +24,8 @@ import { startFriendAlerts, stopFriendAlerts, useFriendAlerts } from '../../serv
 import { GardenDock } from './GardenDock';
 import { GardenRefreshButton } from './GardenRefreshButton';
 import { GardenNotices } from './GardenNotices';
+import { FollowUpCard } from './FollowUpCard';
+import { UpdateNotice } from './UpdateNotice';
 import { AiConsentPrompt } from '../features/AiConsentPrompt';
 
 import { zhHans } from './fairy/tapLines';
@@ -35,7 +37,7 @@ const MOMENTS_CHECK_MS = 5 * 60_000;
 // One navigation model; only its sizing changes with the viewport.
 // `paused`: the first-time tour is loading or running; the first-visit cards (avatar gift, AI
 // question, level-up) wait until it has finished so they never open over it.
-export function GardenHud({ onFocusFairy, paused = false }: { onFocusFairy?: () => void; paused?: boolean } = {}) {
+export function GardenHud({ onFocusFairy, onOpenLetter, paused = false }: { onFocusFairy?: () => void; onOpenLetter?: (letterId: string) => void; paused?: boolean } = {}) {
   const insets = useSafeAreaInsets();
   const { theme, light } = usePanelTheme();
   const { width, usableWidth, compactHeight: short, phoneChrome: phone } = useLayoutClass();
@@ -67,6 +69,8 @@ export function GardenHud({ onFocusFairy, paused = false }: { onFocusFairy?: () 
   usePauseGardenWhile(Boolean(openFeature) || bondOpen || momentsOpen || avatarsOpen);
   // Main's one-tap AI question comes first; the level-up waits until it is answered.
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  // The level-up celebration on screen: the update card waits for it.
+  const [levelUpOpen, setLevelUpOpen] = useState(false);
   const closeness = useClosenessSummary(entryOpens);
   const { experience, session } = useAuth();
   const locale = momentLocale(experience?.user.preferredLocale);
@@ -162,7 +166,13 @@ export function GardenHud({ onFocusFairy, paused = false }: { onFocusFairy?: () 
     {/* A new account's first avatar, then the level-up celebration once no panel is open. */}
     {ownerId ? <AvatarWelcome locale={locale} enabled={!paused} /> : null}
     {ownerId ? <BondLevelUp userId={ownerId} locale={locale} summary={closeness.on ? closeness.summary : null}
-      paused={paused || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || Boolean(openFeature)} onChoose={() => setAvatarsOpen(true)} /> : null}
+      paused={paused || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || Boolean(openFeature)} onChoose={() => setAvatarsOpen(true)} onOpenChange={setLevelUpOpen} /> : null}
+    {/* Once after an update, last of all: what is new, and the way to its letter in the Mailbox. */}
+    {ownerId && onOpenLetter ? <UpdateNotice userId={ownerId} locale={locale} onOpenLetter={onOpenLetter}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
+    {/* The day after a heavy Event: her one question, behind every other card. */}
+    {ownerId ? <FollowUpCard key={ownerId} locale={locale}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
     <AvatarCollection visible={avatarsOpen} locale={locale} onClose={() => setAvatarsOpen(false)} />
     <FairyMomentsPanel visible={momentsOpen} highlightNewest={momentsHighlight} onClose={leaveMoments}
       onFindFairy={() => { leaveMoments(); onFocusFairy?.(); }} />

@@ -25,6 +25,7 @@ import { FEATURE_COLORS as colors, FeatureSection, StatusChip, ui } from './Feat
 import { AvatarCollection } from '../avatars/AvatarCollection';
 import { avatarCopy } from '../avatars/avatarCopy';
 import { useAvatarCollection } from '../../services/avatars';
+import { useYearLambs } from '../../services/yearLambs';
 import { useCollectionAlertsSnapshot } from '../../services/collectionAlerts';
 import { UserAvatar } from '../avatars/UserAvatar';
 import { momentLocale } from '../moments/momentFormat';
@@ -76,10 +77,18 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
   // The ⓘ beside the Events title unfolds what an Event is.
   const [eventsIntro, setEventsIntro] = useState(false);
   const scroller = useRef<ScrollView>(null), contentHeight = useRef(0);
+  // Her reply to a saved Event is what comes into view; the flower and Plant follow below it.
+  const replyAt = useRef<number | null>(null);
+  const showReply = (y: number | null) => {
+    if (replyAt.current === y) return;
+    replyAt.current = y;
+    if (y === null) return;
+    setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, y - 4), animated: true }), 80);
+  };
   const locale = useAppLocale();
   const closeLabel = OVERLAY_COPY[locale].close;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- another panel starts without the add-friend and Events intro states, with its measured height
-  useEffect(() => { setAddingFriend(false); setEventsIntro(false); contentHeight.current = 0; }, [feature?.id]);
+  useEffect(() => { setAddingFriend(false); setEventsIntro(false); contentHeight.current = 0; replyAt.current = null; }, [feature?.id]);
   // The first-time tour follows the Events and Friends panels opening and closing.
   useEffect(() => {
     const id = feature?.id;
@@ -118,10 +127,10 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
         </> : null}
         <ScrollView ref={scroller} onScroll={onboardingScrollHandler('panel')} scrollEventThrottle={32} onContentSizeChange={(_width, height) => {
           // A saved Event's flower appears below the fold: bring it, its share switch and Plant into view.
-          if (feature.id === 'events' && contentHeight.current && height - contentHeight.current > 120) scroller.current?.scrollToEnd({ animated: true });
+          if (feature.id === 'events' && replyAt.current == null && contentHeight.current && height - contentHeight.current > 120) scroller.current?.scrollToEnd({ animated: true });
           contentHeight.current = height;
         }} style={[styles.scroll, feature.id === 'events' && styles.eventsScroll]} contentContainerStyle={[styles.content, feature.id === 'events' && styles.eventsContent]} keyboardShouldPersistTaps="handled">
-          <FeatureContent key={feature.id} feature={feature} onClose={onClose} onGardenChanged={onGardenChanged} onOpenSettings={onOpenSettings} eventsIntro={eventsIntro}
+          <FeatureContent key={feature.id} feature={feature} onClose={onClose} onGardenChanged={onGardenChanged} onOpenSettings={onOpenSettings} eventsIntro={eventsIntro} onReplyAt={showReply}
             addingFriend={addingFriend} onAddFriend={() => setAddingFriend(true)} onCloseAddFriend={() => setAddingFriend(false)} />
         </ScrollView>
         {feature.id === 'friends' ? <View {...onboardingTarget('friends.return')} style={styles.floatingClose}><Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose}
@@ -134,8 +143,8 @@ export function FeatureOverlay({ feature, onClose, onGardenChanged, onOpenSettin
   </Modal>;
 }
 
-function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eventsIntro = false, addingFriend, onAddFriend, onCloseAddFriend }: {
-  feature: Feature; onClose: () => void; onGardenChanged?: () => void; onOpenSettings?: () => void; eventsIntro?: boolean;
+function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eventsIntro = false, onReplyAt, addingFriend, onAddFriend, onCloseAddFriend }: {
+  feature: Feature; onClose: () => void; onGardenChanged?: () => void; onOpenSettings?: () => void; eventsIntro?: boolean; onReplyAt?: (y: number | null) => void;
   addingFriend?: boolean; onAddFriend?: () => void; onCloseAddFriend?: () => void;
 }) {
   const { theme, light, loading, error: themeError, setLight } = usePanelTheme();
@@ -146,7 +155,7 @@ function FeatureContent({ feature, onClose, onGardenChanged, onOpenSettings, eve
   const [aiOpen, setAiOpen] = useState(false);
   const locale = useAppLocale();
   const copy = OVERLAY_COPY[locale];
-  if (feature.id === 'events') return <EventsPanel onClose={onClose} onGardenChanged={onGardenChanged} introOpen={eventsIntro} />;
+  if (feature.id === 'events') return <EventsPanel onClose={onClose} onGardenChanged={onGardenChanged} introOpen={eventsIntro} onReplyAt={onReplyAt} />;
   if (feature.id === 'friends') return <FriendsPanel key={session?.user.id} addingFriend={addingFriend}
     onAddFriend={onAddFriend} onCloseAddFriend={onCloseAddFriend} onClose={onClose} />;
   // Me: the profile and every setting on one page (no separate Settings step).
@@ -218,6 +227,7 @@ function ProfileHero({ theme }: { theme: PanelTheme }) {
   const [choosing, setChoosing] = useState(false);
   const words = avatarCopy(locale);
   const { collection: avatars } = useAvatarCollection(Boolean(profile));
+  const { state: lambs } = useYearLambs(Boolean(profile));
   const alerts = useCollectionAlertsSnapshot();
   // Online is what friends see: this device's live connection to the owner's user room.
   const [online, setOnline] = useState(userRealtimeConnected());
@@ -225,7 +235,7 @@ function ProfileHero({ theme }: { theme: PanelTheme }) {
   return <View style={styles.profileHero}>
     <Pressable accessibilityRole="button" accessibilityLabel={copy.change} disabled={!profile}
       onPress={() => setChoosing(true)} style={({ pressed }) => [pressed && ui.pressed]}>
-      <UserAvatar avatar={profile?.avatar} size={76} style={styles.avatar} fallback="○" />
+      <UserAvatar avatar={profile?.avatar} frame={lambs?.frame.worn ? lambs.frame.id : null} size={76} style={styles.avatar} fallback="○" />
       <View style={styles.avatarEdit}><SymbolView name={{ ios: 'pencil', android: 'edit', web: 'edit' }} size={13} tintColor={colors.ink} /></View>
       <View testID="profile-presence-dot" style={[styles.presenceDot, { backgroundColor: online ? '#7FB77E' : '#9AA79F' }]} />
     </Pressable>

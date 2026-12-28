@@ -46,6 +46,7 @@
   if (tour.fairyName) fairyName = tour.fairyName;
   const saveTour = () => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ ...tour, fairyName })); } catch {} };
   const tourView = () => ({ ...tour, fairyName });
+  let followAnswered = false; // (her day-after question, answered in this tab)
   const petNames = {}; // (renamed in this preview session)
   const petPieces = [['lilac-beret', 'hat', 'Lilac Beret', '紫藤贝雷帽'], ['straw-sun-hat', 'hat', 'Straw Sun Hat', '草编遮阳帽'], ['sage-bonnet', 'hat', 'Sage Bonnet', '鼠尾草小帽'],
     ['blossom-wreath', 'hat', 'Blossom Wreath', '花环'], ['flower-sprig', 'hat', 'Flower Sprig', '鬓边花枝'], ['starlit-plume-cap', 'hat', 'Starlit Plume Cap', '星羽军帽'],
@@ -231,6 +232,22 @@
   const reactions = {};
   const MAILBOX_KEY = 'petalpal-local-preview-mailbox-v1';
   let mailbox = {};
+  // The Year of the Goat lambs: two small things done, the New Year's gift still to open (in its letter or on the page).
+  const lambMode = new URLSearchParams(location.search).get('lambs');
+  const lambs = { off: lambMode === 'off', worn: false, done: { 'check-in': 3, event: 1, journal: 2, tea: 0 }, spring: lambMode === 'last',
+    rows: lambMode === 'last' ? [['new-year', 'black'], ['check-in', 'white'], ['event', 'grey'], ['journal', 'brown'], ['tea', 'spotted']] : [] };
+  const giveLamb = source => {
+    const before = lambs.rows.find(row => row[0] === source);
+    if (before) return { created: false, lamb: before[1] };
+    const pool = ['white', 'black', 'blackface', 'grey', 'brown', 'spotted'].filter(id => !lambs.rows.some(row => row[1] === id));
+    const lamb = pool[Math.floor(Math.random() * pool.length)] ?? null;
+    if (lamb) lambs.rows.push([source, lamb]);
+    return { created: Boolean(lamb), lamb };
+  };
+  const lambState = () => { const came = id => lambs.rows.some(row => row[0] === id); return { open: true, total: 6, lambs: lambs.rows.map(([source, id]) => ({ id, source, localDate: '2027-01-01' })),
+    gifts: [{ id: 'new-year', from: '2027-01-01', open: true, claimed: came('new-year') }, { id: 'spring-festival', from: '2027-02-06', open: lambs.spring, claimed: came('spring-festival') }],
+    goals: [['check-in', 3], ['event', 3], ['journal', 2], ['tea', 1]].map(([id, needed]) => ({ id, needed, done: came(id) ? needed : lambs.done[id], claimed: came(id) })),
+    frame: { id: 'goat-2027', earned: lambs.rows.length === 6, worn: lambs.worn } }; };
   try { mailbox = JSON.parse(sessionStorage.getItem(MAILBOX_KEY) || '{}') || {}; } catch { /* fine */ }
   const saveMailbox = () => { try { sessionStorage.setItem(MAILBOX_KEY, JSON.stringify(mailbox)); } catch { /* fine */ } };
   let messageSeq = 0;
@@ -452,6 +469,13 @@
         return json({ created, locale: 'en', checkIn: { localDate: day(0), streak: 4, graceUsed: false }, awarded: created ? 2 : 0, levelUp: null,
           keepsakes: created ? [{ id: 'acorn-teacup', rarity: 'COMMON', name: 'Acorn Teacup', note: 'I saved this one for you.', reason: 'DAILY', firstTime: true }] : [] });
       }
+      // The Year of the Goat lambs like lib/year-lambs.js. ?lambs=off: an older server; ?lambs=last: one lamb short of all six.
+      if (p.startsWith('/api/collection/lambs')) {
+        if (lambs.off) return json({ error: 'Not found' }, 404);
+        if (method === 'PUT') { lambs.worn = request.worn; return json(lambState()); }
+        const source = p.match(/lambs\/([a-z-]+)\/claim$/)?.[1];
+        return source ? json({ ...giveLamb(source), ...lambState() }, 200, 500) : json(lambState());
+      }
       // Mailbox state like lib/mailbox.js: read, then delete (only once read), for this owner only.
       // Kept for this browser tab (sessionStorage), so a reload shows what a real server would keep.
       if (p === '/mailbox/letters/state') return json({ read: Object.keys(mailbox).filter(id => mailbox[id] === 'read'), deleted: Object.keys(mailbox).filter(id => mailbox[id] === 'deleted') });
@@ -464,10 +488,13 @@
         ['mail-holiday-spring-festival-2026', { stamp: 'spring-festival', foods: 5, pieces: [{ petId: 'puppy', id: 'spring-cape' }, { petId: 'maltese', id: 'spring-cape' }] }, 310, 'spring-festival', 2026],
         ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }, 82, 'mid-autumn', 2026],
         ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
+        ['mail-holiday-new-year-2027', { stamp: 'new-year', foods: 5, lamb: true }, 0, 'new-year', 2027],
         // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
         [`mail-back-${day(2)}`, { foods: 5 }, 2],
         ['mail-beta-beta-gift-2026-10', { avatarTier: 3, foods: 10 }, 1],
+        // The 1.0.2 update letter: the Garden's card (UpdateNotice.tsx) shows while it is unread.
+        ['mail-update-1-0-2', { avatarTier: 2, keepsake: 'RARE', foods: 5 }, 0],
         ['mail-staff-fbpreview0000', { foods: 10 }, 0, null, null, { template: 'sorry', note: '你说的秋千问题，原因是打开两次信箱以后，秋千的动画没有重新开始。现在打开几次都会接着荡了。' }]];
       if (!mailbox['gift:mail-holiday-mid-autumn-2026']) { mailbox['gift:mail-holiday-mid-autumn-2026'] = { foods: Array(5).fill('berry-tart'), avatar: null, stamp: 'mid-autumn',
         pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }; saveMailbox(); }
@@ -477,6 +504,8 @@
         const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
         const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
         return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
+          ...(granted?.keepsake ? { keepsake: { id: granted.keepsake, name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
+            note: { en: 'It plays the song the wisteria hums in spring. Wind it when you miss the garden.', 'zh-Hans': '它会放紫藤春天哼的歌，想念花园的时候就转一转。' } } } : {}),
           ...(item[5] ? { details: item[5] } : {}) }; };
       if (p === '/mailbox/mail' && method === 'GET') return json({ letters: series.map(entry => delivered(entry[0])) });
       const claim = p.match(/^\/mailbox\/mail\/([^/]+)\/claim$/);
@@ -485,6 +514,8 @@
         if (!letter) return json({ error: 'Unsupported request' }, 400);
         if (letter.claimed && !(letter.tasks?.done.length >= 3)) return json({ created: false, letter });
         mailbox[`gift:${claim[1]}`] = { foods: Array(letter.gift.foods || 0).fill('berry-tart'), avatar: letter.gift.avatarTier === 3 ? 'l3-05' : letter.gift.avatarTier === 2 ? 'l2-07' : letter.gift.avatarTier === 1 ? 'l1-09' : null,
+          ...(letter.gift.lamb ? { lamb: giveLamb('new-year').lamb } : {}),
+          ...(letter.gift.keepsake ? { keepsake: 'wisteria-music-box' } : {}),
           ...(letter.gift.stamp ? { stamp: letter.gift.stamp, pieces: letter.tasks && letter.tasks.done.length < 3 ? [] : letter.gift.pieces ?? [] } : {}) };
         saveMailbox(); return json({ created: true, letter: delivered(claim[1]) }, 200, 700);
       }
@@ -517,6 +548,27 @@
         ownFlowers.unshift(flower); plantedToday++;
         return json({ event, flower, emotion: { status: event.emotionStatus, labels: [] }, memoryJob: null, dailyFlowers: { limit: 2, planted: plantedToday, limitReached: false } }, 201, 900);
       }
+      // Her reply (lib/event-reply.js, simplified). ?reply=off is a server from before it; ?follow=1 has yesterday's question waiting.
+      const eventReply = p.match(/^\/events\/([^/]+)\/reply$/), zhReply = user.preferredLocale === 'zh-Hans';
+      if (eventReply && method === 'POST') {
+        const event = events.get(eventReply[1]);
+        if (!event || new URLSearchParams(location.search).get('reply') === 'off') return json({ error: 'Event not found' }, 404);
+        if (/不想活|自杀|kill myself/i.test(event.content)) return json({ eventId: event.id, source: 'SAFETY', text: '', low: true, concern: 'self_harm' }, 200, 300);
+        const low = ['QUIET_BLOOM', 'FIRE_BLOOM', 'DRIFTING_BLOOM'].includes(event.primaryGardenMood), ai = consent.aiProcessing && event.content;
+        const text = zhReply ? (low ? ai ? '小组作业一个人做到半夜，换谁都会委屈的。先不用懂事，我在这儿陪你。' : '谢谢你愿意告诉我。低落的时候不用急着好起来，我在这儿。' : '真好呀。今天的花园，好像比平时暖一点。')
+          : low ? ai ? 'Finishing the group work alone until midnight would hurt anyone. You don’t have to be fine about it yet. I’m here.' : 'Thank you for telling me. There’s no hurry to feel better. I’m right here.' : 'How lovely. The garden feels a touch warmer today.';
+        return json({ eventId: event.id, source: ai ? 'AI' : 'PRESET', text, low, concern: null }, 200, ai ? 2500 : 300);
+      }
+      if (p === '/api/fairy/follow-up' && method === 'GET') return json({ followUp: !followAnswered && new URLSearchParams(location.search).get('follow') === '1'
+        ? { eventId: 'yesterday', question: zhReply ? '昨天那份小组作业，今天心里还堵着吗？' : 'Is yesterday’s group work still sitting heavy today?' } : null });
+      if (p.startsWith('/api/fairy/follow-up/') && method === 'POST') {
+        followAnswered = true;
+        const words = zhReply ? { BETTER: '真好。昨天的你，也很不容易。', SAME: '嗯，不用急。心情有它自己的步子。', HARD: '谢谢你告诉我。那今天，我们慢一点。' }
+          : { BETTER: 'I’m glad. Yesterday’s you did well to get here.', SAME: 'Mm, no hurry. Feelings walk at their own pace.', HARD: 'Thank you for telling me. Then let’s go slowly today.' };
+        return json({ answer: request.answer, text: words[request.answer] ?? null }, 200, 300);
+      }
+      if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1)) return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {
@@ -664,7 +716,7 @@
         { id: 'v1', visitorId: friend, visitorName: 'Friend Preview', visitorAvatar: '🌼', action: 'started visiting your garden', createdAt: new Date(Date.now() - 25 * 60e3).toISOString() },
         { id: 'v0', visitorId: friend, visitorName: 'Friend Preview', visitorAvatar: '🌼', action: 'started visiting your garden', createdAt: new Date(Date.now() - 26 * 3600e3).toISOString() }] });
       if (p === `/users/${uid}/journals`) return json({ journals, nextCursor: null });
-      if (p === `/users/${uid}/friends`) return json(blocked ? [] : [{ id: friend, name: 'Friend Preview', avatar: '🌼', allowGardenVisits: true, online: true }]);
+      if (p === `/users/${uid}/friends`) return json(blocked ? [] : [{ id: friend, name: 'Friend Preview', avatar: '🌼', allowGardenVisits: true, online: true, avatarFrame: 'goat-2027' }]);
       if (p === `/friends/requests/${uid}`) return json({ incoming: incomingRequests, outgoing: outgoingRequests });
       if (p === '/users/search') { const q = (url.searchParams.get('name') || '').toLowerCase().replace(/^@/, '');
         return json(people.filter(person => `${person.name} ${person.accountId}`.toLowerCase().includes(q)), 200, 400); }

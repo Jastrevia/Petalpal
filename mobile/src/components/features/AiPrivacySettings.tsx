@@ -25,12 +25,13 @@ const COPY={
   save:'保存我的 AI 选择',withdraw:'撤回全部 AI 授权',saved:'隐私选择已保存。',
   suggested:'还没保存：点「保存」之前 AI 不会开启。开关是我们建议的设置，不想要的可以先关掉。',
   feature:(f:string)=>ZH_FEATURES[f]??f,processor:(p:string)=>ZH_PROCESSORS[p]??p,
-  explanation:()=>'开启「AI 处理」后，事件文字和你选择的心情会发送给下列服务，用于给出情绪建议；你提交的录音会发送去转成文字。「个性化」允许用符合条件的事件生成个性化的回顾。「长期记忆」允许保存事件摘要和向量，并在周报、月报中使用。回顾请求可能包含事件片段、日期、心情标签和由此生成的记忆。日记中打的字和日记照片不会进入事件记忆和回顾。用语音写日记时，录音同样会被发送去转文字；你也可以直接打字。显示为不可用的功能，即使授权也不会启用；显示已启用也不保证服务一直可用。',
+  explanation:()=>'开启「AI 处理」后，事件文字和你选择的心情会发送给下列服务，用于给出情绪建议和小花仙的回应；你提交的录音会发送去转成文字。「个性化」允许用符合条件的事件生成个性化的回顾。「长期记忆」允许保存事件摘要和向量，并在周报、月报中使用。回顾请求可能包含事件片段、日期、心情标签和由此生成的记忆。日记中打的字和日记照片不会进入事件记忆和回顾。用语音写日记时，录音同样会被发送去转文字；你也可以直接打字。显示为不可用的功能，即使授权也不会启用；显示已启用也不保证服务一直可用。',
   retention:()=>'处理可能在你所在国家以外进行。服务商的数据保留、处理地区和合同条款仍需运营方核实；这里不承诺零保留或不用于训练。撤回授权后，之后不会再发送新的请求，未完成的结果会被丢弃，但已经发出的请求无法撤回，服务商那里的副本也不会自动删除。关闭「长期记忆」会从数据库中移除生成的记忆和已保存的回顾；原始事件和日记会保留，直到你自己删除。'},
 };
 const ZH_FEATURES:Record<string,string>={
  'Event emotion labels':'事件情绪标签','Voice transcription (including voice used while writing a Journal)':'语音转文字（包括写日记时用的语音）',
  'Event memory embeddings':'事件记忆向量','Weekly reflection narrative':'周报正文','Monthly reflection narrative':'月报正文',
+ 'Your fairy’s reply to an Event (the text and mood of that one Event; no Journals, memories or other Events)':'小花仙对事件的回应（只发送这一件事的文字和心情，不含日记、记忆和其他事件）',
  'Fairy Moments captions (no Events or Journals are sent)':'小花仙朋友圈文案（不会发送事件或日记）',
 };
 const ZH_PROCESSORS:Record<string,string>={'Cloudflare Workers AI':'Cloudflare Workers AI','Anthropic through Cloudflare AI Gateway':'Anthropic（经 Cloudflare AI Gateway）'};

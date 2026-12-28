@@ -1,6 +1,6 @@
 import { apiRequest } from './api';
 
-export interface FriendUser { id: string; name: string; displayName?: string; avatar?: string; accountId?: string | null; allowGardenVisits?: boolean;
+export interface FriendUser { id: string; name: string; displayName?: string; avatar?: string; avatarFrame?: string | null; accountId?: string | null; allowGardenVisits?: boolean;
   /** Friends list only: whether this friend has PetalPal open right now. */
   online?: boolean }
 export interface FriendRequest {

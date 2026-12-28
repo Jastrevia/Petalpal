@@ -228,7 +228,7 @@ export function FriendsPanel({ addingFriend = false, onClose = () => {} }: {
   function identity(user: FriendUser | undefined, detail?: ReactNode, presence = false) {
     const online = user ? live[user.id] ?? user.online === true : false;
     return <View style={styles.identity}>
-      <View><UserAvatar avatar={user?.avatar} size={46} style={styles.avatar} />
+      <View><UserAvatar avatar={user?.avatar} frame={user?.avatarFrame} size={46} style={styles.avatar} />
         {presence ? <View style={[styles.presenceDot, { backgroundColor: online ? '#7FB77E' : '#9AA79F', borderColor: theme.surface }]} /> : null}</View>
       <View style={styles.name}><Text numberOfLines={1} style={styles.displayName}>{nameOf(user)}</Text>
         <Text numberOfLines={1} style={styles.caption}>{presence ? (online ? copy.online : copy.offline) + ' · ' : ''}{handle(user)}</Text>

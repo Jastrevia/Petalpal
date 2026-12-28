@@ -245,6 +245,7 @@ test('current Event displays only its canonical Flower, retains old pending flow
     'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Pressable: 'Pressable',
       Text: 'Text', TextInput: 'TextInput', View: 'View', StyleSheet: { create: styles => styles } },
     './FeatureUI': { FEATURE_COLORS: {}, FeatureActionButton: 'Action', FeatureSection: 'Section', ui: {} },
+    '../fairy/EventReplyCard': { EventReplyCard: 'EventReplyCard' }, 'expo-router': { router: {} },
   }, panelHooks.react);
   const panel = panelHooks.mount(() => panelLoad('../../features/EventsPanel').EventsPanel({ onClose() {} }));
   const nodes = [];
@@ -739,6 +740,7 @@ test('Event microphone follows both themes without affecting Save & Analyze', ()
         Text: 'Text', TextInput: 'Input', View: 'View', StyleSheet: { create: styles => styles },
         Alert: { alert: () => {} } },
       './FeatureUI': { ui: {} },
+      '../fairy/EventReplyCard': { EventReplyCard: 'EventReplyCard' }, 'expo-router': { router: {} },
     }, hooks.react);
     const { EventsPanel } = load('../../features/EventsPanel');
     const render = (props = {}) => featureNodes(hooks.mount(() => EventsPanel({ onClose() {}, ...props })));

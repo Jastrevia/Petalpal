@@ -7,7 +7,7 @@ import { useWorldTime } from '../components/garden/world-time';
 import type { PanelTheme } from '../components/features/PanelTheme';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { useAuth } from '../services/auth';
@@ -237,6 +237,29 @@ export default function Bookhouse() {
       }
     }
   }, [tour, book, bookMode, today, pull, onBookMode]);
+
+  // "I want to say more" under her reply (?journal=today) opens this month's journal by itself, once.
+  const { journal: journalParam } = useLocalSearchParams<{ journal?: string }>();
+  const journalOpened = useRef(false), openThisMonth = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    openThisMonth.current = () => {
+      const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), slot = bookNodes.current.get(monthKey(y, m));
+      if (!slot) return false;
+      void measureBook(slot).then(rect => openMonth(y, m, rect));
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (journalParam !== 'today' || journalOpened.current || tourRunning(tour)) return;
+    let tries = 0;
+    // The shelf is measured where it stands, so it is asked once it has been drawn.
+    const timer = setInterval(() => {
+      if (++tries > 20) { clearInterval(timer); return; }
+      if (tries < 3 || !openThisMonth.current()) return;
+      journalOpened.current = true; clearInterval(timer);
+    }, 150);
+    return () => clearInterval(timer);
+  }, [journalParam, tour]);
 
   // The book's left pages: that month's Events (by their stored local date), read again each time it is opened.
   const loadMonthEvents = (y: number, m: number) => {

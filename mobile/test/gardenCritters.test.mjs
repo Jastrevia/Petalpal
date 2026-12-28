@@ -499,11 +499,37 @@ test('the Maltese comes only with the puppy and follows it, sitting beside it on
   const end = far.path.at(-1);
   assert.ok(700 - end.x >= visits.APART, `stops ${700 - end.x} short`);
   // Too close: it steps aside first, then sits.
-  const aside = visits.asideFrom(here, { x: 120, y: 100 }, () => false);
+  const aside = visits.asideFrom(here, { x: 120, y: 100 }, () => true);
   assert.ok(Math.abs(aside.x - 120) >= visits.APART - 1e-6);
   const step = visits.planFollow({ visit: friend, now: 10, here, leader: { x: 120, y: 100 }, path: null, random, aside });
   assert.equal(step.sits, false);
   assert.deepEqual(step.path.at(-1), aside);
+});
+
+// Seen on 1.0.2: the puppy sat on the water between the May lawn and the tea courtyard. The spot it
+// stepped aside to was dry, on the far bank, and it stopped halfway.
+test('stepping aside never leaves a dog on the water', () => {
+  const clear = (a, b) => safeSegment(a, b, isGardenGroundBlocked), spots = [];
+  for (const edge of edges) {
+    const a = WALK_NETWORK.nodes[edge.a], b = WALK_NETWORK.nodes[edge.b], length = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let s = 0; s < length; s += 20) spots.push({ x: a.x + (b.x - a.x) * s / length, y: a.y + (b.y - a.y) * s / length });
+  }
+  let close = 0, stuck = 0;
+  for (const here of spots) for (const leader of spots) {
+    const gap = Math.hypot(here.x - leader.x, here.y - leader.y);
+    if (gap < 1 || gap >= visits.APART) continue;
+    close++;
+    const aside = visits.asideFrom(here, leader, clear);
+    if (!aside) { stuck++; continue; }
+    for (const id of ['puppy', 'maltese']) {
+      const visit = { key: 1, id, path: [here, here], start: 0, duration: 1, speed: visits.CRITTERS[id].speed, rhythm: visits.RHYTHMS[id], lead: 0, fadeIn: false, walked: 0 };
+      const step = visits.planFollow({ visit, now: 1, here, leader, path: null, random: () => 0.5, aside });
+      const end = visits.visitPose(step, step.start + step.duration);
+      assert.ok(!isGardenGroundBlocked(end), `${id} from ${here.x.toFixed()},${here.y.toFixed()} stops at ${end.x.toFixed()},${end.y.toFixed()}`);
+    }
+  }
+  assert.ok(close > 1000, `${close} close pairs tried`);
+  assert.ok(stuck / close < 0.01, `${stuck} of ${close} find no spot`);
 });
 
 test('the Maltese leads about seven walks in ten; a game of chase ends with the puppy catching up', () => {

@@ -35,6 +35,11 @@ export function useAppLocale(): AppLocale {
     }
   }, []);
 
-  if (__DEV__ && devLocale) return devLocale;
-  return authLocale;
+  const locale = __DEV__ && devLocale ? devLocale : authLocale;
+  // On the web the page says which language it is in: left at "en", a browser may draw the Chinese with a
+  // Traditional or Japanese font's letterforms.
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.lang = locale; // (no document in the apps)
+  }, [locale]);
+  return locale;
 }

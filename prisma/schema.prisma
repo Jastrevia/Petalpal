@@ -18,6 +18,8 @@ model User {
   firebaseUid           String?     @unique
   emailVerifiedAt       DateTime?
   avatar                String      @default("🦋")
+  /// The frame worn around the avatar (lib/year-lambs.js GOAT_FRAME); null = none.
+  avatarFrame           String?     @db.VarChar(24)
   /// When the one-time welcome avatar gift was given (lib/avatar-collection.js); null = still to choose.
   avatarWelcomeAt       DateTime?
   timezone              String      @default("UTC") @db.VarChar(64)
@@ -71,6 +73,7 @@ model User {
   gardenPetFoods          GardenPetFood[]
   gardenPetOutfits        GardenPetOutfit[]
   avatarOwnerships        AvatarOwnership[]
+  yearLambs               YearLamb[]
   petalCardDraws          PetalCardDraw[]
   petalCardReadings       PetalCardReading[]
   redeemCodeClaims        RedeemCodeClaim[]
@@ -532,6 +535,20 @@ model AvatarOwnership {
   @@unique([userId, rewardLevel])
 }
 
+/// The Year of the Goat lambs an owner has (lib/year-lambs.js): each lamb once, each source once.
+model YearLamb {
+  userId    String
+  lambId    String   @db.VarChar(16)
+  source    String   @db.VarChar(24)
+  localDate String   @db.VarChar(10)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lambId])
+  @@unique([userId, source])
+}
+
 /// Closeness ledger: one row per award, `awardKey` makes each award idempotent and the
 /// per-day caps count rows by (source, localDate). The level is derived from the sum.
 model FairyClosenessAward {
@@ -736,6 +753,7 @@ model Event {
   memory   EventMemory?
   insightExtraction EventInsightExtraction?
   questionAnswer    QuestionAnswer?
+  reply    EventReply?
   aiJobs   AiJob[]
   evidence AiEvidence[]
   flower   Flower?
@@ -743,6 +761,27 @@ model Event {
   @@unique([id, ownerId])
   @@unique([ownerId, idempotencyKey])
   @@index([ownerId, occurredAt])
+  @@index([ownerId, localDate])
+}
+
+/// Her reply to an Event (lib/event-reply.js). source: PRESET (her own stored words), AI or SAFETY (no words:
+/// the app shows its help page). low: a heavy moment, asked about once the day after (followUp, followUpAnswer).
+model EventReply {
+  eventId        String   @id
+  ownerId        String
+  localDate      String   @db.VarChar(10)
+  locale         String   @db.VarChar(16)
+  source         String   @db.VarChar(8)
+  text           String   @db.VarChar(400)
+  low            Boolean  @default(false)
+  concern        String?  @db.VarChar(16)
+  followUp       String?  @db.VarChar(200)
+  followUpAnswer String?  @db.VarChar(8)
+  createdAt      DateTime @default(now())
+
+  event Event @relation(fields: [eventId, ownerId], references: [id, ownerId], onDelete: Cascade)
+
+  @@unique([eventId, ownerId])
   @@index([ownerId, localDate])
 }
 

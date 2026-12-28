@@ -12,9 +12,9 @@ import { usePanelTheme } from './PanelTheme';
 // is sent and to whom first: AI sends private writing to outside services, so it never turns on unseen,
 // and the server still accepts a grant only with the disclosure version it was shown.
 const COPY = {
-  en: { title: 'Turn on PetalPal’s AI?', body: 'To suggest feelings, write your Weekly and Monthly reflections and remember your Events, the text of your Events and the moods you choose are sent to Cloudflare Workers AI and to Anthropic (through Cloudflare AI Gateway). Journals and photos are never sent.',
+  en: { title: 'Turn on PetalPal’s AI?', body: 'To suggest feelings, let your fairy reply to what you write, write your Weekly and Monthly reflections and remember your Events, the text of your Events and the moods you choose are sent to Cloudflare Workers AI and to Anthropic (through Cloudflare AI Gateway). Journals and photos are never sent.',
     note: 'You can turn it off any time in Me → AI & privacy.', on: 'Turn on AI', off: 'Not now', failed: 'That didn’t save. Please try again.' },
-  'zh-Hans': { title: '开启 PetalPal 的 AI 吗？', body: '为了给出情绪建议、写周报月报和记住你的事件，你写的事件文字和选的心情会发送给 Cloudflare Workers AI 和 Anthropic（经 Cloudflare AI Gateway）。日记和照片永远不会发送。',
+  'zh-Hans': { title: '开启 PetalPal 的 AI 吗？', body: '为了给出情绪建议、让小花仙回应你写的事、写周报月报和记住你的事件，你写的事件文字和选的心情会发送给 Cloudflare Workers AI 和 Anthropic（经 Cloudflare AI Gateway）。日记和照片永远不会发送。',
     note: '之后随时可以在「我 → AI 与隐私」里关闭。', on: '开启 AI', off: '先不开启', failed: '没有保存成功，请再试一次。' },
 };
 type Consent = { aiProcessing: boolean; createdAt?: string; updatedAt?: string };
