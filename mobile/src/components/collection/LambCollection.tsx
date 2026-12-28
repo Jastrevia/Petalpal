@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { claimLamb, LAMB_IDS, useYearLambs, wearGoatFrame, type LambGiftId, type LambGoalId, type LambId, type LambSource } from '../../services/yearLambs';
+import { claimLamb, LAMB_IDS, useYearLambs, wearGoatFrame, type LambGiftId, type LambGoalId, type LambId, type LambSource, type YearLambs } from '../../services/yearLambs';
 import type { BondLocale } from '../bond/bondCopy';
-import { ComfortButton, ComfortSheet, useComfortStyles } from '../fairy/ComfortSheet';
+import { ComfortButton, ComfortChoice, ComfortSheet, useComfortStyles } from '../fairy/ComfortSheet';
 import { TeaTogether } from '../fairy/TeaTogether';
+import { gardenLamb, useGardenLambChoice } from '../../services/gardenLamb';
 import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
 import { MODAL_ORIENTATIONS } from '../../constants/orientation';
 import { useBarClearance } from '../../hooks/useBarClearance';
@@ -22,7 +23,7 @@ export const LAMB_COPY = {
     goals: { 'check-in': (n: number) => `Check in with PPL on ${n} days`, event: (n: number) => `Save ${n} Events`, journal: (n: number) => `Write ${n} journal pages`, tea: () => 'Have tea with PPL' } as Record<LambGoalId, (n: number) => string>,
     from: (iso: string) => `From ${new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`,
     welcome: 'Welcome it', tea: 'Make tea', here: 'Here', failed: "That didn't go through. Try again.",
-    came: (name: string) => `A new friend: ${name}`, cameNote: 'It has found its place in your collection.', nice: 'Hello, little one', seen: 'It is happy to be here.', asAvatar: 'Use as my avatar', isAvatar: 'This is your avatar now', back: 'Back', open: 'Tap to look closer',
+    came: (name: string) => `A new friend: ${name}`, cameNote: 'It will come for walks in your Garden, too.', nice: 'Hello, little one', seen: 'It is happy to be here.', asAvatar: 'Use as my avatar', isAvatar: 'This is your avatar now', letOut: 'Let it into the Garden', bringIn: 'Let it rest indoors', out: 'It is out in your Garden. Tap it for a playful head-butt.', back: 'Back', open: 'Tap to look closer',
     frame: 'New Year avatar frame', frameNote: 'When all six are home, this frame is yours. It moves, and goes round any avatar.', wear: 'Wear it', takeOff: 'Take it off', worn: 'You are wearing it. Friends see it too.', earned: 'All six are home. The frame is yours.' },
   'zh-Hans': { title: '羊年小羊', close: '关闭', count: (owned: number, total: number) => `${owned} / ${total}`, waiting: '有小羊在等你', home: '已经来了', away: '还没来',
     intro: '一共六只小羊，每次来的是哪一只都是惊喜。不着急，也没有截止的日子。', ways: '小羊怎么来',
@@ -30,7 +31,7 @@ export const LAMB_COPY = {
     goals: { 'check-in': (n: number) => `和 PPL 签到 ${n} 天`, event: (n: number) => `记下 ${n} 件事`, journal: (n: number) => `写 ${n} 页日记`, tea: () => '和 PPL 泡一次茶' } as Record<LambGoalId, (n: number) => string>,
     from: (iso: string) => `${Number(iso.slice(5, 7))}月${Number(iso.slice(8, 10))}日来`,
     welcome: '迎接它', tea: '去泡茶', here: '已来', failed: '刚才没成功，再试一次。',
-    came: (name: string) => `${name}来了`, cameNote: '它已经在你的收藏里安了家。', nice: '你好呀，小羊', seen: '它在这里很开心。', asAvatar: '用它当头像', isAvatar: '现在就是你的头像', back: '回去', open: '点开看看',
+    came: (name: string) => `${name}来了`, cameNote: '它也会去你的花园里散步。', nice: '你好呀，小羊', seen: '它在这里很开心。', asAvatar: '用它当头像', isAvatar: '现在就是你的头像', letOut: '让它去花园', bringIn: '让它回屋休息', out: '它正在花园里散步，点点它，它会低头顶一下。', back: '回去', open: '点开看看',
     frame: '新春头像框', frameNote: '六只小羊都到家，这个会动的头像框就是你的，配哪个头像都行。', wear: '戴上', takeOff: '摘下', worn: '正戴着，朋友也看得到。', earned: '六只都到家了，头像框是你的了。' },
 };
 
@@ -100,18 +101,23 @@ export function LambCollection({ visible, locale, onClose }: { visible: boolean;
         </Pressable>
       </View>
     </View>
-    {came ? <LambCard lamb={came.id} fresh={came.fresh} locale={locale} onClose={() => setCame(null)} /> : null}
+    {came ? <LambCard lamb={came.id} fresh={came.fresh} lambs={state?.lambs} locale={locale} onClose={() => setCame(null)} /> : null}
     {tea ? <TeaTogether onClose={() => { setTea(false); void reload(); }} /> : null}
   </Modal>;
 }
 
+const CARD_COLUMN = { alignSelf: 'stretch', gap: 12 } as const, CARD_ROW = { alignSelf: 'stretch', flexDirection: 'row', gap: 10 } as const, CARD_HALF = { flex: 1 } as const;
 /** One lamb up close: when it has just come, or tapped among the others. It can be worn as the avatar. */
-function LambCard({ lamb, fresh, locale, onClose }: { lamb: LambId; fresh: boolean; locale: BondLocale; onClose: () => void }) {
+function LambCard({ lamb, fresh, lambs, locale, onClose }: { lamb: LambId; fresh: boolean; lambs?: YearLambs['lambs']; locale: BondLocale; onClose: () => void }) {
   const copy = LAMB_COPY[locale], styles = useComfortStyles(), title = fresh ? copy.came(LAMB_NAMES[locale][lamb]) : LAMB_NAMES[locale][lamb];
   const { session, updateAvatar } = useAuth();
   const worn = session?.user.avatar === lambAvatar(lamb);
-  // A phone on its side is short: a smaller picture keeps both buttons on the screen.
-  const art = Math.min(220, Math.max(96, useWindowDimensions().height - 285));
+  // One lamb is out in the Garden at a time: this one, or it can be let out in place of the other.
+  const { choice, choose } = useGardenLambChoice(session?.user.id);
+  const out = choice !== undefined && gardenLamb(lambs, choice) === lamb;
+  // A phone on its side is short: a smaller picture, and the two choices side by side, keep every button on the screen.
+  const { height } = useWindowDimensions(), short = height < 500;
+  const art = Math.min(220, Math.max(84, height - (short ? 291 : 341)));
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const wear = async () => {
     setBusy(true); setFailed(false);
@@ -120,8 +126,12 @@ function LambCard({ lamb, fresh, locale, onClose }: { lamb: LambId; fresh: boole
   return <ComfortSheet testID="lamb-card" label={title} onClose={onClose}>
     <Image source={LAMB_ART[lamb]} style={{ width: art, height: art }} resizeMode="contain" accessible={false} />
     <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{title}</Text>
-    <Text accessibilityLiveRegion="polite" style={styles.caption}>{failed ? copy.failed : worn ? copy.isAvatar : fresh ? copy.cameNote : copy.seen}</Text>
-    {worn ? null : <ComfortButton title={copy.asAvatar} disabled={busy} onPress={() => void wear()} />}
+    <Text accessibilityLiveRegion="polite" style={styles.caption}>{failed ? copy.failed : fresh ? copy.cameNote : out ? copy.out : worn ? copy.isAvatar : copy.seen}</Text>
+    <View style={short ? CARD_ROW : CARD_COLUMN}>
+      {choice === undefined ? null : <View style={short && CARD_HALF}>{out ? <ComfortChoice title={copy.bringIn} onPress={() => choose('none')} />
+        : <ComfortButton title={copy.letOut} onPress={() => choose(lamb)} />}</View>}
+      {worn ? null : <View style={short && CARD_HALF}><ComfortChoice title={copy.asAvatar} onPress={() => { if (!busy) void wear(); }} /></View>}
+    </View>
     <ComfortButton quiet title={fresh ? copy.nice : copy.back} onPress={onClose} />
   </ComfortSheet>;
 }

@@ -142,6 +142,8 @@ import { dogHouse, dogsBedtime } from './dogHouseState';
 import { DOG_HOUSE_HEIGHT, DOG_HOUSE_WIDTH } from './StaticLandmarkEntities';
 import type { FoxReason } from './critters/silktailDays';
 import { useSilktailReason } from '../../services/silktail';
+import { useAuth } from '@/services/auth';
+import { useGardenLamb } from '@/services/gardenLamb';
 import { dogsShelterIn, useLiveWeather } from '../../services/gardenWeather';
 import PetRingMenu from './critters/PetRingMenu';
 import { petCloseUp, stepAside, type PetNearness, type PetSpot } from './critters/petRing';
@@ -594,6 +596,9 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   }, [liveWeather, weather]);
   // The Silktail Fox's days (14 days of Events, holidays) in the owner's own Garden only.
   const foxGarden = enableFairyWalk && !readOnly;
+  // The Year of the Goat lamb the owner let out: in their own Garden only.
+  const { session } = useAuth();
+  const gardenLamb = useGardenLamb(foxGarden ? session?.user.id : undefined, worldActive);
   const { reason: foxToday, date: foxDate } = useSilktailReason(foxGarden && worldActive, true);
   // The dogs asleep in their house (DogsAsleepCard), opened by a tap on it while they are in.
   const [dogsAsleep, setDogsAsleep] = useState(false);
@@ -1319,6 +1324,8 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
         approachPet(pet, 'ring');
         return;
       }
+      // The lamb answers a tap with a play head-butt.
+      if (!readOnly && gardenPets.current?.poke({ x: worldX, y: worldY }, 10 / (fit * currentZoom))) return;
       const currentPlacements = placementsRef.current;
       let hitFlower: FlowerPlacementRecord | null = useMonthlyGrowth?hitCluster(currentPlacements,worldX,worldY):null;
       for (let i = currentPlacements.length - 1; !useMonthlyGrowth && i >= 0; i--) {
@@ -1870,7 +1877,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
                 set (static-front pass) still draw above her. */}
             {!monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
             <GardenProfile name="Flower foreground" enabled={perf.Flowers}><PlantedFlowerLayer depthPass={showLandmarks ? 'foreground' : 'all'} useMonthlyGrowth={useMonthlyGrowth} /></GardenProfile>
-            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsNight || dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
+            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsNight || dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} lamb={gardenLamb} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
             {/* In rain or snow the bluebird and the butterfly keep under cover. */}
             {showLandmarks && !weatherSheltering && <Bluebird clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}
             {showLandmarks && !weatherSheltering && <Butterfly clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}
