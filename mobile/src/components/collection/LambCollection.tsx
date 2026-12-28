@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { claimLamb, LAMB_IDS, useYearLambs, wearGoatFrame, type LambGiftId, type LambGoalId, type LambId, type LambSource } from '../../services/yearLambs';
 import type { BondLocale } from '../bond/bondCopy';
 import { ComfortButton, ComfortSheet, useComfortStyles } from '../fairy/ComfortSheet';
@@ -110,13 +110,15 @@ function LambCard({ lamb, fresh, locale, onClose }: { lamb: LambId; fresh: boole
   const copy = LAMB_COPY[locale], styles = useComfortStyles(), title = fresh ? copy.came(LAMB_NAMES[locale][lamb]) : LAMB_NAMES[locale][lamb];
   const { session, updateAvatar } = useAuth();
   const worn = session?.user.avatar === lambAvatar(lamb);
+  // A phone on its side is short: a smaller picture keeps both buttons on the screen.
+  const art = Math.min(220, Math.max(96, useWindowDimensions().height - 285));
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const wear = async () => {
     setBusy(true); setFailed(false);
     try { await updateAvatar(lambAvatar(lamb)); } catch { setFailed(true); } finally { setBusy(false); }
   };
   return <ComfortSheet testID="lamb-card" label={title} onClose={onClose}>
-    <Image source={LAMB_ART[lamb]} style={{ width: 220, height: 220 }} resizeMode="contain" accessible={false} />
+    <Image source={LAMB_ART[lamb]} style={{ width: art, height: art }} resizeMode="contain" accessible={false} />
     <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.title}>{title}</Text>
     <Text accessibilityLiveRegion="polite" style={styles.caption}>{failed ? copy.failed : worn ? copy.isAvatar : fresh ? copy.cameNote : copy.seen}</Text>
     {worn ? null : <ComfortButton title={copy.asAvatar} disabled={busy} onPress={() => void wear()} />}
