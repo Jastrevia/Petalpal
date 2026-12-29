@@ -501,7 +501,7 @@
         ['mail-holiday-valentines-2026', { stamp: 'valentines', foods: 5, pieces: [{ petId: 'puppy', id: 'rose-garland' }, { petId: 'maltese', id: 'rose-garland' }] }, 313, 'valentines', 2026],
         ['mail-holiday-spring-festival-2026', { stamp: 'spring-festival', foods: 5, pieces: [{ petId: 'puppy', id: 'spring-cape' }, { petId: 'maltese', id: 'spring-cape' }] }, 310, 'spring-festival', 2026],
         ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }, 82, 'mid-autumn', 2026],
-        ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
+        [new URLSearchParams(location.search).get('christmas') === '2027' ? 'mail-holiday-christmas-2027' : 'mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', new URLSearchParams(location.search).get('christmas') === '2027' ? 2027 : 2026],
         ['mail-holiday-new-year-2027', { stamp: 'new-year', foods: 5, lamb: true }, 0, 'new-year', 2027],
         // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
@@ -515,7 +515,8 @@
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
         const granted = mailbox[`gift:${id}`] ?? null;
         // Valentine's: two of its three small tasks done; the Spring Festival's: enough.
-        const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
+        // ?christmas=2027: the Christmas letter as it comes from 2027, with small tasks.
+        const did = item[0] === 'mail-holiday-christmas-2027' ? ['check-in', 'event'] : { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
         const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
         return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
           ...(granted?.keepsake ? { keepsake: { id: granted.keepsake, name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
@@ -569,6 +570,13 @@
         if (!event || new URLSearchParams(location.search).get('reply') === 'off') return json({ error: 'Event not found' }, 404);
         if (/不想活|自杀|kill myself/i.test(event.content)) return json({ eventId: event.id, source: 'SAFETY', text: '', low: true, concern: 'self_harm' }, 200, 300);
         const low = ['QUIET_BLOOM', 'FIRE_BLOOM', 'DRIFTING_BLOOM'].includes(event.primaryGardenMood), ai = consent.aiProcessing && event.content;
+        // What the Event is about (lib/event-feelings.js, a few of its things): the same words as lib/event-reply-words.js.
+        const about = [[/没拿到offer|rejected/i, '认真等过、准备过，结果却不是想要的，真的会很失落。先不用急着往前走，我陪你待一会儿。', "You prepared and you waited, and it wasn't the answer you wanted. That really hurts. No need to move on yet, I'll stay with you."],
+          [/offer/i, '恭喜你拿到 offer！这个好消息，我第一个替你高兴。一路辛苦了，再接再厉呀。', "Congratulations on your offer! I get to be the first to be glad for you. It was a long way here. Onward, whenever you're ready.", true],
+          [/考试.*紧张|nervous.*exam/i, '考试让心里怦怦的，是因为你在意。先和我一起慢慢呼一口气，我在这儿。', "An exam makes your heart beat fast because you care. Breathe out slowly with me. I'm right here."],
+          [/气死|so mad/i, '小组的事最后压到你身上，换谁都会不舒服的。先不用懂事，我在这儿。', "The group's work landed on you, and that would sit badly with anyone. You don't have to be fine about it yet."],
+          [/未来.*迷茫|lost/i, '以后的路还看不清，也没关系。今天先站在这里，我陪你看一会儿雾。', "You can't see the road ahead yet, and that's all right. Stand here today, and I'll watch the fog with you."]].find(([words]) => words.test(event.content));
+        if (about) return json({ eventId: event.id, source: 'PRESET', text: about[zhReply ? 1 : 2], low: !about[3], joy: Boolean(about[3]), concern: null }, 200, 700);
         const text = zhReply ? (low ? ai ? '小组作业一个人做到半夜，换谁都会委屈的。先不用懂事，我在这儿陪你。' : '谢谢你愿意告诉我。低落的时候不用急着好起来，我在这儿。' : '真好呀。今天的花园，好像比平时暖一点。')
           : low ? ai ? 'Finishing the group work alone until midnight would hurt anyone. You don’t have to be fine about it yet. I’m here.' : 'Thank you for telling me. There’s no hurry to feel better. I’m right here.' : 'How lovely. The garden feels a touch warmer today.';
         return json({ eventId: event.id, source: ai ? 'AI' : 'PRESET', text, low, concern: null }, 200, ai ? 2500 : 300);
@@ -586,6 +594,9 @@
         if (method === 'POST') for (const id of request.recipes) if (!had.includes(id)) had.push(id);
         return json({ recipes: [...had] }, 200, 150);
       }
+      // ?teas=3 is a day whose teas are used up.
+      lambs.teas ??= Number(new URLSearchParams(location.search).get('teas')) || 0;
+      if (p === '/api/fairy/tea' && method === 'GET') return json({ drinks: [], steps: [], session: null, todayCount: lambs.teas, dailyLimit: 3, nextAvailableAt: lambs.teas >= 3 ? new Date(new Date().setHours(24, 0, 0, 0)).toISOString() : null, waitReason: null }, 200, 150);
       if (p === '/api/fairy/tea' && method === 'POST' && (lambs.teas ?? 0) >= 3) return json({ error: 'The fairy is resting', code: 'TEA_DAILY_LIMIT' }, 429, 200);
       if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
       if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1) && (lambs.teas = (lambs.teas ?? 0) + 1)) return json({ awarded: 3, levelUp: null, repeated: false, today: { count: lambs.teas, limit: 3 } }, 200, 200);

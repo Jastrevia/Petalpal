@@ -32,4 +32,11 @@ function validateStoreEnvironment(env) {
  if(api.hostname!==PRODUCTION_API_HOST||api.port||(api.pathname!=='/'&&api.pathname!==''))throw new Error(`Store builds must use the production API https://${PRODUCTION_API_HOST}`);
  if(env.EXPO_PUBLIC_FIREBASE_PROJECT_ID!==PRODUCTION_FIREBASE_PROJECT||env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN!==`${PRODUCTION_FIREBASE_PROJECT}.firebaseapp.com`)throw new Error(`Store builds must use the production Firebase project ${PRODUCTION_FIREBASE_PROJECT}`);
 }
-module.exports={appVariant,devBundleId,DEV_BUNDLE_ID,PRODUCTION_API_HOST,PRODUCTION_FIREBASE_PROJECT,validateStoreEnvironment};
+// Store versions whose build can still run today's JavaScript, for an OTA hotfix sent to them. 1.0.2 has no notifications in
+// it (added in 1.0.3); classReminders.native.ts looks before loading them. Take a version off once newer JavaScript needs native code it lacks.
+const UPDATABLE_VERSIONS=['1.0.2'];
+function updateVersion(version) {
+ if(!UPDATABLE_VERSIONS.includes(version))throw new Error(`No OTA update can be sent to ${version}. It can go to: ${UPDATABLE_VERSIONS.join(', ')}`);
+ return version;
+}
+module.exports={UPDATABLE_VERSIONS,updateVersion,appVariant,devBundleId,DEV_BUNDLE_ID,PRODUCTION_API_HOST,PRODUCTION_FIREBASE_PROJECT,validateStoreEnvironment};

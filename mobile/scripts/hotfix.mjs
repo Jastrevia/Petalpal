@@ -1,6 +1,7 @@
 // Ships a JavaScript-only fix to store builds over the air (EAS Update), without a new App Store review.
 //
-//   npm run hotfix -- "Fix the tarot share button"
+//   npm run hotfix -- "Fix the tarot share button"               people on the version in app.json
+//   npm run hotfix -- --for 1.0.2 "Fix the tarot share button"   people still on 1.0.2 (release-config.cjs says which may)
 //
 // The update is bundled here, so it must carry the production settings, never this machine's .env files:
 // it loads the EAS "production" environment and runs the same production-only check as a store build
@@ -11,17 +12,24 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const { updateVersion } = createRequire(import.meta.url)('../release-config.cjs');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const message = process.argv.slice(2).join(' ').trim();
+const words = process.argv.slice(2);
+const target = words[0] === '--for' ? words.splice(0, 2)[1] : null;
+if (target !== null) updateVersion(target); // stops here for a version that cannot take it
+const message = words.join(' ').trim();
 if (!message) {
   console.error('Say what the update fixes:  npm run hotfix -- "Fix the tarot share button"');
   process.exit(1);
 }
 const cache = mkdtempSync(path.join(tmpdir(), 'petalpal-hotfix-'));
 const env = { ...process.env, TMPDIR: cache, PETALPAL_STORE_BUILD: '1' };
+delete env.PETALPAL_UPDATE_FOR;
+if (target) env.PETALPAL_UPDATE_FOR = target;
 // Local settings must not leak into a store update.
 for (const key of Object.keys(env)) if (key.startsWith('EXPO_PUBLIC_')) delete env[key];
 const run = (args) => spawnSync('npx', ['-y', 'eas-cli@27.9.0', ...args], { cwd: root, env, stdio: 'inherit' });

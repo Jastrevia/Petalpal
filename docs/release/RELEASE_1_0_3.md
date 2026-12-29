@@ -1,0 +1,59 @@
+# PetalPal 1.0.3：上架照着做（2026-12-29）
+
+1.0.3 比 1.0.2 多一个原生功能（下课提醒的本地通知），所以必须是新的安装包。其余新功能也能通过热更新发给 1.0.2。
+
+## 顺序（不能换）
+
+1. 合并 `feat/timetable`。
+2. 生产数据库加两张表：`202612280003_class_timetable`、`202612290001_tea_recipes`（只加表，不改旧数据）。
+3. Render → PetalPal_v2 部署合并后的 commit。
+4. 网页版：构建 → 上传 → 上线。
+5. 打包：iOS 1.0.3 (7)，安卓 1.0.3 (2)。EAS 的 `PETALPAL_IOS_BUILD_NUMBER`、`PETALPAL_ANDROID_VERSION_CODE` 先加一。
+6. 送审。**App Store 同一时间只能有一个版本在审**：1.0.2 还在审时，1.0.3 只能先放 TestFlight；1.0.2 上架后再建 1.0.3。
+
+## 热更新发给谁
+
+`app.json` 现在是 1.0.3，所以不加参数只会发给 1.0.3。还在用 1.0.2 的人要单独发一次：
+
+```bash
+npm run hotfix -- --for 1.0.2 "说明"
+npm run hotfix -- "说明"
+```
+
+能收热更新的旧版本写在 `mobile/release-config.cjs` 的 `UPDATABLE_VERSIONS`。以后的代码如果用到 1.0.2 没有的原生功能，就把它删掉。
+
+## 更新说明（App Store “What's New” / Google Play “Release notes”，都在 500 字以内）
+
+**简体中文**
+
+```
+· 小花仙会回应你写下的事：开心时恭喜你，紧张、生气、迷茫、难过时陪你待一会儿
+· 新活动「课程表」：点一下就能加课，下课时可以让小花仙提醒你休息
+· 新活动「和小花仙喝茶」：十二种材料，三十六款食谱，等你一一解锁
+· 羊年的六只小羊会来到花园里
+· 信箱多了目录，哪封没读、哪封有礼物，一眼就能看到
+· 花园更流畅，修好了一些小问题
+```
+
+**English**
+
+```
+• PPL answers what you write: she congratulates you on good news, and keeps you company when you are nervous, angry, lost or sad
+• New: a class timetable. Tap to add a class, and let PPL remind you to rest when it ends
+• New: tea with PPL. Twelve ingredients and thirty-six recipes to find
+• Six lambs come to the Garden for the Year of the Goat
+• Your Mailbox now lists every letter, so you can see what is unread and what holds a gift
+• A smoother Garden, and small fixes
+```
+
+## 给审核员的话（加在原来的 Review Notes 后面）
+
+```
+New in 1.0.3: Garden > Activities > Class timetable can remind the user when a class ends. These are local notifications scheduled on the device; there are no push notifications. Permission is asked only after the user turns the reminder on, and no reward depends on it.
+```
+
+## 真机上要试的（电脑上试不了）
+
+- 课程表 → 提醒：打开后系统才问权限；设一节几分钟后结束的课，锁屏，等通知。
+- 拒绝权限后，课程表其他功能照常。
+- 喝茶：拖材料、倒水、音乐盒；静音时没有声音。

@@ -11,10 +11,11 @@ cannot be farmed:
 - `finish` is refused before `finishAfter` (8 s after start: no instant finishes) and after `expiresAt` (10 minutes:
   the tea went cold).
 - At most 3 teas per account-local day count. Each gives 3 Fairy Bond points (`CLOSENESS_SOURCES.TEA`, capped 3 a day).
-  The app lets the owner go on making tea after that, without points.
+  After the third the tea table rests until the next local day (`mobile/src/services/teaDay.ts`; without a connection the
+  device counts); the lamp, the music box and the recipe book still work.
 - Recipe book: [lib/tea-recipes.js](../../lib/tea-recipes.js), migration `202612290001_tea_recipes`. 36 recipes; the app
   works out which one a pot is (`mobile/src/services/teaRecipes.ts`, every mixture of the 12 ingredients is one of them)
-  and tells the server. A recipe is a memory, not a reward: it gives nothing, so any tea counts, also after the third.
+  and tells the server. A recipe is a memory, not a reward: it gives nothing, so any tea counts.
 
 | Route | Body | Returns |
 |---|---|---|

@@ -30,7 +30,7 @@ screen), `teaWater.ts` (the shaders). A tap does the same as a drag.
 - **Recipe book** (图鉴, `TeaRecipeBook.tsx`): 36 recipes in `services/teaRecipes.ts`. A new one is announced with the drink. The server keeps
   them (`FairyTeaRecipe`, migration `202612290001_tea_recipes`, additive); the device keeps them too, so an older server or no connection
   loses nothing. A recipe is not a reward: no points, no gifts.
-- **Fairy Bond:** the first three teas a day give 3 each; after that drinks are only for fun, and the screen says so.
+- **Fairy Bond:** three teas a day, 3 points each; then the tea table rests until tomorrow, and she says so.
 - **On the table:** a lamp to light and a music box (own tune, 25 s; silent on a silenced phone, mixes with the owner's own music).
 - **Pictures** are painted with Oil Motion; prompts and cutting scripts are in `~/dev/petalpal-motion/activities/`. The book's 36 pictures are
   drawn by `book.cjs` with the game's own water: run it again after changing a colour, a recipe or the cup.
@@ -40,5 +40,5 @@ screen), `teaWater.ts` (the shaders). A tap does the same as a drag.
   `gardenPanelBus.ts`). Afterwards she keeps her chair a few minutes or goes for a stroll (`afterTeaHold`).
 - **Try it:** `http://localhost:8081/?recipes=some`, then Activities.
 
-**Release order:** production migrations (`202612280003_class_timetable`, `202612290001_tea_recipes`), backend, web, over the air, then the 1.0.3
-builds for reminders.
+**Release order:** production migrations (`202612280003_class_timetable`, `202612290001_tea_recipes`), backend, web, over the air (`npm run hotfix -- --for 1.0.2`), then the 1.0.3
+builds for reminders. Steps and store texts: [RELEASE_1_0_3.md](../release/RELEASE_1_0_3.md).

@@ -45,7 +45,7 @@ test('the cabinet fits every screen and hides neither the Fairy, the pot nor her
   assert.deepEqual([...stage.matchAll(/(\w+): \[/g)].map(([, name]) => name), [...TEA_INGREDIENTS], 'each vessel stands where its ingredient is taken from');
   for (const item of TEA_INGREDIENTS) assert.ok(HANDS[item], item);
   for (const [w, h, left = 0, top = 0] of [[320, 568, 0, 20], [375, 667, 0, 20], [360, 640, 0, 24], [360, 740, 0, 30], [390, 844, 0, 47], [412, 915, 0, 30], [430, 932, 0, 59], [600, 960, 0, 24], [768, 1024, 0, 24], [1024, 1366, 0, 24],
-    [568, 320], [667, 375], [740, 360], [844, 390, 47], [932, 430, 59], [960, 600], [1024, 768, 0, 24], [1180, 820, 0, 24], [1280, 720], [1440, 900], [1920, 1080]]) {
+    [568, 320], [667, 375], [727, 466], [740, 360], [844, 390, 47], [932, 430, 59], [960, 600], [1024, 768, 0, 24], [1180, 820, 0, 24], [1280, 720], [1440, 900], [1920, 1080]]) {
     const size = `${w}x${h}`, { view, words, cabinet } = teaLayout(w, h, { left, top, right: left }), { scale } = view, x = at => (at - view.x) * scale, y = at => (at - view.y) * scale;
     const spots = vesselsOf(cabinet).map(({ press }) => ({ left: x(press.x - press.w / 2), right: x(press.x + press.w / 2), top: y(press.y - press.h / 2), bottom: y(press.y + press.h / 2) }));
     for (const spot of spots) {
@@ -55,6 +55,7 @@ test('the cabinet fits every screen and hides neither the Fairy, the pot nor her
       assert.ok(spot.bottom <= y(POT.y - POT.h / 2) || spot.right <= x(POT.x - POT.w / 2), `${size}: over the pot`);
       assert.ok(spot.right <= words.left || spot.left >= words.left + words.width || spot.top >= words.top + 60, `${size}: under her words`);
     }
+    if (w > h) assert.ok(words.width <= 190 || words.left + words.width <= x(785), `${size}: her words over her face`);
     assert.ok(words.width >= 180 && words.left >= 0 && words.left + words.width <= w - left - 60, `${size}: her words ${JSON.stringify(words)}`);
     for (const piece of [POT, KETTLE, CUP, GLASS, LAMP]) assert.ok(x(piece.x - piece.w / 2) >= 0 && x(piece.x + piece.w / 2) <= w && y(piece.y + piece.h / 2) <= h, `${size}: something on the table is cut off`);
     assert.ok(x(BOX.open.x + BOX.open.w) <= w && y(HER.rest.y + 40) >= 0, size);

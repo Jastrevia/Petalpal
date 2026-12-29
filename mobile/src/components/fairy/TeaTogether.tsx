@@ -17,6 +17,7 @@ import { RecipePicture, TeaRecipeBook } from './TeaRecipeBook';
 import { BOX, CUP, HANDS, HER, KETTLE, LAMP, POT, teaLayout, vesselsOf } from './teaStage';
 import { useMusicBox } from './useMusicBox';
 import { useTeaNight } from './useTeaNight';
+import { TEAS_A_DAY, useTeaDay } from '../../services/teaDay';
 
 const COPY = {
   en: { title: 'Tea with {fairy}', start: 'What would you like today? Take anything from the cabinet and drop it in the pot.', startNight: 'The moon is on the lake. What shall we make tonight? Take anything from the cabinet.', more: 'That smells lovely. Something else, or shall we pour the hot water?', enough: 'The pot is full. Pour the hot water from the little green kettle.', early: 'Put something in the pot first.', half: 'A little more water.',
@@ -25,14 +26,14 @@ const COPY = {
     dish: (name: string) => `Put ${name} in the pot`, kettle: 'Pour in the water', pot: 'Pour the drink', hersCup: 'Pour {fairy} a cup', mineCup: 'Pour yourself a cup', lamp: 'The little lamp', box: 'The music box',
     sip: { 'flower-tea': 'It tastes a little like the meadow after rain. Hold your cup a while, it warms your hands too.', 'black-tea': 'We don’t have to talk. Drinking it together is nice.', 'milk-tea': 'Soft and round. The kind of cup for the end of a long day.',
       matcha: 'A little bitter first, and something green and quiet after.', coffee: 'So this is what grown-up mornings taste like. I like the smell best.', latte: 'I have a little foam on my nose, don’t I? Don’t laugh.', milk: 'So gentle. I could fall asleep right here.', lemonade: 'Oh, that wakes me up! Bright, like the lake in the morning.', juice: 'It tastes like sunshine that was kept in a fruit.' } satisfies Record<TeaDrink, string>,
-    made: (name: string) => name, found: 'A new recipe!', bond: (n: number) => `Our Bond +${n}`, today: (n: number, all: number) => ` · ${n} of ${all} today`, full: 'Our Bond is full for tea today. We can go on making drinks for fun.', again: 'For another pot, just take what you like.', book: 'Recipes', leave: 'Close' },
+    made: (name: string) => name, found: 'A new recipe!', bond: (n: number) => `Our Bond +${n}`, today: (n: number, all: number) => ` · ${n} of ${all} today`, full: 'That was our three cups for today. The cabinet is resting now; come and have tea with me again tomorrow.', again: 'For another pot, just take what you like.', book: 'Recipes', leave: 'Close' },
   'zh-Hans': { title: '和小花仙 {fairy} 泡茶', start: '今天想喝点什么？橱窗里喜欢的，都可以拖进壶里。', startNight: '月亮落在湖里了。今晚想喝点什么？橱窗里的都可以拖进壶里。', more: '好香。还要再放一点，还是倒上热水？', enough: '壶里满满的了，用青瓷小壶倒热水吧。', early: '先往壶里放一点喜欢的吧。', half: '再倒一点水。',
     moreIced: '今天喝冰的呀。还要再放一点，还是倒上水？', enoughIced: '壶里满满的了，用青瓷小壶倒水吧。', onlyIce: '只有冰块呢，再放一点喜欢的吧。',
     brewing: '水温刚刚好。让它慢慢泡一会儿，不着急。', steeping: '你看，颜色一点一点出来了。', chilling: '听，冰块叮叮当当的。等它们一起凉下来。', pour: '闻起来好了，给我们各倒一杯吧。', mine: '桌上那杯是你的，也倒满吧。', hers: '也给我倒一杯吧。',
     dish: (name: string) => `把${name}放进壶里`, kettle: '倒水', pot: '倒出来', hersCup: '给小花仙 {fairy} 倒一杯', mineCup: '给自己倒一杯', lamp: '小台灯', box: '八音盒',
     sip: { 'flower-tea': '有一点雨后草地的味道。杯子先捧一会儿吧，手也会跟着暖起来。', 'black-tea': '不说话也没关系，这样一起喝着就很好。', 'milk-tea': '软软的，圆圆的。忙了一天，就该喝这一杯。',
       matcha: '先有一点苦，后面是安安静静的绿色味道。', coffee: '原来大人的早晨是这个味道。我最喜欢闻它。', latte: '我鼻尖上是不是沾到奶泡了？不许笑。', milk: '好温柔的味道，我都想在这儿睡着了。', lemonade: '哇，一下子就醒了！亮亮的，像早晨的湖面。', juice: '像把一小块阳光喝进去了。' } satisfies Record<TeaDrink, string>,
-    made: (name: string) => name, found: '解锁新食谱！', bond: (n: number) => `亲密度 +${n}`, today: (n: number, all: number) => ` · 今天 ${n}/${all}`, full: '今天喝茶的亲密度加满啦，接着泡着玩也可以。', again: '想再做一壶，直接拿喜欢的就好。', book: '图鉴', leave: '关闭' },
+    made: (name: string) => name, found: '解锁新食谱！', bond: (n: number) => `亲密度 +${n}`, today: (n: number, all: number) => ` · 今天 ${n}/${all}`, full: '今天的三杯都喝完啦。橱窗先歇一歇，明天再来找我喝茶吧。', again: '想再做一壶，直接拿喜欢的就好。', book: '图鉴', leave: '关闭' },
 };
 const DRINK_MS = 5600;
 const BREW_MS = 8600; // a little over the server's shortest brew (TEA_RULES.minBrewMs)
@@ -40,13 +41,13 @@ const TIPPED = TEA_INGREDIENTS.map(item => 'spout' in HANDS[item]);
 
 // The tea table (owner, 2026-12-28/29): one painted scene with real water in it. Take something from the floating cabinet and
 // let it fall into the glass pot, hold the kettle over it, let it steep, then hold the pot over each cup. A tap does the same as the
-// drag, so it also works with a screen reader. She never refuses a cup: with today's Fairy Bond teas used up, or no
-// connection, the tea is made all the same and simply gives no points.
+// drag, so it also works with a screen reader. Three teas a day (services/teaDay.ts): after the
+// third she says so and nothing more can be made until tomorrow; the lamp, the music box and the recipe book still answer.
 export function TeaTogether({ onClose }: { onClose: () => void }) {
   const locale = useAppLocale(), copy = withFairyName(COPY[locale], useFairyName());
   const { width: w, height: h } = useWindowDimensions(), insets = useSafeAreaInsets(), { left, top, right } = insets, still = useReducedMotion();
   const layout = teaLayout(w, h, { left, top, right }), vessels = vesselsOf(layout.cabinet), { view } = layout;
-  const { made: known, add } = useTeaBook(useAuth().identity?.uid), music = useMusicBox(), night = useTeaNight(), [lampOn, setLampOn] = useState(night), [bookOpen, setBookOpen] = useState(false);
+  const { made: known, add } = useTeaBook(useAuth().identity?.uid), music = useMusicBox(), night = useTeaNight(), day = useTeaDay(useAuth().identity?.uid), [lampOn, setLampOn] = useState(night), [bookOpen, setBookOpen] = useState(false);
   const table = useTeaTable();
   const [ready, setReady] = useState(false), [phase, setPhase] = useState<TeaPhase>('fill'), [pot, setPot] = useState<TeaIngredient[]>([]), [held, setHeld] = useState<TeaIngredient | null>(null);
   const [early, setEarly] = useState(false), [half, setHalf] = useState(false), [steeping, setSteeping] = useState(false), [halfway, setHalfway] = useState(false), [filled, setFilled] = useState<number[]>([]);
@@ -78,19 +79,21 @@ export function TeaTogether({ onClose }: { onClose: () => void }) {
   const made = useMemo(() => teaColour(pot), [pot]), dye = useMemo(() => { const clear = pot.filter(item => item !== 'milk'); return teaColour(clear.length ? clear : pot); }, [pot]);
   // What was tapped while the hand was still busy waits its turn.
   const [queue, setQueue] = useState<number[]>([]), coming = [...pot, ...(held && !pot.includes(held) ? [held] : []), ...queue.map(index => TEA_INGREDIENTS[index])];
-  const free = TEA_INGREDIENTS.map(item => phase === 'fill' && coming.length < POT_HOLDS && !coming.includes(item)), iced = isIced(pot), drinkable = pot.some(item => item !== 'ice'), canFill = phase === 'fill' && drinkable && coming.length === pot.length;
+  const resting = day.full && phase === 'fill' && !pot.length, free = TEA_INGREDIENTS.map(item => phase === 'fill' && !day.full && coming.length < POT_HOLDS && !coming.includes(item)), iced = isIced(pot), drinkable = pot.some(item => item !== 'ice'), canFill = phase === 'fill' && drinkable && coming.length === pot.length;
   const added = (index: number) => { setEarly(false); setLast(null); setPot(now => (now.includes(TEA_INGREDIENTS[index]) ? now : [...now, TEA_INGREDIENTS[index]])); };
   function cupFull(which: number) {
     const cups = filled.includes(which) ? filled : [...filled, which];
     setFilled(cups);
     if (cups.length < 2) return;
     table.hold.set(FREE); setPhase('drink');
-    const done = session.current, recipe = recipeOf(pot), drunk = { drink: drinkOf(pot), name: cupName(pot, locale), gain: done === 'full' ? copy.full : '', recipe, found: Boolean(recipe && add(recipe.id)) };
+    const done = session.current, recipe = recipeOf(pot), drunk = { drink: drinkOf(pot), name: cupName(pot, locale), gain: '', recipe, found: Boolean(recipe && add(recipe.id)) };
     session.current = null; setLast(drunk);
-    if (done && done !== 'full') void finishTea(done.id).then(({ awarded, today }) => { if (mounted.current && awarded > 0) setLast(now => now && { ...now, gain: copy.bond(awarded) + (today ? copy.today(today.count, today.limit) : '') }); });
+    if (!done) day.had();
+    else if (done === 'full') day.had({ count: TEAS_A_DAY, limit: TEAS_A_DAY });
+    else void finishTea(done.id).then(({ awarded, today }) => { day.had(today); if (mounted.current && awarded > 0) setLast(now => now && { ...now, gain: copy.bond(awarded) + (today ? copy.today(today.count, today.limit) : '') }); });
   }
   const take = (index: number) => setHeld(TEA_INGREDIENTS[index]);
-  const refused = () => { if (phase === 'fill' && !drinkable) setEarly(true); };
+  const refused = () => { if (phase === 'fill' && !drinkable && !day.full) setEarly(true); };
   const watered = () => { if (phase === 'fill' && table.water.get().level > .02 && table.water.get().level < 1) setHalf(true); };
 
   const grip = useSharedValue({ x: 0, y: 0 }), { scale } = view, lift = 34 / scale;
@@ -123,7 +126,7 @@ export function TeaTogether({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (!held && queue.length) { const [first, ...rest] = queue; setQueue(rest); drop(first); } }, [held, queue]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- the hand is free: on to the next one
   const pour = (which?: number) => { const cup = which ?? [2, 1].find(each => !filled.includes(each)); if (cup) table.auto.set(cup === 2 ? AUTO_HERS : AUTO_MINE); };
   const at = (x: number, y: number, bw: number, bh: number) => { const width = Math.max(44, bw * scale), height = Math.max(44, bh * scale); return { left: (x - view.x) * scale - width / 2, top: (y - view.y) * scale - height / 2, width, height }; };
-  const words = last && phase !== 'drink' && last.found ? '' : last ? copy.sip[last.drink] : phase === 'fill' ? !pot.length ? early ? copy.early : night ? copy.startNight : copy.start : !drinkable ? copy.onlyIce : half ? copy.half : pot.length < POT_HOLDS ? iced ? copy.moreIced : copy.more : iced ? copy.enoughIced : copy.enough
+  const words = resting ? copy.full : last && phase !== 'drink' && last.found ? '' : last ? copy.sip[last.drink] : phase === 'fill' ? !pot.length ? early ? copy.early : night ? copy.startNight : copy.start : !drinkable ? copy.onlyIce : half ? copy.half : pot.length < POT_HOLDS ? iced ? copy.moreIced : copy.more : iced ? copy.enoughIced : copy.enough
     : phase === 'steep' ? iced ? copy.chilling : halfway ? copy.steeping : copy.brewing : phase === 'pour' ? !filled.length ? copy.pour : filled[0] === 2 ? copy.mine : copy.hers : '';
   const { picture } = view;
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -156,7 +159,7 @@ export function TeaTogether({ onClose }: { onClose: () => void }) {
             {last.gain ? <Text testID="tea-bond" style={styles.bond}>{last.gain}</Text> : null}
           </View>
         </View> : null}
-        {last && phase === 'fill' && !last.found ? <Text style={styles.bond}>{early ? copy.early : copy.again}</Text> : null}
+        {last && !resting && phase === 'fill' && !last.found ? <Text style={styles.bond}>{early ? copy.early : copy.again}</Text> : null}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={copy.leave} onPress={onClose} style={[styles.close, { top: insets.top + 12, right: insets.right + 12 }]}><Text style={styles.closeText}>×</Text></Pressable>
       {known ? <Pressable testID="tea-book-open" accessibilityRole="button" accessibilityLabel={`${copy.book} ${known.length} / ${TEA_RECIPES.length}`} onPress={() => setBookOpen(true)} style={[styles.close, styles.book, { top: insets.top + 64, right: insets.right + 12 }]}>

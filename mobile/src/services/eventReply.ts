@@ -3,7 +3,8 @@ import type { SafetyConcern } from './emotionalSafety';
 
 // Her reply to an Event and the day-after question (lib/event-reply.js). A server from before these
 // routes (404) or no network: no card at all, never an error over a saved Event.
-export interface EventReply { eventId: string; source: 'PRESET' | 'AI' | 'SAFETY'; text: string; low: boolean; concern: SafetyConcern | null }
+/** `joy`: big good news (lib/event-feelings.js); an older server does not say. */
+export interface EventReply { eventId: string; source: 'PRESET' | 'AI' | 'SAFETY'; text: string; low: boolean; joy?: boolean; concern: SafetyConcern | null }
 export interface FollowUp { eventId: string; question: string }
 export type FollowUpAnswer = 'BETTER' | 'SAME' | 'HARD' | 'LATER';
 
@@ -21,7 +22,12 @@ export const answerFollowUp = (eventId: string, answer: FollowUpAnswer) =>
 // Making tea with her (lib/fairy-tea.js): the server counts the teas and gives the Fairy Bond points.
 export type TeaDrink = 'flower-tea' | 'black-tea' | 'milk-tea' | 'matcha' | 'coffee' | 'latte' | 'milk' | 'lemonade' | 'juice';
 export interface TeaSession { id: string; drink: TeaDrink; finishAfter: string }
-/** The tea itself is never refused. 'full': today's Fairy Bond teas are used up; null: no connection. Neither gives points. */
+/** Today's teas so far, when the next day's begin, or null (no connection). */
+export async function teaToday(): Promise<{ count: number; limit: number; nextAt: string | null } | null> {
+  try { const { todayCount, dailyLimit, nextAvailableAt } = await apiRequest<{ todayCount: number; dailyLimit: number; nextAvailableAt: string | null }>('/api/fairy/tea'); return { count: todayCount, limit: dailyLimit, nextAt: nextAvailableAt }; }
+  catch { return null; }
+}
+/** 'full': today's three were used up meanwhile (another device); null: no connection. The pot already steeping is still theirs to drink, without points. */
 export async function startTea(drink: TeaDrink): Promise<TeaSession | 'full' | null> {
   const ask = async (name: TeaDrink) => (await apiRequest<{ session: TeaSession }>('/api/fairy/tea', 'POST', { drink: name })).session;
   // A server from before the tea table only knows its flower tea.

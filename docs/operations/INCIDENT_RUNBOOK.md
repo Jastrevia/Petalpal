@@ -51,7 +51,8 @@ DSN 没填时，监控自动关闭，App 照常运行。
 1. 修好，开 PR，合进 main。
 2. 在 `mobile/` 里运行：
    ```bash
-   npm run hotfix -- "修了什么，一句话"
+   npm run hotfix -- "修了什么，一句话"               # 发给 app.json 里的版本
+   npm run hotfix -- --for 1.0.2 "修了什么，一句话"   # 还在用上一个版本的人，要单独再发一次
    ```
    这个命令固定使用 production 配置，并检查必须连 production 后端，连错了会直接停下。
 3. 用户下次打开 App 时下载修复，再下一次打开时生效。在 Sentry 里按 `update` 标签可以看到新版本的报错有没有消失。

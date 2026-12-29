@@ -21,6 +21,11 @@ test('words of danger show the help page, never a reply or the light choices', (
   assert.match(card, /<SafetySupportInline concern=\{reply\.concern\} \/>/);
 });
 
+test('big good news gets petals and a cup to celebrate, never beside the help page', () => {
+  assert.match(card, /reply\?\.joy \? <PetalRain \/> : null/); assert.match(card, /reply\?\.joy && !reply\.low && choices/);
+  assert.match(read('src/components/fairy/PetalRain.tsx'), /if \(over \|\| reduced\) return null;/, 'still for reduced motion');
+});
+
 test('an AI reply says so and can be reported', () => {
   assert.match(card, /reply\?\.source === 'AI' \?[\s\S]*copy\.ai[\s\S]*<AiOutputReport kind="reply"/);
   assert.match(fs.readFileSync(new URL('../../lib/ai-output-reporting.js', import.meta.url), 'utf8'), /reply:'eventReply'/);
@@ -35,10 +40,14 @@ test('the day-after question waits for every other card and is put away by any a
   for (const other of ['isGardenLoading', 'aiPromptOpen', 'levelUpOpen', 'openFeature', 'entryOpen', 'bondOpen', 'momentsOpen']) assert.ok(waits.includes(other), other);
 });
 
-test('tea is never refused, and is poured no earlier than the server allows', () => {
+test('three teas a day, then the table rests until tomorrow; tea is poured no earlier than the server allows', () => {
   const tea = read('src/components/fairy/TeaTogether.tsx'), server = fs.readFileSync(new URL('../../lib/fairy-tea.js', import.meta.url), 'utf8');
   const brew = Number(tea.match(/BREW_MS = (\d+)/)[1]), least = Number(server.match(/minBrewMs: ([\d_]+)/)[1].replaceAll('_', ''));
   assert.ok(brew > least);
+  const day = read('src/services/teaDay.ts');
+  assert.equal(Number(day.match(/TEAS_A_DAY = (\d+)/)[1]), Number(server.match(/dailyLimit: (\d+)/)[1]), 'the device counts like the server');
+  assert.match(tea, /!day\.full && coming\.length < POT_HOLDS/, 'nothing can be taken from the cabinet after the third');
+  assert.match(read('src/services/useSignedOutCleanup.ts'), /forgetTeaDay\(\)/);
   assert.match(service, /startTea[\s\S]*?TEA_DAILY_LIMIT' \? 'full' : null/);
   const offered = [...service.match(/type TeaDrink = ([^;]+);/)[1].matchAll(/'([a-z-]+)'/g)].map(([, id]) => id), known = [...server.matchAll(/\{ id: "([a-z-]+)", name/g)].map(([, id]) => id);
   assert.ok(offered.length > 5); for (const id of offered) assert.ok(known.includes(id), `the server knows ${id}`);

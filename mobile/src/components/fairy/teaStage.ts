@@ -50,7 +50,7 @@ export function teaLayout(w: number, h: number, inset: { left: number; top: numb
     if (rim >= 420) {
       size = Math.min(720, Math.max(rim / BODY.right, 52 / (ACROSS[1] - ACROSS[0]) / scale)); x = Math.max(40 - BODY.right * size, view.x + inset.left / scale + 6 - BODY.left * size); y = view.y + Math.max(inset.top / scale, (h / scale - TALL * size) * .3);
       const left = (x + size - view.x) * scale - 6; words = { left, top, width: Math.min(300, Math.max(190, (770 - view.x) * scale - left)) };
-    } else { size = 500; x = view.x + 4 + inset.left / scale; y = view.y + 8 + inset.top / scale; const left = (x + size - view.x) * scale + 4; words = { left, top, width: Math.min(330, right - left) }; }
+    } else { size = 500; x = view.x + 4 + inset.left / scale; y = view.y + 8 + inset.top / scale; const left = (x + size - view.x) * scale + 4; words = { left, top, width: Math.min(330, right - left, Math.max(190, (770 - view.x) * scale - left)) }; }
   } else if (318 - view.y < 420) { // a tablet held upright: the words beside the cabinet
     size = 500; x = view.x + 6; y = view.y + 14 + inset.top / scale; const left = (x + size - view.x) * scale + 8; words = { left, top, width: right - left };
   } else {

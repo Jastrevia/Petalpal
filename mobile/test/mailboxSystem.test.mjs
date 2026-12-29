@@ -790,3 +790,14 @@ console.log('\n====================================================');
 console.log(`TEST SUMMARY: ${passedTests} / ${passedTests} assertions passed (100%)`);
 console.log('>>> ALL PETALPAL MAILBOX TESTS PASSED! <<<');
 console.log('====================================================\n');
+
+test('One look tells which letters are read: sealed ones first, each with its words, and the count under the letters', () => {
+  const ts = createRequire(import.meta.url)('typescript'), source = fs.readFileSync(new URL('../src/components/mailbox/LetterIndex.tsx', import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(source.slice(source.indexOf('export function shelve'), source.indexOf('/** Under the letters')), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
+  const module = { exports: {} }; new Function('exports', 'hasUnclaimedGift', outputText)(module.exports, () => false);
+  const letters = [{ id: 'a', read: true }, { id: 'b', read: false }, { id: 'c', read: true }, { id: 'd', read: false }], gift = id => id === 'c', ids = shelf => { const { sealed, opened } = module.exports.shelve(letters, shelf, gift); return [sealed.map(l => l.id), opened.map(l => l.id)]; };
+  assert.deepEqual(ids('all'), [['b', 'd'], ['a', 'c']]); assert.deepEqual(ids('unread'), [['b', 'd'], []]); assert.deepEqual(ids('gift'), [[], ['c']]);
+  assert.match(source, /letter\.read \? copy\.done : copy\.notYet/, 'a screen reader hears it too');
+  const page = fs.readFileSync(new URL('../src/components/mailbox/MailboxPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /<LetterCount letters=\{letters\}/); assert.match(page, /setIndexOpen\(false\); handleSelectLetter\(id\)/);
+});
