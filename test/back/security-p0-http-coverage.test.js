@@ -56,6 +56,7 @@ const routes = [
   ["POST /api/collection/lambs/:source/claim", "owner is req.auth.userId; empty body; source allowlist; once per source, only when its day has come or its small thing is done"],
   ["PUT /api/collection/lambs/frame", "owner is req.auth.userId; worn boolean only; needs all six lambs"],
   ["POST /api/fairy/tea", "owner is req.auth.userId; drink allowlist; one open session, cooldown and daily limit under an advisory lock"],
+  ["POST /api/fairy/tea/recipes", "owner is req.auth.userId; 1 to 36 known recipe ids only; a recipe is kept once and gives nothing"],
   ["POST /api/fairy/tea/:sessionId/finish", "owner is req.auth.userId; empty body; session scoped to the owner; minimum brew time; Bond award keyed by session"],
   ["POST /api/gatherings", "hostId is req.auth.userId; field allowlist; guests must be friends and not blocked; host allows visits; content check on title"],
   ["POST /api/gatherings/:gatheringId/respond", "only the invited req.auth.userId may answer; accept boolean only"],

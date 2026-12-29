@@ -4,15 +4,15 @@ import { minutesOf } from '../../services/timetableTimes';
 export const ACTIVITIES_COPY = {
   en: { dock: 'Activities', fresh: ', something new', title: 'Activities', intro: 'Small ways to rest, whenever you like.', close: 'Close',
     timetable: 'Class timetable', timetableNone: 'She will tell you when class is over', next: (when: string) => `Next: ${when}`, noNext: 'No more classes this week',
-    tea: 'Tea with {fairy}', teaNote: 'Pick a tea and let it steep' },
+    tea: 'Tea with {fairy}', teaNote: 'Tea, coffee and juice: 36 recipes to find' },
   'zh-Hans': { dock: '活动', fresh: '，有新东西', title: '活动', intro: '想歇一会儿的时候，就来这里。', close: '关闭',
     timetable: '课程表', timetableNone: '下课的时候，她来叫你', next: (when: string) => `下一节：${when}`, noNext: '这周没有课了',
-    tea: '和小花仙 {fairy} 喝茶', teaNote: '选一种茶，慢慢泡开' },
+    tea: '和小花仙 {fairy} 喝茶', teaNote: '茶、咖啡、果汁，解锁 36 款食谱' },
 };
 
 export const TIMETABLE_COPY = {
-  en: { title: 'Class timetable', intro: 'Tap the week to put a class there.', giftNote: '{fairy} has a small gift for your first one.', privateNote: 'Only you can see it.',
-    gridDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], lasts: 'How long', length: (minutes: number) => minutes < 100 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60}`, settingsRow: 'Reminder and term',
+  en: { title: 'Class timetable', intro: 'Tap the week to put a class there, and drag its lower edge to make it longer.', giftNote: '{fairy} has a small gift for your first one.', privateNote: 'Only you can see it.',
+    gridDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], lasts: 'How long', lastsHint: 'Drag to change', until: (time: string) => `until ${time}`, longer: 'Drag to make it longer or shorter', length: (minutes: number) => minutes < 60 ? `${minutes} min` : minutes % 60 === 30 ? `${Math.floor(minutes / 60)}.5 h` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60}` : ''}`, settingsRow: 'Reminder and term',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], longDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
     today: 'Today', tomorrow: 'Tomorrow', add: 'Add a class', edit: 'Edit class', aClass: 'Class', close: 'Close', back: 'Back',
     name: 'Class name (optional)', on: 'On which days', from: 'Starts', to: 'Ends', hour: 'Hour', minute: 'Minute', save: 'Save', remove: 'Remove this class', removeSure: 'Tap again to remove it',
@@ -22,8 +22,8 @@ export const TIMETABLE_COPY = {
     remindUpdate: 'Comes with the next version of the app', remindBlocked: 'Notifications are off for PetalPal in your phone’s settings', settings: 'Open settings',
     failed: 'Could not save it. Please try again.', loadFailed: 'Could not open the timetable.', again: 'Try again',
     gift: 'Thank you for telling me', giftKept: 'It is in your Collection, with the keepsakes.', giftClose: 'Lovely' },
-  'zh-Hans': { title: '课程表', intro: '点一下格子，就能把课放进去。', giftNote: '放好第一节课，小花仙 {fairy} 有一件小礼物给你。', privateNote: '只有你自己看得到。',
-    gridDays: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], lasts: '上多久', length: (minutes: number) => minutes < 100 ? `${minutes} 分钟` : `${Math.floor(minutes / 60)} 小时 ${minutes % 60}`, settingsRow: '提醒和学期',
+  'zh-Hans': { title: '课程表', intro: '点一下格子放进一节课，拖它的下边就能拉长。', giftNote: '放好第一节课，小花仙 {fairy} 有一件小礼物给你。', privateNote: '只有你自己看得到。',
+    gridDays: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], lasts: '上多久', lastsHint: '左右拖一拖', until: (time: string) => `到 ${time}`, longer: '上下拖，改上课时长', length: (minutes: number) => minutes < 60 ? `${minutes} 分钟` : minutes % 60 === 30 ? `${Math.floor(minutes / 60)}.5 小时` : `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分` : ''}`, settingsRow: '提醒和学期',
     days: ['一', '二', '三', '四', '五', '六', '日'], longDays: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
     today: '今天', tomorrow: '明天', add: '加一节课', edit: '改这节课', aClass: '上课', close: '关闭', back: '返回',
     name: '课名（可以不填）', on: '星期几上', from: '上课', to: '下课', hour: '点', minute: '分', save: '保存', remove: '删掉这节课', removeSure: '再点一下就删掉',

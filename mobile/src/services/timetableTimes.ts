@@ -50,10 +50,23 @@ export function lanesOn(classes: readonly TimetableClass[], weekday: number): { 
   close();
   return placed;
 }
-/** A new class where the week was tapped: 80 minutes on Tuesday and Thursday, else 50, as at most North American universities. */
-export function classAt(id: string, day: number, start: string): TimetableClass {
-  const length = day === 2 || day === 4 ? 80 : 50;
-  return { id, name: '', days: [day], start, end: timeOf(Math.min(23 * 60 + 55, minutesOf(start) + length)) };
+/** How long a class is set by hand (a drag, in steps), and the last minute a class can end. */
+export const LENGTH_STEP = 10, SHORTEST = 30, LONGEST = 240, LATEST_END = 23 * 60 + 55;
+export const lengthOf = (item: TimetableClass) => minutesOf(item.end) - minutesOf(item.start);
+/** The class, lasting `minutes`: in whole steps, never too short to see, and over before midnight. */
+export function lasting(item: TimetableClass, minutes: number): TimetableClass {
+  const length = Math.max(SHORTEST, Math.round(minutes / LENGTH_STEP) * LENGTH_STEP);
+  return { ...item, end: timeOf(Math.min(LATEST_END, minutesOf(item.start) + length)) };
+}
+/** How long most of the week's classes last (of two as common, the one put in last); an hour to begin with. */
+export function usualLength(classes: readonly TimetableClass[]): number {
+  const times = new Map<number, number>();
+  for (const item of classes) times.set(lengthOf(item), (times.get(lengthOf(item)) ?? 0) + item.days.length);
+  return classes.reduce((best, item) => ((times.get(lengthOf(item)) ?? 0) >= (times.get(best) ?? 0) ? lengthOf(item) : best), 60);
+}
+/** A new class where the week was tapped. */
+export function classAt(id: string, day: number, start: string, length = 60): TimetableClass {
+  return { id, name: '', days: [day], start, end: timeOf(Math.min(LATEST_END, minutesOf(start) + length)) };
 }
 
 /** The minutes of a weekday at which a stretch of classes ends and a real break begins. */

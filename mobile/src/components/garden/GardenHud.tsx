@@ -30,7 +30,8 @@ import { UpdateNotice } from './UpdateNotice';
 import { AiConsentPrompt } from '../features/AiConsentPrompt';
 
 import { zhHans } from './fairy/tapLines';
-import { onOpenGardenPanel } from './gardenPanelBus';
+import { gardenTeaOver, onOpenGardenPanel } from './gardenPanelBus';
+import { TeaTogether } from '../fairy/TeaTogether';
 import { usePauseGardenWhile } from './gardenOverlayPause';
 import { useLayoutClass } from '../../hooks/useLayoutClass';
 
@@ -47,8 +48,9 @@ export function GardenHud({ onFocusFairy, onOpenLetter, paused = false }: { onFo
   const [highlightedFeature, setHighlightedFeature] = useState<string>();
   const [openFeature, setOpenFeature] = useState<string>();
   const { feature: entryFeature } = useLocalSearchParams<{ feature?: string }>();
-  // The Garden itself can open a panel (a tapped lawn with flowers opens Events).
-  useEffect(() => onOpenGardenPanel(feature => setOpenFeature(gardenFeature(feature)?.id)), []);
+  const [teaOpen, setTeaOpen] = useState(false);
+  // The Garden itself can open a panel (a tapped lawn with flowers opens Events, her tea table opens tea).
+  useEffect(() => onOpenGardenPanel(feature => { if (feature === 'tea') { if (paused) gardenTeaOver(); else setTeaOpen(true); } else setOpenFeature(gardenFeature(feature)?.id); }), [paused]);
   // Fairy Moments: when the server has Moments on for this owner, the Fairy icon opens her
   // feed (with a dot for new posts); otherwise it keeps focusing the camera on her.
   // The runtime response carries `moments` only for owners on the server's Moments allowlist.
@@ -67,7 +69,7 @@ export function GardenHud({ onFocusFairy, onOpenLetter, paused = false }: { onFo
   const [avatarsOpen, setAvatarsOpen] = useState(false);
   // A panel over the Garden (Events, Friends, Fairy, Me, Our Bond, Moments, avatars) pauses its drawing
   // and clocks, as the petal ring does: the Garden is behind a scrim, and the panel gets the frame budget.
-  usePauseGardenWhile(Boolean(openFeature) || bondOpen || momentsOpen || avatarsOpen);
+  usePauseGardenWhile(Boolean(openFeature) || teaOpen || bondOpen || momentsOpen || avatarsOpen);
   // Main's one-tap AI question comes first; the level-up waits until it is answered.
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
   // The level-up celebration on screen: the update card waits for it.
@@ -167,16 +169,18 @@ export function GardenHud({ onFocusFairy, onOpenLetter, paused = false }: { onFo
     {/* A new account's first avatar, then the level-up celebration once no panel is open. */}
     {ownerId ? <AvatarWelcome locale={locale} enabled={!paused} /> : null}
     {ownerId ? <BondLevelUp userId={ownerId} locale={locale} summary={closeness.on ? closeness.summary : null}
-      paused={paused || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || Boolean(openFeature)} onChoose={() => setAvatarsOpen(true)} onOpenChange={setLevelUpOpen} /> : null}
+      paused={paused || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || teaOpen || Boolean(openFeature)} onChoose={() => setAvatarsOpen(true)} onOpenChange={setLevelUpOpen} /> : null}
     {/* Once after an update, last of all: what is new, and the way to its letter in the Mailbox. */}
     {ownerId && onOpenLetter ? <UpdateNotice userId={ownerId} locale={locale} onOpenLetter={onOpenLetter}
-      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || teaOpen || Boolean(openFeature)} /> : null}
     {/* The day after a heavy Event: her one question, behind every other card. */}
     {ownerId ? <FollowUpCard key={ownerId} locale={locale}
-      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || teaOpen || Boolean(openFeature)} /> : null}
     {/* Just out of class: her invitation to rest, last of all. */}
     {ownerId ? <ClassBreakCard key={`class-${ownerId}`} ownerId={ownerId} locale={locale}
-      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || Boolean(openFeature)} /> : null}
+      paused={paused || isGardenLoading || entryOpen || bondOpen || momentsOpen || avatarsOpen || aiPromptOpen || levelUpOpen || teaOpen || Boolean(openFeature)} /> : null}
+    {/* From the Garden's tea table, once she has sat down. */}
+    {ownerId && teaOpen ? <TeaTogether onClose={() => { setTeaOpen(false); gardenTeaOver(); }} /> : null}
     <AvatarCollection visible={avatarsOpen} locale={locale} onClose={() => setAvatarsOpen(false)} />
     <FairyMomentsPanel visible={momentsOpen} highlightNewest={momentsHighlight} onClose={leaveMoments}
       onFindFairy={() => { leaveMoments(); onFocusFairy?.(); }} />

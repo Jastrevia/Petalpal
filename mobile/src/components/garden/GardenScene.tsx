@@ -181,6 +181,8 @@ import {
   MOON_BED_MAP_ROTATION, MOON_BED_MAP_SCALE, MOON_BED_MAP_X, MOON_BED_MAP_Y,
 } from './moonBedMapPlacement';
 import { STATIC_LANDMARK_MAP_PLACEMENTS, type StaticLandmarkMapPlacement } from './staticLandmarkMapPlacements';
+import { onGardenTeaOver, openGardenPanel } from './gardenPanelBus';
+import { afterTeaHold, TEA_HOLD_MS } from './fairy/fairySchedule';
 import { TEA_SET_MAP_ROTATION, TEA_SET_MAP_SCALE, TEA_SET_MAP_X, TEA_SET_MAP_Y } from './teaSetMapPlacement';
 import { type WorldTimeOverride, useWorldTime } from './world-time';
 import { gardenZoomBottom } from './zoomPlacement';
@@ -397,6 +399,22 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   tapTreehouse.current = () => { if (!readOnly) onOpenBookhouse?.(); };
   const tapMailbox = useRef(() => {});
   tapMailbox.current = () => { if (!readOnly) onMailboxOpened?.(); };
+  // The tea table: she takes her chair first, then tea with her opens by itself (the same as in Activities). Tapping
+  // anything else on her way there calls it off.
+  const teaAsked = useRef(false);
+  const openTea = useRef(() => {});
+  openTea.current = () => { noteFairyUser(TEA_HOLD_MS); openGardenPanel('tea'); };
+  const tapTea = useRef(() => {});
+  tapTea.current = () => {
+    if (fairyState === 'seatedAtTea' || fairyState === 'drinkingTea' || fairyRef.current?.visitTea() === false) openTea.current();
+    else teaAsked.current = true;
+  };
+  useEffect(() => {
+    if (!teaAsked.current || fairyState !== 'seatedAtTea') return;
+    const sat = setTimeout(() => { if (teaAsked.current) { teaAsked.current = false; openTea.current(); } }, 600);
+    return () => clearTimeout(sat);
+  }, [fairyState]);
+  useEffect(() => readOnly ? undefined : onGardenTeaOver(() => noteFairyUser(afterTeaHold(Math.random))), [readOnly, noteFairyUser]);
   const mailboxPhase: MailboxInteractionPhase = useMemo(() => {
     if (fairyState === 'movingToMailbox' || fairyState === 'flyingToMailbox') return 'walking';
     if (
@@ -1307,6 +1325,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       // (with its Event) waits. Only Cancel leaves planting, so nothing is dropped by a stray tap.
       updatePreview(worldX, worldY);
     } else {
+      teaAsked.current = false;
       // A pet (drawn over the flowers) answers first: its ring menu opens beside it. A little
       // grace around its body keeps it easy to tap on a phone.
       // The dogs in their house (rain, or night): a tap on it, or on the bubble over it, looks in on them, asleep.
@@ -1353,7 +1372,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
       if (enableFairyWalk && hitsTreehouse(at, treehousePlacement)) { tapTreehouse.current(); return; }
       const destination = !enableFairyWalk ? null
         : hitsSwing(at, swingPlacement) ? () => fairyRef.current?.visitSwing()
-        : hitsTeaArea(at, teaSetPlacement) ? () => fairyRef.current?.visitTea()
+        : hitsTeaArea(at, teaSetPlacement) ? () => tapTea.current()
         : hitsMoonBed(at, moonBedPlacement) ? () => fairyRef.current?.visitMoonBed()
         : null;
       if (!destination && monthLawnOpensEvents && onOpenEventsRef.current) {

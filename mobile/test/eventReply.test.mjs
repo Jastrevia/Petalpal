@@ -39,8 +39,10 @@ test('tea is never refused, and is poured no earlier than the server allows', ()
   const tea = read('src/components/fairy/TeaTogether.tsx'), server = fs.readFileSync(new URL('../../lib/fairy-tea.js', import.meta.url), 'utf8');
   const brew = Number(tea.match(/BREW_MS = (\d+)/)[1]), least = Number(server.match(/minBrewMs: ([\d_]+)/)[1].replaceAll('_', ''));
   assert.ok(brew > least);
-  assert.match(service, /startTea[\s\S]*?catch \{ return null; \}/);
-  for (const id of server.matchAll(/\{ id: "([a-z-]+)", name/g)) assert.equal(tea.split(`'${id[1]}'`).length - 1, 5, `${id[1]} is offered and has words in both languages`);
+  assert.match(service, /startTea[\s\S]*?TEA_DAILY_LIMIT' \? 'full' : null/);
+  const offered = [...service.match(/type TeaDrink = ([^;]+);/)[1].matchAll(/'([a-z-]+)'/g)].map(([, id]) => id), known = [...server.matchAll(/\{ id: "([a-z-]+)", name/g)].map(([, id]) => id);
+  assert.ok(offered.length > 5); for (const id of offered) assert.ok(known.includes(id), `the server knows ${id}`);
+  assert.match(service, /error\.status === 400 && drink !== 'flower-tea'/); // an older server is given the drink it knows
 });
 
 test('every new card turns with the device and has both languages', () => {

@@ -141,3 +141,25 @@ test('she flies across the Garden quickly (owner feedback: flights felt slow)', 
   assert.equal(fairy.state, 'flyingToSwing');
   assert.ok(fairy.duration <= Math.max(MIN_FLIGHT_MS, fairy.flight.reduce((sum, p, i, all) => i ? sum + distance(all[i - 1], p) : 0, 0) / FLIGHT_SPEED) + 1);
 });
+
+test('the tea table: she sits down first, then tea opens, and after it she keeps her chair or gets up', () => {
+  const { afterTeaHold, TEA_LEAVE_MS, TEA_STAY_MS } = load('../fairy/fairySchedule');
+  assert.equal(afterTeaHold(() => 0), TEA_LEAVE_MS); assert.ok(TEA_LEAVE_MS <= 5000);
+  assert.ok(afterTeaHold(() => .5) >= TEA_STAY_MS[0] && afterTeaHold(() => .999) <= TEA_STAY_MS[1]); assert.ok(TEA_STAY_MS[0] >= 60_000);
+  // Twenty minutes into a tea she is still in her chair, on a day that has her strolling.
+  const { scheduleAction: act, TEA_HOLD_MS, USER_HOLD_MS: hold } = load('../fairy/fairySchedule'), at = 5e9;
+  const day = { rest: 'path', navState: 'seatedAtTea', placed: true, idleSince: 0, pauseMs: 0, retryAt: 0, now: at + 20 * 60_000 };
+  assert.equal(act({ ...day, userAt: at - hold + TEA_HOLD_MS }), 'wait');
+  assert.notEqual(act({ ...day, userAt: at }), 'wait');
+  const nav = new FairyNavigation();
+  assert.equal(nav.move({ x: 0, y: 0 }, () => false, false, undefined, false, true), true);
+  for (let i = 0; i < 6000 && nav.state !== 'seatedAtTea'; i++) nav.update(16, () => false);
+  assert.equal(nav.state, 'seatedAtTea', 'she arrives in the state the Garden waits for');
+  const read = name => fs.readFileSync(new URL(`../src/components/garden/${name}`, import.meta.url), 'utf8');
+  const scene = read('GardenScene.tsx'), hud = read('GardenHud.tsx');
+  assert.match(scene, /hitsTeaArea\(at, teaSetPlacement\) \? \(\) => tapTea\.current\(\)/);
+  assert.match(scene, /if \(!teaAsked\.current \|\| fairyState !== 'seatedAtTea'\) return;/);
+  assert.match(scene, /openTea\.current = \(\) => \{ noteFairyUser\(TEA_HOLD_MS\); openGardenPanel\('tea'\); \};/);
+  assert.match(scene, /onGardenTeaOver\(\(\) => noteFairyUser\(afterTeaHold\(Math\.random\)\)\)/);
+  assert.match(hud, /<TeaTogether onClose=\{\(\) => \{ setTeaOpen\(false\); gardenTeaOver\(\); \}\} \/>/);
+});

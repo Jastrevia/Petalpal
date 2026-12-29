@@ -581,8 +581,14 @@
           : { BETTER: 'I’m glad. Yesterday’s you did well to get here.', SAME: 'Mm, no hurry. Feelings walk at their own pace.', HARD: 'Thank you for telling me. Then let’s go slowly today.' };
         return json({ answer: request.answer, text: words[request.answer] ?? null }, 200, 300);
       }
+      if (p === '/api/fairy/tea/recipes') {
+        const had = lambs.recipes ??= new URLSearchParams(location.search).get('recipes') === 'some' ? ['black-tea', 'milk-tea', 'latte', 'iced-orange-juice', 'strawberry-milk', 'mint-lemonade'] : [];
+        if (method === 'POST') for (const id of request.recipes) if (!had.includes(id)) had.push(id);
+        return json({ recipes: [...had] }, 200, 150);
+      }
+      if (p === '/api/fairy/tea' && method === 'POST' && (lambs.teas ?? 0) >= 3) return json({ error: 'The fairy is resting', code: 'TEA_DAILY_LIMIT' }, 429, 200);
       if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
-      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1)) return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1) && (lambs.teas = (lambs.teas ?? 0) + 1)) return json({ awarded: 3, levelUp: null, repeated: false, today: { count: lambs.teas, limit: 3 } }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {

@@ -6,17 +6,18 @@ import { useUprightWidth } from '../../hooks/uprightWidth';
 import { useFairyName, withFairyName } from '../../services/fairyName';
 import type { AppLocale } from '../../services/locale';
 import { saveTimetable, type SavedTimetable, type TimetableGift } from '../../services/timetable';
-import { classAt, endOfWeeks, minutesOf, timeOf, weekdayOf, weeksLeft, type Timetable, type TimetableClass } from '../../services/timetableTimes';
+import { classAt, endOfWeeks, lasting, LATEST_END, minutesOf, timeOf, usualLength, weekdayOf, weeksLeft, type Timetable, type TimetableClass } from '../../services/timetableTimes';
 import { useClassReminders } from '../../services/useClassReminders';
 import { keepsakeArt } from '../bond/keepsakeArt';
 import { ComfortButton, ComfortSheet, useComfortStyles } from '../fairy/ComfortSheet';
 import { usePanelTheme, type PanelTheme } from '../features/PanelTheme';
 import { KEYBOARD_BEHAVIOR } from '../keyboardPadding';
 import { clock, hourLabel, shortDate, TIMETABLE_COPY, type TimetableCopy } from './activitiesCopy';
+import { LengthBar } from './LengthBar';
 import { WeekGrid, WeekHead } from './WeekGrid';
 
 const ROSE = require('@/assets/activities/wild-rose.webp');
-const MOST = 30, NAME = 24, LAST_WEEK = 30, FIRST_WEEKS = 16, LATEST = 23 * 60 + 55, LENGTHS = [50, 80, 110, 170];
+const MOST = 30, NAME = 24, LAST_WEEK = 30, FIRST_WEEKS = 16, LENGTHS = [60, 90, 120];
 const HOURS = Array.from({ length: 18 }, (_, index) => index + 6), MINUTES = Array.from({ length: 12 }, (_, index) => index * 5);
 const freshId = () => `c${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 type Styles = ReturnType<typeof makeStyles>;
@@ -48,7 +49,8 @@ export function TimetableSheet({ ownerId, saved, locale, onClose }: { ownerId: s
   }
   const closeCard = () => { setDraft(null); setSettings(false); setFailed(false); };
   const keep = (classes: TimetableClass[]) => void save({ endsOn: saved.endsOn, classes }).then(done => { if (done) closeCard(); });
-  const pick = useCallback((day: number, start: string) => { if (!full) { setFailed(false); setDraft(classAt(freshId(), day, start)); } }, [full]);
+  const usual = usualLength(saved.classes), [dragging, setDragging] = useState(false);
+  const pick = useCallback((day: number, start: string) => { if (!full) { setFailed(false); setDraft(classAt(freshId(), day, start, usual)); } }, [full, usual]);
   const weeks = saved.endsOn ? weeksLeft(now, saved.endsOn) : 0;
   const setWeeks = (count: number) => void save({ classes: saved.classes, endsOn: count > 0 ? endOfWeeks(now, Math.min(LAST_WEEK, count)) : null });
   const remindNote = { unavailable: Platform.OS === 'web' ? copy.remindWeb : copy.remindUpdate, off: copy.remindOff, on: copy.remindOn, blocked: copy.remindBlocked };
@@ -62,8 +64,10 @@ export function TimetableSheet({ ownerId, saved, locale, onClose }: { ownerId: s
           <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
           {short ? null : <Text style={styles.intro}>{copy.intro} {saved.gift ? copy.privateNote : copy.giftNote}</Text>}
           <WeekHead classes={draft ? [...saved.classes, draft] : saved.classes} today={today} copy={copy} theme={theme} />
-          <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-            <WeekGrid classes={saved.classes} draft={draft} today={today} locale={locale} copy={copy} theme={theme} onPick={pick} onOpen={item => { setFailed(false); setDraft(item); }} />
+          {/* In a browser the edge itself stops the page (WEB_DRAG); a list that cannot scroll there loses the focus, which would end the drag. */}
+          <ScrollView style={styles.scroll} scrollEnabled={Platform.OS === 'web' || !dragging} showsVerticalScrollIndicator={false}>
+            <WeekGrid classes={saved.classes} draft={draft} today={today} locale={locale} copy={copy} theme={theme} onPick={pick} onOpen={item => { setFailed(false); setDraft(item); }}
+              onDrag={setDragging} onLast={item => save({ endsOn: saved.endsOn, classes: saved.classes.map(entry => (entry.id === item.id ? item : entry)) })} />
           </ScrollView>
           {problem && !card ? <Text accessibilityLiveRegion="polite" style={styles.problem}>{problem}</Text> : null}
           <View style={styles.actions}>
@@ -125,7 +129,7 @@ function ClassEditor({ styles, theme, locale, copy, item, isNew, busy, failed, o
   function choose(next: number) {
     if (exact === 'end') onChange({ ...item, end: timeOf(next) });
     // The class keeps its length when its start moves.
-    else onChange({ ...item, start: timeOf(next), end: timeOf(Math.min(LATEST, next + Math.max(5, length))) });
+    else onChange({ ...item, start: timeOf(next), end: timeOf(Math.min(LATEST_END, next + Math.max(5, length))) });
   }
   const problem = !days.length ? copy.noDay : end <= start ? copy.order : null;
   const cell = (label: string, a11y: string, chosen: boolean, onPress: () => void) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ selected: chosen }}
@@ -150,9 +154,10 @@ function ClassEditor({ styles, theme, locale, copy, item, isNew, busy, failed, o
         <Text style={styles.label}>{copy.minute}</Text>
         <View style={styles.cells}>{MINUTES.map(minute => cell(String(minute).padStart(2, '0'), `${copy.minute} ${minute}`, minutes % 60 === minute, () => choose(Math.floor(minutes / 60) * 60 + minute)))}</View>
       </> : <>
-        <Text style={styles.label}>{copy.lasts}</Text>
+        <View style={styles.lasts}><Text style={styles.label}>{copy.lasts}</Text><Text testID="class-lasts" style={styles.lastsNow}>{copy.length(length)}</Text><Text style={[styles.label, styles.lastsHint]}>{copy.lastsHint}</Text></View>
+        <LengthBar minutes={length} label={copy.lasts} said={copy.length(length)} theme={theme} onChange={next => onChange(lasting(item, next))} />
         <View style={styles.week}>{LENGTHS.map(entry => <Pressable key={entry} testID={`class-length-${entry}`} accessibilityRole="button" accessibilityState={{ selected: length === entry }}
-          onPress={() => onChange({ ...item, end: timeOf(Math.min(LATEST, minutesOf(start) + entry)) })} style={[styles.weekday, length === entry && styles.chosen]}>
+          onPress={() => onChange(lasting(item, entry))} style={[styles.weekday, length === entry && styles.chosen]}>
           <Text style={[styles.lengthText, length === entry && styles.chosenText]}>{copy.length(entry)}</Text></Pressable>)}</View>
       </>}
       {isNew ? null : <Pressable testID="class-remove" accessibilityRole="button" disabled={busy} onPress={() => (sure ? onRemove() : setSure(true))} style={({ pressed }) => [styles.remove, pressed && styles.pressed]}>
@@ -189,7 +194,7 @@ function makeStyles(theme: PanelTheme, light: boolean) {
     // The card of one class, over the foot of the week it belongs to.
     over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'flex-end', backgroundColor: '#0B1F1B40' },
     card: { maxHeight: '100%', paddingTop: 14, paddingBottom: 14, paddingHorizontal: 16, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: theme.gold, backgroundColor: theme.background },
-    scroll: { flexGrow: 0, flexShrink: 1 },
+    scroll: { flexGrow: 0, flexShrink: 1, ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}) },
     rose: { position: 'absolute', left: -26, top: -30, width: 104, height: 92 },
     title: { textAlign: 'center', fontFamily: 'serif', fontSize: 26, lineHeight: 34, color: theme.text, marginTop: 4, marginHorizontal: 40 },
     intro: { textAlign: 'center', fontSize: 13, lineHeight: 19, color: theme.muted, marginTop: 2, marginBottom: 4 },
@@ -210,6 +215,9 @@ function makeStyles(theme: PanelTheme, light: boolean) {
     input: { minHeight: 48, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: theme.gold, backgroundColor: theme.input, color: theme.text, fontSize: 16,
       ...(Platform.OS === 'web' ? { outlineColor: theme.gold } : {}) },
     label: { fontSize: 12.5, lineHeight: 18, color: theme.muted, marginTop: 12, marginBottom: 6 },
+    lasts: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+    lastsNow: { fontFamily: 'serif', fontSize: 20, lineHeight: 27, color: theme.text },
+    lastsHint: { marginLeft: 'auto' },
     week: { flexDirection: 'row', gap: 4 },
     weekday: { flex: 1, minHeight: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: hair, backgroundColor: theme.surface },
     times: { flexDirection: 'row', gap: 10, marginTop: 14 },

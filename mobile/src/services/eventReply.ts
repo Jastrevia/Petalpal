@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 import type { SafetyConcern } from './emotionalSafety';
 
 // Her reply to an Event and the day-after question (lib/event-reply.js). A server from before these
@@ -19,14 +19,17 @@ export const answerFollowUp = (eventId: string, answer: FollowUpAnswer) =>
   apiRequest<{ answer: FollowUpAnswer; text: string | null }>(`/api/fairy/follow-up/${encodeURIComponent(eventId)}`, 'POST', { answer });
 
 // Making tea with her (lib/fairy-tea.js): the server counts the teas and gives the Fairy Bond points.
-export type TeaDrink = 'flower-tea' | 'rose-tea' | 'honey-coffee';
+export type TeaDrink = 'flower-tea' | 'black-tea' | 'milk-tea' | 'matcha' | 'coffee' | 'latte' | 'milk' | 'lemonade' | 'juice';
 export interface TeaSession { id: string; drink: TeaDrink; finishAfter: string }
-/** null: no points for this one (she had tea a moment ago, or no connection). The tea itself is never refused. */
-export async function startTea(drink: TeaDrink): Promise<TeaSession | null> {
-  try { return (await apiRequest<{ session: TeaSession }>('/api/fairy/tea', 'POST', { drink })).session; }
-  catch { return null; }
+/** The tea itself is never refused. 'full': today's Fairy Bond teas are used up; null: no connection. Neither gives points. */
+export async function startTea(drink: TeaDrink): Promise<TeaSession | 'full' | null> {
+  const ask = async (name: TeaDrink) => (await apiRequest<{ session: TeaSession }>('/api/fairy/tea', 'POST', { drink: name })).session;
+  // A server from before the tea table only knows its flower tea.
+  try { return await ask(drink).catch(error => { if (error instanceof ApiError && error.status === 400 && drink !== 'flower-tea') return ask('flower-tea'); throw error; }); }
+  catch (error) { return error instanceof ApiError && error.code === 'TEA_DAILY_LIMIT' ? 'full' : null; }
 }
-export async function finishTea(id: string): Promise<number> {
-  try { return (await apiRequest<{ awarded: number }>(`/api/fairy/tea/${encodeURIComponent(id)}/finish`, 'POST', {})).awarded ?? 0; }
-  catch { return 0; }
+/** The points, and how many of today's teas have counted (an older server does not say). */
+export async function finishTea(id: string): Promise<{ awarded: number; today?: { count: number; limit: number } }> {
+  try { const done = await apiRequest<{ awarded: number; today?: { count: number; limit: number } }>(`/api/fairy/tea/${encodeURIComponent(id)}/finish`, 'POST', {}); return { awarded: done.awarded ?? 0, today: done.today }; }
+  catch { return { awarded: 0 }; }
 }

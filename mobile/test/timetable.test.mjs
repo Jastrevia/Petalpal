@@ -156,6 +156,16 @@ test('overlapping classes stand side by side, others keep the full width', () =>
   assert.deepEqual(lanes, [['a', 0, 2], ['b', 1, 2], ['c', 0, 2], ['d', 0, 1]]);
 });
 test('a tapped half hour becomes a class of the usual length, never past midnight', () => {
-  assert.deepEqual(times.classAt('x', 1, '09:00'), { id: 'x', name: '', days: [1], start: '09:00', end: '09:50' });
-  assert.equal(times.classAt('x', 4, '09:30').end, '10:50'); assert.equal(times.classAt('x', 2, '23:30').end, '23:55');
+  assert.deepEqual(times.classAt('x', 1, '09:00'), { id: 'x', name: '', days: [1], start: '09:00', end: '10:00' });
+  // The next one is as long as most of them are: a long lab does not count for more than the lectures.
+  assert.equal(times.usualLength([]), 60);
+  assert.equal(times.usualLength([course('a', [1, 3, 5], '10:00', '10:50'), course('b', [2, 4], '14:00', '15:20'), course('c', [2], '18:00', '20:50')]), 50);
+  assert.equal(times.usualLength([course('a', [1], '10:00', '11:00'), course('b', [2], '14:00', '15:30')]), 90);
+  assert.equal(times.classAt('x', 4, '09:30', 80).end, '10:50'); assert.equal(times.classAt('x', 2, '23:30').end, '23:55');
+});
+
+test('a drag sets how long a class is: in steps of ten minutes, never too short and never past midnight', () => {
+  const item = course('a', [1], '10:00', '11:00'), end = minutes => times.lasting(item, minutes).end;
+  assert.equal(end(90), '11:30'); assert.equal(end(83), '11:20'); assert.equal(end(2), '10:30'); assert.equal(end(-50), '10:30'); assert.equal(end(5000), '23:55');
+  assert.equal(times.lengthOf(times.lasting(item, 120)), 120); assert.equal(item.end, '11:00');
 });

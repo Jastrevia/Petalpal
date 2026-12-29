@@ -57,4 +57,11 @@ export function wanderTarget(nodes: readonly Point[], from: Point, random: () =>
 // the schedule keeps to the same rule, for placing her as well as for strolls.
 export const standableNodes = (nodes: readonly Point[], blocked: (point: Point) => boolean) => nodes.filter(node => !blocked(node));
 
+// Tea at the Garden's table is over (owner, 2026-12-29): half the time she keeps her chair a few minutes more, else she
+// is soon up and back to her day. Milliseconds until the schedule has her again.
+export const TEA_STAY_MS: readonly [number, number] = [120_000, 300_000], TEA_LEAVE_MS = 2_500;
+// While the tea is being made her day waits: she keeps her chair until it is over.
+export const TEA_HOLD_MS = 3_600_000;
+export const afterTeaHold = (random: () => number) => random() < .5 ? TEA_LEAVE_MS : TEA_STAY_MS[0] + random() * (TEA_STAY_MS[1] - TEA_STAY_MS[0]);
+
 export const wanderPause = (random: () => number) => WANDER_PAUSE_MS[0] + random() * (WANDER_PAUSE_MS[1] - WANDER_PAUSE_MS[0]);
