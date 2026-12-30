@@ -14,7 +14,7 @@
 ## 2026-12-29 上线后修的两件事
 
 - **网页上喝茶是空白的。** GitHub 构建网页时用 `npm ci --ignore-scripts`，跳过了 `mobile/patches` 里我们对画图库的修改，所以线上花园也一直没有用上“更流畅”的那部分。现在 `scripts/build-cloudflare-web.mjs` 打包前自己打补丁，打不上就停；`npm run hotfix` 也一样。商店安装包由 EAS 构建，会正常运行安装脚本。
-- **小花仙的 AI 回应由 Render 的 `AI_EVENT_REPLY_MODEL` 控制**：值填 `claude-haiku-5-5` 打开，删掉就关。只对同意了 AI 的用户生效；超出次数或花费上限、超时、内容不合规时，自动用写好的话。关掉不需要重新部署代码。
+- **小花仙的 AI 回应由 Render 的 `AI_EVENT_REPLY_MODEL` 控制**：值填 `claude-haiku-5-5` 打开，删掉就关；想要更好的文笔可改填 `claude-sonnet-5-6`（单价约 20 倍，先看每人每月花费上限够不够）。只对同意了 AI 的用户生效；超出次数或花费上限、超时、内容不合规时，自动用写好的话。关掉不需要重新部署代码。
 
 ## 2026-12-29 流畅度（画质不变）
 
