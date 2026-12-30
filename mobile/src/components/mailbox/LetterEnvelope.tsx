@@ -698,7 +698,6 @@ export const ClosedUnreadEnvelope = memo(function ClosedUnreadEnvelope({
       onPress={onPress}
       style={({ pressed, hovered }: any) => [
         styles.closedEnvelopeContainer,
-        styles.previewEnvelopeUnreadGlow,
         {
           width,
           height: envelopeHeight,
@@ -891,7 +890,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     ...Platform.select({
       web: {
-        filter: 'drop-shadow(0 10px 22px rgba(18, 12, 8, 0.35)) drop-shadow(0 2px 5px rgba(0,0,0,0.12))',
+        // As on the closed one below: a box's shadow costs nothing, a filter's was worked out again for every letter in the stack.
+        boxShadow: '0 10px 44px rgba(18, 12, 8, 0.35), 0 2px 10px rgba(0, 0, 0, 0.12)',
+        isolation: 'isolate',
         cursor: 'pointer',
         transition: 'transform 0.22s ease',
       },
@@ -1035,7 +1036,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Platform.select({
       web: {
-        filter: 'drop-shadow(0 10px 24px rgba(18, 12, 8, 0.38)) drop-shadow(0 2px 6px rgba(0,0,0,0.12))',
+        // A box's shadow, not a filter: a filter is worked out again whenever the star inside twinkles. Same look (a filter's
+        // blur counts double). The glow of an unread letter is part of it, as it would otherwise take its place.
+        boxShadow: '0 0 16px rgba(243, 212, 138, 0.42), 0 10px 48px rgba(18, 12, 8, 0.38), 0 2px 12px rgba(0, 0, 0, 0.12)',
+        isolation: 'isolate',
         cursor: 'pointer',
         transition: 'transform 0.22s ease',
       },
@@ -1121,13 +1125,6 @@ const styles = StyleSheet.create({
   },
   previewSnippetRead: {
     fontWeight: '400',
-  },
-  previewEnvelopeUnreadGlow: {
-    ...Platform.select({
-      web: {
-        boxShadow: '0 0 16px rgba(243, 212, 138, 0.42)',
-      },
-    }),
   },
   envelopeSelected: {
     borderColor: '#C09040',

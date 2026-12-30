@@ -643,7 +643,8 @@ test('SparklingMagicStar implements 4-point astroid starlight in pale champagne-
   assert.ok(source.includes('#F3D48A'), 'Must use pale champagne-gold #F3D48A color');
   assert.ok(source.includes('petalpalTwinkle'), 'Must include CSS twinkle keyframes');
   assert.ok(source.includes('isFadingOut'), 'Must support isFadingOut prop for gentle transition');
-  assert.ok(source.includes('rgba(243, 212, 138'), 'Must have champagne starlight glow');
+  assert.ok(source.includes('unread_star.webp') && fs.existsSync(path.resolve(path.dirname(starFile), '../../../assets/mailbox/unread_star.webp')), 'The star and its glow are one painted picture');
+  assert.ok(!/filter:|boxShadow/.test(source), 'A twinkling star never has its glow worked out again');
 });
 
 test('Letter Guide card is completely removed from codebase and components', () => {

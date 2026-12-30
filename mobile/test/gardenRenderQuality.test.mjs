@@ -5,7 +5,7 @@ const load = loadPlantingModules(undefined, undefined, undefined, true, {
   '@shopify/react-native-skia/lib/module/skia/web/JsiSkImage': { JsiSkImage: class { constructor(kit, ref) { this.ref = ref; } } },
   '@shopify/react-native-skia/lib/module/skia/web/JsiSkSurface': { JsiSkSurface: class { constructor(kit, ref) { this.ref = ref; } } },
 });
-const { backingSize, qualityMode, GardenQualitySelector, frameSample, restingFrameSkipped } = load('../gardenRenderQuality');
+const { backingSize, qualityMode, GardenQualitySelector, frameSample, keepsPicturesWhilePaused, restingFrameSkipped } = load('../gardenRenderQuality');
 const retina = { width: 730, height: 664, dpr: 2, cores: 8, memoryGB: 8 };
 const fast = { count: 140, p90FrameMs: 17, p90DrawMs: 3 };
 const slow = { count: 80, p90FrameMs: 45, p90DrawMs: 22 };
@@ -216,4 +216,11 @@ test('a Garden left alone paints at 30 frames a second; a touch brings back ever
   // Touching, or within a moment of the last touch: every frame.
   assert.equal(restingFrameSkipped(100_016.7, 0, 100_000, true), false);
   assert.equal(restingFrameSkipped(100_016.7, 97_000, 100_000, false), false);
+});
+test('under a panel the Garden keeps its pictures, unless the panel paints a large scene or the page is left', () => {
+  const screen = 1125 * 977;
+  assert.equal(keepsPicturesWhilePaused(true, screen, []), true);
+  assert.equal(keepsPicturesWhilePaused(true, screen, [120 * 120, 300 * 200]), true, 'small pictures in a panel');
+  assert.equal(keepsPicturesWhilePaused(true, screen, [screen]), false, 'tea or tarot over the whole screen');
+  assert.equal(keepsPicturesWhilePaused(false, screen, []), false, 'another page, or the background');
 });

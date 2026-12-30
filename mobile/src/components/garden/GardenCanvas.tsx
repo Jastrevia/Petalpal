@@ -16,8 +16,10 @@ if (Platform.OS !== 'web') configureGardenRootValues(canvasRoot(), values => run
   return list.map(shared => shared.value);
 }, values));
 // Native remains on the upstream Canvas; Web quality/cache choices do not apply.
-export type GardenCanvasProps = Pick<CanvasProps, 'children' | 'style' | 'ref'> & { active: boolean; loadStore?: GardenLoadStore };
-export default function GardenCanvas({ active: _active, loadStore, ref, style, ...props }: GardenCanvasProps) {
+export type GardenCanvasProps = Pick<CanvasProps, 'children' | 'style' | 'ref'> & { active: boolean;
+  /** Paused only by a panel over the Garden itself, which will be closed again soon. (Web; the phone apps keep their pictures anyway.) */
+  covered?: boolean; loadStore?: GardenLoadStore };
+export default function GardenCanvas({ active: _active, covered: _covered, loadStore, ref, style, ...props }: GardenCanvasProps) {
   const canvas = useCanvasRef();
   useImperativeHandle(ref, () => canvas.current!, [canvas]);
   useEffect(() => {
