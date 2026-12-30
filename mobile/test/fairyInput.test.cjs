@@ -111,7 +111,7 @@ function fairyHarness() {
       require:request=>request.startsWith('@/')?request:loadNavigation(path.resolve(path.dirname(file),request+(path.extname(request)?'':'.ts')))});
     return loaded.exports;
   }
-  const module = { exports: {} };
+  const module = { exports: {} }, spot = { value: null };
   vm.runInNewContext(compile(fs.readFileSync(path.join(directory, 'fairy/GardenFairy.tsx'), 'utf8')), {
     module, exports: module.exports, __DEV__: true, window: host, performance: { now: () => now },
     requestAnimationFrame: fn => { queue.set(++request, fn); return request; },
@@ -120,9 +120,11 @@ function fairyHarness() {
       : name === './FairyNavigation' ? loadNavigation(path.join(directory,'fairy/FairyNavigation.ts'))
       : name === './fairyMetrics' ? loadNavigation(path.join(directory,'fairy/fairyMetrics.ts'))
       : name === './swingDestination' ? loadNavigation(path.join(directory,'fairy/swingDestination.ts'))
+      : name === './fairySpot' ? { fairySpot: spot }
       : name === 'react/jsx-runtime' ? { jsx, jsxs: jsx }
       : name === 'react-native-reanimated' ? {
         useSharedValue: value => react.useRef({ value }).current, useDerivedValue: fn => ({ value: fn() }),
+        useAnimatedReaction: (read, react) => react(read()),
       } : name === '@shopify/react-native-skia' ? { Group: 'Group', Path: 'Path', Circle: 'Circle' } : name,
   });
   props = { active: true, debug: false, blocked: () => false, onStatus: s => { harness.status = s; },
@@ -130,7 +132,7 @@ function fairyHarness() {
   const render = () => { cursor = 0; module.exports.default(props, ref); while (effects.length) effects.shift()(); };
   const harness = {
     move: p => { const accepted = ref.current.move(p); render(); return accepted; },
-    state: () => host.__fairyDebug.getState(), callbacks, controls:()=>ref.current, loops:()=>queue.size,
+    state: () => host.__fairyDebug.getState(), spot, callbacks, controls:()=>ref.current, loops:()=>queue.size,
     clockAdvance: ms => { now += ms; },
     frameAt: timestamp => { const callbacks = [...queue.values()]; queue.clear(); callbacks.forEach(fn => fn(timestamp)); render(); },
     step: () => { now += 50; const callbacks = [...queue.values()]; queue.clear(); callbacks.forEach(fn => fn(now)); render(); },
@@ -172,6 +174,7 @@ test('actual animation advances at 160 world units per second without teleportin
   assert.ok(Math.abs(distance(WALK_START, fairy.state().position) - 80) < .001, 'half a second');
   assert.ok(fairy.state().remaining.length > 0);
   fairy.finish();
+  assert.ok(distance(fairy.spot.value, fairy.state().position) < .001, 'the lights around flowers know where she stands');
 });
 
 test('input accounts for elapsed time immediately without counting it again in an older queued frame', () => {

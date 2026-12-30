@@ -97,6 +97,8 @@ import {
   saveMonthMaskRefinement,
   undoMaskEdit,
 } from './planting/plantingMaskRefinement';
+import { FeelingsStage } from './planting/FlowerFeelings';
+import { GradedFlowerFeelings } from './planting/ProductionPlantedFlowers';
 import PlantedFlowerLayer from './planting/PlantedFlowerLayer';
 import { USE_MONTHLY_GARDEN_GROWTH_V1_1 } from './planting/productionGrowth';
 import { hasClusterArt, hitCluster } from './planting/flowerClusters';
@@ -830,6 +832,9 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   // native views lay out and commit each frame, so during a drag or pinch they stay where they were and
   // catch up in the frame the fingers lift. Camera moves that are not a gesture are followed as before.
   const panning = useSharedValue(false), pinching = useSharedValue(false);
+  const feelingCamera = useMemo(() => ({ x: cameraX, y: cameraY, zoom: cameraZoom }), [cameraX, cameraY, cameraZoom]);
+  const feelingBusy = useMemo(() => [panning, pinching] as const, [panning, pinching]);
+  const sceneGraded = nightLighting.active || weatherGraded || Boolean(weatherPreview);
   const hitX = useSharedValue(0), hitY = useSharedValue(0), hitZoom = useSharedValue(1);
   useAnimatedReaction(() => panning.value || pinching.value ? null : { x: cameraX.value, y: cameraY.value, zoom: cameraZoom.value }, now => {
     if (!now) return;
@@ -1767,7 +1772,9 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
           <SnowProvider value={weatherShown.snow > 0 ? weatherLook : null}>
           {/* While the weather can change on screen, this layer must stay put: adding or removing it mid-session
               dropped the islands' static snapshot on web (the land vanished until reload). */}
-          <Group layer={nightLighting.active || weatherGraded || weatherPreview ? <Paint><ColorMatrix matrix={sceneMatrix} /></Paint> : undefined}>
+          <FeelingsStage active={worldActive} graded={sceneGraded} night={nightAmount} width={viewport.width} height={viewport.height}
+            fit={fit} baseX={baseX} baseY={baseY} camera={feelingCamera} busy={feelingBusy}>
+          <Group layer={sceneGraded ? <Paint><ColorMatrix matrix={sceneMatrix} /></Paint> : undefined}>
           {/* Shared camera only. Neither sibling inherits an individual land transform. */}
           <Group transform={cameraTransform}>
             {/* 1. Solid fallback, only while the water field is not drawn: the field fills this same rectangle opaquely
@@ -1973,6 +1980,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             {showLandmarks && perf.Landmarks && <DogHouseBubble clock={surfaceFlow.seconds} />}
             {nightLighting.active && worldActive && !weatherSheltering && fireflies.enabled && fireflies.count > 0 && fireflies.brightness > 0 &&
               <FireflyLayer clock={surfaceFlow.seconds} light={nightLighting.amount} settings={fireflies} fit={fit} zoom={petalZoom} />}
+            {perf.Flowers && useMonthlyGrowth && <GradedFlowerFeelings />}
             {monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
             <Snowy cap={3}><LanternLayer placements={lanterns.placements} lit={nightLighting.active} light={nightLighting.amount}
               nightMatrix={weatherGraded ? sceneMatrix : nightLighting.matrix} graded={weatherGraded} waterFlow={surfaceFlow} /></Snowy>
@@ -1986,6 +1994,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
             cameraTransform={cameraTransform} clock={surfaceFlow.enabled ? surfaceFlow.seconds : undefined} active={worldActive} night={worldTime.phase !== 'day'}
             look={weatherLook} flash={lightning} />}
           {weatherShown.flakes > 0 && <SnowFlakesLayer seconds={weatherClock.seconds} look={weatherLook} cameraTransform={cameraTransform} night={nightAmount} />}
+          </FeelingsStage>
           </SnowProvider>
           </PlantingProvider>
           </GardenLandResources>

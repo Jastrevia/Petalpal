@@ -227,6 +227,11 @@
     ownFlowers.push({ id: 'g' + i, userId: uid, name: title(code), speciesCode: code, mood: 'PEACEFUL_BLOOM', img: '',
       createdAt: `2026-${mm}-15T18:00:00.000Z`, meaning: 'A preview flower', supportCount: i % 3, worldX: x, worldY: y, regionId: `Land${mm}` });
   }
+  // ?feelings: every planted flower grew from an Event AI read two feelings in (one in every fifth), so the lands show their effects.
+  if (new URLSearchParams(location.search).has('feelings')) {
+    const feelings = ['gratitude', 'sadness', 'joy', 'love', 'anger', 'fear', 'optimism', 'curiosity', 'disappointment', 'excitement', 'caring', 'remorse', 'surprise', 'admiration', 'confusion', 'amusement', 'annoyance', 'disgust'];
+    ownFlowers.forEach((flower, i) => { flower.sourceEventId = 'b' + i; flower.sourceEvent = { secondaryEmotions: i % 5 === 4 ? [feelings[i % 18]] : [feelings[i % 18], feelings[(i * 5 + 7) % 18]] }; });
+  }
   // Today's plantings: deleting a flower never gives one back.
   let plantedToday = 0;
   const reactions = {};

@@ -8,7 +8,8 @@ import { SWING_APPROACH } from './swingDestination';
 import { Circle, Group, Image, Path } from '@shopify/react-native-skia';
 import { useGardenArt } from '../rendering/gardenArt';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { useAnimatedReaction, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { fairySpot } from './fairySpot';
 import { WALK_NETWORK, WALK_START, WALK_FRAMES, WALK_IDLE, walkFrame, type Point } from './walkNetwork';
 import SheetFrame from '../SheetFrame';
 import { groundRoute } from './groundNavigation';
@@ -201,6 +202,9 @@ const GardenFairy=forwardRef<FairyHandle,Props>(function GardenFairy({blocked,ac
       isWalkable:(p:Point)=>!config.current.blocked(p),route:(p:Point)=>groundRoute(nav.current.position,p,config.current.blocked)};
     host.__fairyDebug=api;return()=>{if(host.__fairyDebug===api)delete host.__fairyDebug;};
   },[frame,facing]);
+  // At the tea table, on the swing or moon bed and indoors she is drawn by another layer, away from the flowers.
+  const outside=!(state==='seatedAtTea'||state==='drinkingTea'||state==='sittingOnSwing'||state==='sleepingOnMoonBed'||state==='insideTreehouse');
+  useAnimatedReaction(()=>outside?{x:transform.value[0].translateX??-9999,y:transform.value[1].translateY??-9999}:{x:-9999,y:-9999},spot=>{fairySpot.value=spot;},[outside]);
   return <>
     {debug&&<>
       <Path path={networkPath} color="rgba(40,215,210,.4)" style="stroke" strokeWidth={12}/>
