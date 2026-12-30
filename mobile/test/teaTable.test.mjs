@@ -73,3 +73,19 @@ test('no thanks to press, no closing by itself, and the music box never talks ov
   assert.equal(tea.split('onPress={onClose}').length - 1, 1); assert.doesNotMatch(tea, /[^=]onClose\(\)/); // only the cross closes it
   assert.match(box, /interruptionMode: 'mixWithOthers'/); assert.match(box, /playsInSilentMode: false/); assert.match(box, /\.remove\(\)/);
 });
+
+test('at night no light is worked out for pixels it does not reach', () => {
+  const { NIGHT_GLOW, LAKE_ENDS, FIREFLIES, FIREFLY_REACH } = load('src/components/fairy/teaNight.ts'), canvas = read('src/components/fairy/TeaCanvas.tsx');
+  assert.doesNotMatch(NIGHT_GLOW, /\bfor\b/); // eleven fireflies for every pixel of the screen took half of each frame
+  assert.match(canvas, /LAKE_ENDS - box\.y/); assert.ok(LAKE_ENDS >= 640);
+  assert.ok(.42 * Math.exp(-FIREFLY_REACH / 20) * 255 < .5, 'the edge of its square cannot be seen');
+  assert.equal(FIREFLIES.length, 11); for (const fly of FIREFLIES) assert.ok(fly.x >= 40 && fly.x <= 1060 && fly.y >= 150 && fly.y <= 1240);
+});
+
+test('a closed table gives its pictures back, and nothing of the covered Garden keeps breathing', () => {
+  const canvas = read('src/components/fairy/TeaCanvas.tsx'), close = read('src/components/fairy/useTeaCanvasClose.ts');
+  assert.equal(canvas.split('<Canvas').length - 1, 1); assert.match(canvas, /useTeaCanvasClose\(\);\s+return <Canvas ref=\{canvas\}/);
+  assert.match(close, /ownGardenCanvas\(id\)/); assert.match(close, /return \(\) => closeGardenCanvas\(id\)/);
+  assert.match(read('src/components/fairy/useTeaCanvasClose.web.ts'), /ownGardenWebView\([^;]+;[\s\S]*setTimeout\(release, 0\)/);
+  assert.match(read('src/components/garden/SwingEntity.tsx'), /if \(animationEnabled && lanternLightingEnabled && !reducedMotion\)/);
+});

@@ -12,6 +12,7 @@ import {
   GARDEN_ARCH_HEIGHT, GARDEN_ARCH_WIDTH, GardenArchEntity,
   PAVILION_HEIGHT, PAVILION_WIDTH, PavilionEntity, DogHouseEntity,
 } from './StaticLandmarkEntities';
+import SoftSprite from './rendering/SoftSprite';
 import SwingEntity, { SWING_HEIGHT, SWING_WIDTH } from './SwingEntity';
 import { Snowy } from './weather/SnowLayer';
 import DogHouseOccupants from './critters/DogHouseOccupants';
@@ -81,22 +82,24 @@ type LandmarkLayerProps = {
 
 function MoonBedIntegrationShadow({ opacity }: { opacity: number }) {
   return (
-    <Group opacity={opacity}>
-      {/* Broad underside occlusion plus localized support/blanket contacts.
-          Coordinates remain in Moon Bed design space and inherit its map transform. */}
-      <Oval x={330} y={875} width={690} height={105} color="rgba(50, 42, 47, 0.20)">
-        <Blur blur={42} />
-      </Oval>
-      <Oval x={92} y={1020} width={285} height={78} color="rgba(45, 38, 43, 0.30)">
-        <Blur blur={28} />
-      </Oval>
-      <Oval x={972} y={1038} width={265} height={76} color="rgba(45, 38, 43, 0.30)">
-        <Blur blur={28} />
-      </Oval>
-      <Oval x={612} y={972} width={190} height={58} color="rgba(53, 43, 48, 0.18)">
-        <Blur blur={24} />
-      </Oval>
-    </Group>
+    <SoftSprite everywhere name={`moon bed shadow ${opacity}`} x={-34} y={749} width={1397} height={475} pixels={0.25}>
+      <Group opacity={opacity}>
+        {/* Broad underside occlusion plus localized support/blanket contacts.
+            Coordinates remain in Moon Bed design space and inherit its map transform. */}
+        <Oval x={330} y={875} width={690} height={105} color="rgba(50, 42, 47, 0.20)">
+          <Blur blur={42} />
+        </Oval>
+        <Oval x={92} y={1020} width={285} height={78} color="rgba(45, 38, 43, 0.30)">
+          <Blur blur={28} />
+        </Oval>
+        <Oval x={972} y={1038} width={265} height={76} color="rgba(45, 38, 43, 0.30)">
+          <Blur blur={28} />
+        </Oval>
+        <Oval x={612} y={972} width={190} height={58} color="rgba(53, 43, 48, 0.18)">
+          <Blur blur={24} />
+        </Oval>
+      </Group>
+    </SoftSprite>
   );
 }
 

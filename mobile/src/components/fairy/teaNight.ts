@@ -1,6 +1,7 @@
 // The tea table after dark (owner, 2026-12-29), at the same hours as the Garden. Nothing is painted twice: the day's painting is
 // lit again. MOONLIGHT is a map of light the whole scene is multiplied by, dim and blue, with warm pools round the lamp and the
-// cabinet and a soft one round the Fairy; NIGHT_GLOW is added on top: the moon on the lake, and fireflies.
+// cabinet and a soft one round the Fairy; NIGHT_GLOW, the moon on the lake, and the fireflies are added on top. Each is drawn only
+// where it shines: worked out for every pixel of the screen, the two of them took half of the graphics time of a frame.
 // Positions are the painting's own pixels. `lamp`, `box` and `night` go from 0 to 1.
 const POOL = `
 float pool(float2 p, float2 at, float2 size) { float2 d = (p - at) / size; return 1.0 / (1.0 + dot(d, d) * dot(d, d)); }
@@ -20,7 +21,7 @@ half4 main(float2 p) {
   return half4(half3(mix(float3(1.0), min(light, float3(1.12, 1.04, 0.98)), night)), 1.0);
 }`;
 export const NIGHT_GLOW = `
-uniform shader scene; uniform float t; uniform float night; uniform float still; uniform float2 moon; uniform float4 cabinet; uniform float2 her;
+uniform shader scene; uniform float t; uniform float night; uniform float2 moon; uniform float4 cabinet; uniform float2 her;
 half4 main(float2 p) {
   float3 day = float3(scene.eval(p).rgb);
   // Only the lake is this blue-green: the moon lies on its light strokes, broken up by the ripples.
@@ -33,11 +34,17 @@ half4 main(float2 p) {
   float path = exp(-pow((p.x - moon.x) / (90.0 + abs(p.y - moon.y) * 0.35), 2.0));
   float ripple = 0.6 + 0.4 * sin(p.y * 0.21 + sin(p.x * 0.045 + t * 0.7) * 2.2 + t * 1.3);
   float3 sum = float3(0.80, 0.86, 1.0) * water * (path * (0.16 + 0.62 * bright) * ripple + 0.10 * bright);
-  for (int i = 0; i < 11; i++) {
-    float n = float(i), a = fract(sin(n * 12.9898 + 4.1) * 43758.5453), b = fract(sin(n * 78.233 + 1.7) * 12543.1234), go = t * (1.0 - still);
-    float2 at = float2(mix(40.0, 1060.0, fract(n * 0.618 + a * 0.1)) + sin(go * (0.21 + a * 0.16) + n * 2.1) * 70.0, mix(150.0, 1240.0, b) + sin(go * (0.17 + b * 0.15) + n) * 46.0);
-    float d = length(p - at), wink = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * (0.7 + a * 0.6) + n * 1.9), 2.0);
-    sum += float3(1.0, 0.86, 0.42) * wink * (exp(-d * d / 26.0) + 0.42 * exp(-d / 20.0));
-  }
   return half4(half3(min(sum * night, float3(1.0))), 0.0);
 }`;
+/** Below this line of the painting there is no lake, in either painting. */
+export const LAKE_ENDS = 640;
+/** One firefly, in a square of FIREFLY_REACH to each side: past it, its light is less than half a step of a screen's colour. */
+export const FIREFLY = `
+uniform float wink;
+half4 main(float2 p) { float d = length(p); return half4(half3(min(float3(1.0, 0.86, 0.42) * wink * (exp(-d * d / 26.0) + 0.42 * exp(-d / 20.0)), float3(1.0))), 0.0); }`;
+export const FIREFLY_REACH = 112;
+const part = (value: number) => value - Math.floor(value);
+export const FIREFLIES = Array.from({ length: 11 }, (_, n) => {
+  const a = part(Math.sin(n * 12.9898 + 4.1) * 43758.5453), b = part(Math.sin(n * 78.233 + 1.7) * 12543.1234);
+  return { x: 40 + 1020 * part(n * .618 + a * .1), y: 150 + 1090 * b, goX: .21 + a * .16, goY: .17 + b * .15, fromX: n * 2.1, fromY: n, wink: .7 + a * .6, winkFrom: n * 1.9 };
+});

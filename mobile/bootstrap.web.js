@@ -3,6 +3,7 @@ import './src/polyfills/symbolDispose';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web/LoadSkiaWeb';
 import { configureGardenWebCanvasCache, isOwnedGardenWebView } from './src/components/garden/webCanvasCache';
 import { configureSteadyDownloads } from './src/components/garden/rendering/steadyDownload';
+import { isKeptGardenImage } from './src/components/garden/rendering/gardenImageRelease';
 import { configureGardenWebDeletedImageGuard, configureGardenWebDispose, configureGardenWebNativeOwnership, configureGardenWebRootCleanup } from './src/components/garden/webNativeHandles';
 
 // Boot screen (public/index.html): put its wingbeat and waiting dots on the page clock (performance.now), the clock the
@@ -53,7 +54,7 @@ LoadSkiaWeb({ locateFile: () => '/canvaskit.wasm' })
     configureGardenWebDeletedImageGuard(JsiSkCanvas.prototype, JsiSkImage.prototype,
       () => Skia.Shader.MakeColor(Skia.Color('transparent')));
     const { SkiaSGRoot } = require('@shopify/react-native-skia/lib/module/sksg/Reconciler');
-    configureGardenWebRootCleanup(SkiaSGRoot.prototype, nativeId => isOwnedGardenWebView(globalThis.SkiaViewApi, nativeId));
+    configureGardenWebRootCleanup(SkiaSGRoot.prototype, nativeId => isOwnedGardenWebView(globalThis.SkiaViewApi, nativeId), isKeptGardenImage);
     return require('expo-router/entry');
   })
   .catch(error => {
