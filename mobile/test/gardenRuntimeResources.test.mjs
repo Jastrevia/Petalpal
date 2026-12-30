@@ -153,6 +153,26 @@ test('Garden Web view releases replaced pictures and unregisters only its own vi
   ownGardenWebView(undefined, 1)();
 });
 
+test('every other canvas leaves Skia\'s list once closed, and one shown again stays', async () => {
+  const load = loadPlantingModules();
+  const { forgetWebView } = load('../webCanvasCache'), { configureGardenWebRootCleanup } = load('../webNativeHandles');
+  const disposed = [], view = () => ({ setPicture() {} });
+  const api = { views: { 5: view(), 6: view(), 7: view() }, deferedPictures: {}, deferedOnSize: { 5: {} },
+    setJsiProperty(id, name, value) { if (this.views[id]) this.views[id].setPicture(value); else this.deferedPictures[id] = value; } };
+  const order = [];
+  class Root { constructor(nativeId) { this.container = { nativeId, root: [] }; }
+    async unmount() { order.push(!!api.views[this.container.nativeId]); return 'closed'; } }
+  configureGardenWebRootCleanup(Root.prototype, () => false, undefined, id => forgetWebView(api, id));
+  assert.equal(await new Root(5).unmount(), 'closed');
+  assert.deepEqual(order, [true], 'still listed while it closes');
+  assert.equal(api.views[5], undefined); assert.equal(api.deferedOnSize[5], undefined); assert.ok(api.views[7]);
+  api.setJsiProperty(5, 'picture', { dispose() { disposed.push('late'); } });
+  assert.deepEqual(disposed, ['late']); assert.equal(api.deferedPictures[5], undefined, 'a last frame does not bring it back');
+  const closing = new Root(6).unmount(), again = view(); api.views[6] = again; await closing;
+  assert.equal(api.views[6], again);
+  forgetWebView(undefined, 1)(); forgetWebView(api, 99)();
+});
+
 test('Web surface context keeps its identity and receives a bounded texture budget', () => {
   const { configureGardenWebCanvasCache, GARDEN_WEB_TEXTURE_CACHE_BYTES } = loadPlantingModules()('../webCanvasCache');
   const limits = [], handles = [];

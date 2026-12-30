@@ -1,7 +1,7 @@
 // Must run before any Skia module defines its classes (see the polyfill).
 import './src/polyfills/symbolDispose';
 import { LoadSkiaWeb } from '@shopify/react-native-skia/lib/module/web/LoadSkiaWeb';
-import { configureGardenWebCanvasCache, isOwnedGardenWebView } from './src/components/garden/webCanvasCache';
+import { configureGardenWebCanvasCache, forgetWebView, isOwnedGardenWebView } from './src/components/garden/webCanvasCache';
 import { configureSteadyDownloads } from './src/components/garden/rendering/steadyDownload';
 import { isKeptGardenImage } from './src/components/garden/rendering/gardenImageRelease';
 import { configureGardenWebDeletedImageGuard, configureGardenWebDispose, configureGardenWebNativeOwnership, configureGardenWebRootCleanup } from './src/components/garden/webNativeHandles';
@@ -30,6 +30,7 @@ LoadSkiaWeb({ locateFile: () => '/canvaskit.wasm' })
     const { JsiSkPictureRecorder } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkPictureRecorder');
     const { JsiSkRuntimeEffect } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkRuntimeEffect');
     const { JsiSkImage } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkImage');
+    const { JsiSkSurface } = require('@shopify/react-native-skia/lib/module/skia/web/JsiSkSurface');
     configureGardenWebNativeOwnership(JsiSkPaint.prototype, [
       // MakeVertices: the Garden walkers' skinned meshes, rebuilt every frame.
       [Skia, ['Paint', 'PictureRecorder', 'MakeVertices']],
@@ -42,7 +43,8 @@ LoadSkiaWeb({ locateFile: () => '/canvaskit.wasm' })
       [Skia.ColorFilter, ['MakeMatrix', 'MakeCompose', 'MakeBlend']],
       [Skia.ImageFilter, ['MakeBlur', 'MakeDropShadow', 'MakeCompose']],
       [JsiSkRuntimeEffect.prototype, ['makeShader', 'makeShaderWithChildren']],
-      [JsiSkImage.prototype, ['makeShaderOptions', 'makeShaderCubic']],
+      [JsiSkImage.prototype, ['makeShaderOptions', 'makeShaderCubic', 'makeNonTextureImage']],
+      [JsiSkSurface.prototype, ['makeImageSnapshot']],
     ]);
     // Belt and braces for Symbol.dispose mismatches: dispose() falls back to the
     // key the class was defined with, then to deleting the native handle.
@@ -54,7 +56,8 @@ LoadSkiaWeb({ locateFile: () => '/canvaskit.wasm' })
     configureGardenWebDeletedImageGuard(JsiSkCanvas.prototype, JsiSkImage.prototype,
       () => Skia.Shader.MakeColor(Skia.Color('transparent')));
     const { SkiaSGRoot } = require('@shopify/react-native-skia/lib/module/sksg/Reconciler');
-    configureGardenWebRootCleanup(SkiaSGRoot.prototype, nativeId => isOwnedGardenWebView(globalThis.SkiaViewApi, nativeId), isKeptGardenImage);
+    configureGardenWebRootCleanup(SkiaSGRoot.prototype, nativeId => isOwnedGardenWebView(globalThis.SkiaViewApi, nativeId), isKeptGardenImage,
+      nativeId => forgetWebView(globalThis.SkiaViewApi, nativeId));
     return require('expo-router/entry');
   })
   .catch(error => {
