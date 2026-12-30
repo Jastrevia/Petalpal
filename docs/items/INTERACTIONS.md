@@ -10,14 +10,20 @@ cannot be farmed:
 - One open tea at a time; tapping again returns the same session.
 - `finish` is refused before `finishAfter` (8 s after start: no instant finishes) and after `expiresAt` (10 minutes:
   the tea went cold).
-- At most 3 teas per account-local day, 20 minutes apart. Each finished tea gives 3 Fairy Bond points
-  (`CLOSENESS_SOURCES.TEA`, capped 3 a day).
+- At most 3 teas per account-local day count. Each gives 3 Fairy Bond points (`CLOSENESS_SOURCES.TEA`, capped 3 a day).
+  After the third the tea table rests until the next local day (`mobile/src/services/teaDay.ts`; without a connection the
+  device counts); the lamp, the music box and the recipe book still work.
+- Recipe book: [lib/tea-recipes.js](../../lib/tea-recipes.js), migration `202612290001_tea_recipes`. 36 recipes; the app
+  works out which one a pot is (`mobile/src/services/teaRecipes.ts`, every mixture of the 12 ingredients is one of them)
+  and tells the server. A recipe is a memory, not a reward: it gives nothing, so any tea counts.
 
 | Route | Body | Returns |
 |---|---|---|
 | `GET /api/fairy/tea` | — | `{ drinks: [{ id, name }], steps, session, todayCount, dailyLimit, nextAvailableAt, waitReason }` |
-| `POST /api/fairy/tea` | `{ "drink": "rose-tea" }` (`flower-tea`, `rose-tea`, `honey-coffee`) | `{ session: { id, drink, status, startedAt, finishAfter, expiresAt } }` (201). 429 `TEA_COOLDOWN` / `TEA_DAILY_LIMIT` with `nextAvailableAt` |
-| `POST /api/fairy/tea/:sessionId/finish` | `{}` | `{ session, awarded, levelUp, repeated }`. 409 `TEA_TOO_FAST` (with `finishAfter`), 410 `TEA_EXPIRED` |
+| `POST /api/fairy/tea` | `{ "drink": "rose-tea" }` (`flower-tea`, `black-tea`, `milk-tea`, `matcha`, `coffee`, `latte`, `milk`, `lemonade`, `juice`; `rose-tea`, `honey-coffee` from older apps) | `{ session: { id, drink, status, startedAt, finishAfter, expiresAt } }` (201). 429 `TEA_DAILY_LIMIT` (three a local day) with `nextAvailableAt` |
+| `POST /api/fairy/tea/:sessionId/finish` | `{}` | `{ session, awarded, levelUp, repeated, today: { count, limit } }`. 409 `TEA_TOO_FAST` (with `finishAfter`), 410 `TEA_EXPIRED` |
+| `GET /api/fairy/tea/recipes` | — | `{ recipes: [id] }` |
+| `POST /api/fairy/tea/recipes` | `{ "recipes": ["milk-tea"] }` (1 to 36 known ids; repeats are ignored) | `{ recipes: [id] }`, all the owner has. 400 `TEA_RECIPE_INVALID` |
 
 Other buildings can reuse the same pattern with their own drink or activity list.
 

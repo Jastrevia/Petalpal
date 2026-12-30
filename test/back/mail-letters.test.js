@@ -255,7 +255,8 @@ test("routes: a holiday letter missed on the day still comes that week; a piece 
 
 test("earned pieces: the stamp and treats come at once, the pieces after any three small things in the holiday's week", async t => {
   assert.equal(HOLIDAY_TASKS.length, 4); assert.equal(HOLIDAY_TASKS_NEEDED, 3);
-  assert.equal(mailLetterById("mail-holiday-christmas-2026").earned, undefined, "Christmas asks for nothing");
+  assert.equal(mailLetterById("mail-holiday-christmas-2026").earned, undefined, "the letters already sent promised them");
+  assert.equal(mailLetterById("mail-holiday-christmas-2027").earned, true, "from 2027 like the others");
   for (const id of ["valentines", "spring-festival", "mid-autumn"]) assert.equal(mailLetterById(`mail-holiday-${id}-2027`).earned, true, id);
   assert.equal(mailLetterById("mail-holiday-new-year-2027").earned, undefined, "no pieces, no tasks");
   const api = await client(t, { alice: { timezone: "America/Vancouver" }, bob: { timezone: "America/Vancouver" } }), id = "mail-holiday-spring-festival-2027";
@@ -287,6 +288,16 @@ test("earned pieces: the stamp and treats come at once, the pieces after any thr
   assert.equal((await (await api.claim("alice", id)).json()).created, false);
   assert.equal(api.foods.filter(row => row.userId === "alice").length, HOLIDAY_FOODS, "treats once");
   assert.equal((await api.remove("alice", id)).status, 200);
+});
+
+test("Christmas from 2027: its pieces are earned with three small things too", async t => {
+  const api = await client(t, { alice: { timezone: "UTC" } }), id = "mail-holiday-christmas-2027";
+  api.setNow(at("2027-12-25"));
+  assert.deepEqual((await api.mail("alice")).letters.find(letter => letter.id === id).tasks, { done: [], needed: 3, until: "2027-12-31", open: true });
+  const opened = (await (await api.claim("alice", id)).json()).letter;
+  assert.equal(opened.granted.stamp, "christmas"); assert.deepEqual(opened.granted.pieces, []);
+  for (const task of ["check-in", "feed", "event"]) api.did.push({ userId: "alice", task, localDate: "2027-12-28" });
+  assert.deepEqual((await (await api.claim("alice", id)).json()).letter.granted.pieces, HOLIDAY_PIECES.christmas.map(({ petId, id: pieceId }) => ({ petId, id: pieceId })));
 });
 
 test("earned pieces: all in one claim when the tasks are done first; a missed week can be put away and next year asks again", async t => {

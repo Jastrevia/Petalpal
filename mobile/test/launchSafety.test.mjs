@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 // Launch safety: OTA hotfixes, crash reports and the server's live switches (docs/operations/INCIDENT_RUNBOOK.md).
 const require = createRequire(import.meta.url);
@@ -73,6 +75,16 @@ test('a hotfix always ships with the production settings and the production-only
   assert.match(script, /'--channel', 'production', '--environment', 'production'/);
   assert.match(script, /PETALPAL_STORE_BUILD: '1'/);
   assert.match(script, /startsWith\('EXPO_PUBLIC_'\)\) delete env\[key\]/);
+});
+
+test('a hotfix can also go to people still on 1.0.2, never to an unknown version, and never changes what a build is called', () => {
+  const require = createRequire(import.meta.url), config = require('../app.config.js'), app = JSON.parse(read('app.json')).expo;
+  const version = env => { const before = { ...process.env }; Object.assign(process.env, env); try { return config({ config: app }).version; } finally { for (const key of Object.keys(env)) { if (key in before) process.env[key] = before[key]; else delete process.env[key]; } } };
+  assert.equal(version({}), app.version);
+  assert.equal(version({ PETALPAL_UPDATE_FOR: '1.0.2' }), '1.0.2');
+  assert.throws(() => version({ PETALPAL_UPDATE_FOR: '1.0.1' }), /No OTA update/);
+  assert.equal(version({ PETALPAL_UPDATE_FOR: '1.0.2', EAS_BUILD_PROFILE: 'preview' }), app.version);
+  assert.throws(() => execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/hotfix.mjs', import.meta.url)), '--for', '9.9.9', 'x'], { stdio: 'pipe' }), /No OTA update/);
 });
 
 test('crash reports carry no identity, screenshots, view trees, console lines or bodies; web stays without Sentry', () => {

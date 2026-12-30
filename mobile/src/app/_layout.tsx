@@ -22,6 +22,7 @@ import { useEffect } from 'react';
 import { useAppReloadKey } from '../services/appReload';
 import { startMonitoring } from '../services/monitoring';
 import { useOtaUpdates } from '../services/otaUpdates';
+import { useSignedOutCleanup } from '../services/useSignedOutCleanup';
 import { AppConfigGate } from '../components/AppConfigGate';
 
 // Onboarding preview shell (/onboarding-preview): DEV-only, a synthetic signed-in owner and an
@@ -50,8 +51,10 @@ export default function Layout() {
     const { OnboardingPreviewShell } = onboardingPreview;
     return <OnboardingPreviewShell><AuthGate><RoutedContent /></AuthGate></OnboardingPreviewShell>;
   }
-  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}<StorybookOpening /><SidewaysStatusBar /></AuthProvider>;
+  return <AuthProvider><AppConfigGate><AuthGate><RoutedContent /></AuthGate></AppConfigGate>{devVariant ? <DeviceResetDone /> : null}<StorybookOpening /><SidewaysStatusBar /><SignedOutCleanup /></AuthProvider>;
 }
+
+function SignedOutCleanup() { useSignedOutCleanup(); return null; }
 
 function RoutedContent() {
   const pathname = usePathname();

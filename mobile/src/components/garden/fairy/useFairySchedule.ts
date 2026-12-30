@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { useFairyRuntime } from '../../../services/fairyRuntime';
 import type { FairyHandle } from './GardenFairy';
-import { FIRST_STROLL_MS, RETRY_MS, RUNTIME_WAIT_MS, scheduleAction, scheduleRest, standableNodes, wanderPause, wanderTarget } from './fairySchedule';
+import { FIRST_STROLL_MS, RETRY_MS, RUNTIME_WAIT_MS, scheduleAction, scheduleRest, standableNodes, USER_HOLD_MS, wanderPause, wanderTarget } from './fairySchedule';
 import { isGardenGroundBlocked } from './gardenGround';
 import { WALK_NETWORK } from './walkNetwork';
 
@@ -10,7 +10,7 @@ const NOWHERE = { x: -1e9, y: -1e9 };
 const STANDABLE = standableNodes(WALK_NETWORK.nodes, isGardenGroundBlocked);
 
 // Drives the Garden Fairy from her server-side day (fairySchedule.ts) once a second. Returns the
-// call the Garden makes whenever the user sends her somewhere, which holds the schedule off a minute.
+// call the Garden makes whenever the user sends her somewhere, which holds the schedule off a minute (or `holdMs`).
 export function useFairySchedule(fairyRef: RefObject<FairyHandle | null>, enabled: boolean) {
   const runtime = useFairyRuntime();
   // No day to follow (no first flower yet, offline, guest) or a state this build does not know: she strolls.
@@ -56,5 +56,5 @@ export function useFairySchedule(fairyRef: RefObject<FairyHandle | null>, enable
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [rest, fairyRef]);
-  return useCallback(() => { memory.current.userAt = Date.now(); }, []);
+  return useCallback((holdMs: number = USER_HOLD_MS) => { memory.current.userAt = Date.now() - USER_HOLD_MS + holdMs; }, []);
 }

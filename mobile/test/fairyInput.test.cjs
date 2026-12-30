@@ -251,6 +251,8 @@ test('normal Garden taps prioritize placement and flower details before all Fair
     fairyRef: { current: { isMailboxBusy: () => false, getState: () => context.doing, getPosition: () => ({ x: 100, y: 120 }), move: () => { calls.push('move'); return true; } } },
     // The treehouse and the mailbox open straight away; she is not involved.
     tapTreehouse: { current: () => calls.push('bookhouse') }, tapMailbox: { current: () => calls.push('mailbox') },
+    // Her tea table: she walks to her chair, then tea with her opens (fairySchedule.test.mjs). Any other tap calls that off.
+    teaAsked: { current: false }, tapTea: { current: () => { context.fairyRef.current.visitTea(); context.teaAsked.current = true; } },
     // A pet under the tap (the puppy) opens its ring menu before anything else (critters/PetRingMenu.tsx).
     // …and the camera walks up to it, so what it wears can be seen.
     gardenPets: { current: null }, approachPet: (pet, nearness) => calls.push(`approach ${pet.id} ${nearness}`),
@@ -267,7 +269,7 @@ test('normal Garden taps prioritize placement and flower details before all Fair
     calls.length = 0; context.notes = 0; context.interactions = 0; tap(100, 100); assert.deepEqual(calls, expected);
     assert.equal(context.notes, noted ? 1 : 0, String(expected)); assert.equal(context.interactions, context.notes, String(expected));
   };
-  expect(['move', 'redraw']);
+  context.teaAsked.current = true; expect(['move', 'redraw']); assert.equal(context.teaAsked.current, false, 'a tap elsewhere calls the tea off');
   // The puppy under the tap: it sits and its ring menu opens; nothing else happens.
   context.gardenPets.current = { petAt: () => ({ id: 'puppy', x: 100, y: 100, size: 113 }), hold: () => calls.push('hold') };
   expect(['hold', 'aside? false', 'approach puppy ring']);

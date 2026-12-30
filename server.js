@@ -85,6 +85,7 @@ import {
 } from "./lib/fairy-config.js";
 import { installMailbox } from "./lib/mailbox.js";
 import { installYearLambs, isLambAvatar } from "./lib/year-lambs.js";
+import { installClassTimetable } from "./lib/class-timetable.js";
 import { MailError, sendStaffLetter, staffLetterStates } from "./lib/mail-letters.js";
 import { providerAuthFailures } from "./lib/ai-provider-health.js";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
@@ -185,6 +186,7 @@ import { petHomesFor, PetHomeError, placePetHome } from "./lib/pet-homes.js";
 import { createWeatherService, gardenWeather, setWeatherLocation, WeatherError } from "./lib/weather.js";
 import { answerFollowUp, replyToEvent, waitingFollowUp } from "./lib/event-reply.js";
 import { finishTea, startTea, TeaError, teaState } from "./lib/fairy-tea.js";
+import { keepTeaRecipes, teaRecipes } from "./lib/tea-recipes.js";
 import { cancelGathering, createGathering, GatheringError, gardenVisitorLimit, listGatherings, respondToGathering } from "./lib/gatherings.js";
 import { choosePersona, PersonaError, personaSummary } from "./lib/fairy-persona.js";
 import { createFeedback, FeedbackError, listFeedback, updateFeedback } from "./lib/app-feedback.js";
@@ -875,6 +877,7 @@ async function getGardenResponse(userId, { includePrivate = false, viewerUserId 
 installCommunityPolicy(app, prisma);
 installMailbox(app, { db: prisma });
 installYearLambs(app, { db: prisma });
+installClassTimetable(app, { db: prisma });
 installAiOutputReporting(app, prisma);
 app.get("/ai/disclosure", (_req,res) => res.json(aiDisclosure()));
 installSocialSafety(app, { db: prisma, realtime, clearVisitors: async (tx, a, b) => {
@@ -3388,6 +3391,15 @@ app.get("/api/fairy/tea", async (req, res) => {
 app.post("/api/fairy/tea", async (req, res) => {
   try { return res.status(201).json({ session: await startTea(prisma, req.auth.userId, req.body) }); }
   catch (error) { return sendTeaError(res, error, "POST /api/fairy/tea"); }
+});
+app.get("/api/fairy/tea/recipes", async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: "Invalid query" });
+  try { return res.json({ recipes: await teaRecipes(prisma, req.auth.userId) }); }
+  catch (error) { return sendTeaError(res, error, "GET /api/fairy/tea/recipes"); }
+});
+app.post("/api/fairy/tea/recipes", async (req, res) => {
+  try { return res.json({ recipes: await keepTeaRecipes(prisma, req.auth.userId, req.body) }); }
+  catch (error) { return sendTeaError(res, error, "POST /api/fairy/tea/recipes"); }
 });
 app.post("/api/fairy/tea/:sessionId/finish", async (req, res) => {
   if (Object.keys(req.body).length) return res.status(400).json({ error: "Empty body only" });

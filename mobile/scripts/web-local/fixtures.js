@@ -234,6 +234,12 @@
   let mailbox = {};
   // The Year of the Goat lambs: two small things done, the New Year's gift still to open (in its letter or on the page).
   const lambMode = new URLSearchParams(location.search).get('lambs');
+  // The class timetable like lib/class-timetable.js. ?timetable=off: an older server; =full: two weeks' worth of classes; =over: a class that ended two minutes ago.
+  const timetableMode = new URLSearchParams(location.search).get('timetable'), clockAt = minutes => { const d = new Date(Date.now() + minutes * 60000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let timetable = { classes: timetableMode === 'full' ? [['数学', [1, 3, 5], '10:00', '10:50'], ['Introduction to CS', [1, 3, 5], '11:00', '11:50'], ['', [2, 4], '14:00', '15:20'], ['Lab', [2], '18:00', '20:50']]
+    .map(([name, days, start, end], index) => ({ id: `c${index}`, name, days, start, end }))
+    : timetableMode === 'over' ? [{ id: 'c0', name: 'Maths', days: [new Date().getDay() || 7], start: clockAt(-52), end: clockAt(-2) }] : [], endsOn: null,
+    gift: timetableMode ? { id: 'swing-ribbon', name: { en: 'Swing Ribbon', 'zh-Hans': '花之秋千' }, note: { en: 'From my favourite swing. Now you have a place to rest too.', 'zh-Hans': '来自我最喜欢的秋千，现在你也有一个能歇一歇的地方了。' } } : null };
   const lambs = { off: lambMode === 'off', worn: false, done: { 'check-in': 3, event: 1, journal: 2, tea: 0 }, spring: lambMode === 'last',
     rows: lambMode === 'last' ? [['new-year', 'black'], ['check-in', 'white'], ['event', 'grey'], ['journal', 'brown'], ['tea', 'spotted']] : [] };
   const giveLamb = source => {
@@ -469,6 +475,14 @@
         return json({ created, locale: 'en', checkIn: { localDate: day(0), streak: 4, graceUsed: false }, awarded: created ? 2 : 0, levelUp: null,
           keepsakes: created ? [{ id: 'acorn-teacup', rarity: 'COMMON', name: 'Acorn Teacup', note: 'I saved this one for you.', reason: 'DAILY', firstTime: true }] : [] });
       }
+      if (p === '/api/activities/timetable') {
+        if (timetableMode === 'off') return json({ error: 'Not found' }, 404);
+        if (method !== 'PUT') return json(timetable);
+        const given = request.classes.length > 0 && !timetable.gift;
+        timetable = { classes: request.classes, endsOn: request.endsOn, gift: timetable.gift ?? (given ? { id: 'wisteria-music-box', name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
+          note: { en: 'It plays the song the wisteria hums in spring. Wind it when you miss the garden.', 'zh-Hans': '它会放紫藤春天哼的歌，想念花园的时候就转一转。' } } : null) };
+        return json({ ...timetable, given }, 200, 400);
+      }
       // The Year of the Goat lambs like lib/year-lambs.js. ?lambs=off: an older server; ?lambs=last: one lamb short of all six.
       if (p.startsWith('/api/collection/lambs')) {
         if (lambs.off) return json({ error: 'Not found' }, 404);
@@ -487,7 +501,7 @@
         ['mail-holiday-valentines-2026', { stamp: 'valentines', foods: 5, pieces: [{ petId: 'puppy', id: 'rose-garland' }, { petId: 'maltese', id: 'rose-garland' }] }, 313, 'valentines', 2026],
         ['mail-holiday-spring-festival-2026', { stamp: 'spring-festival', foods: 5, pieces: [{ petId: 'puppy', id: 'spring-cape' }, { petId: 'maltese', id: 'spring-cape' }] }, 310, 'spring-festival', 2026],
         ['mail-holiday-mid-autumn-2026', { stamp: 'mid-autumn', foods: 5, pieces: [{ petId: 'puppy', id: 'mooncake-clip' }, { petId: 'maltese', id: 'mooncake-clip' }] }, 82, 'mid-autumn', 2026],
-        ['mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', 2026],
+        [new URLSearchParams(location.search).get('christmas') === '2027' ? 'mail-holiday-christmas-2027' : 'mail-holiday-christmas-2026', { stamp: 'christmas', foods: 5, pieces: [{ petId: 'puppy', id: 'holly-wreath' }, { petId: 'maltese', id: 'christmas-bell' }] }, 0, 'christmas', new URLSearchParams(location.search).get('christmas') === '2027' ? 2027 : 2026],
         ['mail-holiday-new-year-2027', { stamp: 'new-year', foods: 5, lamb: true }, 0, 'new-year', 2027],
         // Phase 3: a companion letter with the owner's numbers, a come-back letter, the beta thank-you and a staff letter with a note.
         ['mail-companion-30', { foods: 10 }, 3, null, null, { days: 30, flowers: 12, events: 9 }],
@@ -501,7 +515,8 @@
       const delivered = id => { const item = series.find(entry => entry[0] === id); if (!item) return null;
         const granted = mailbox[`gift:${id}`] ?? null;
         // Valentine's: two of its three small tasks done; the Spring Festival's: enough.
-        const did = { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
+        // ?christmas=2027: the Christmas letter as it comes from 2027, with small tasks.
+        const did = item[0] === 'mail-holiday-christmas-2027' ? ['check-in', 'event'] : { valentines: ['check-in', 'feed'], 'spring-festival': ['check-in', 'feed', 'event'] }[item[3]];
         const tasks = did && !granted?.pieces?.length ? { done: did, needed: 3, until: '2026-02-20', open: true } : null;
         return { id, localDate: day(item[2]), gift: item[1], claimed: Boolean(granted), granted, ...(tasks ? { tasks } : {}), ...(item[3] ? { holiday: item[3], year: item[4] } : {}),
           ...(granted?.keepsake ? { keepsake: { id: granted.keepsake, name: { en: 'Wisteria Music Box', 'zh-Hans': '紫藤音乐盒' },
@@ -555,6 +570,13 @@
         if (!event || new URLSearchParams(location.search).get('reply') === 'off') return json({ error: 'Event not found' }, 404);
         if (/不想活|自杀|kill myself/i.test(event.content)) return json({ eventId: event.id, source: 'SAFETY', text: '', low: true, concern: 'self_harm' }, 200, 300);
         const low = ['QUIET_BLOOM', 'FIRE_BLOOM', 'DRIFTING_BLOOM'].includes(event.primaryGardenMood), ai = consent.aiProcessing && event.content;
+        // What the Event is about (lib/event-feelings.js, a few of its things): the same words as lib/event-reply-words.js.
+        const about = [[/没拿到offer|rejected/i, '认真等过、准备过，结果却不是想要的，真的会很失落。先不用急着往前走，我陪你待一会儿。', "You prepared and you waited, and it wasn't the answer you wanted. That really hurts. No need to move on yet, I'll stay with you."],
+          [/offer/i, '恭喜你拿到 offer！这个好消息，我第一个替你高兴。一路辛苦了，再接再厉呀。', "Congratulations on your offer! I get to be the first to be glad for you. It was a long way here. Onward, whenever you're ready.", true],
+          [/考试.*紧张|nervous.*exam/i, '考试让心里怦怦的，是因为你在意。先和我一起慢慢呼一口气，我在这儿。', "An exam makes your heart beat fast because you care. Breathe out slowly with me. I'm right here."],
+          [/气死|so mad/i, '小组的事最后压到你身上，换谁都会不舒服的。先不用懂事，我在这儿。', "The group's work landed on you, and that would sit badly with anyone. You don't have to be fine about it yet."],
+          [/未来.*迷茫|lost/i, '以后的路还看不清，也没关系。今天先站在这里，我陪你看一会儿雾。', "You can't see the road ahead yet, and that's all right. Stand here today, and I'll watch the fog with you."]].find(([words]) => words.test(event.content));
+        if (about) return json({ eventId: event.id, source: 'PRESET', text: about[zhReply ? 1 : 2], low: !about[3], joy: Boolean(about[3]), concern: null }, 200, 700);
         const text = zhReply ? (low ? ai ? '小组作业一个人做到半夜，换谁都会委屈的。先不用懂事，我在这儿陪你。' : '谢谢你愿意告诉我。低落的时候不用急着好起来，我在这儿。' : '真好呀。今天的花园，好像比平时暖一点。')
           : low ? ai ? 'Finishing the group work alone until midnight would hurt anyone. You don’t have to be fine about it yet. I’m here.' : 'Thank you for telling me. There’s no hurry to feel better. I’m right here.' : 'How lovely. The garden feels a touch warmer today.';
         return json({ eventId: event.id, source: ai ? 'AI' : 'PRESET', text, low, concern: null }, 200, ai ? 2500 : 300);
@@ -567,8 +589,17 @@
           : { BETTER: 'I’m glad. Yesterday’s you did well to get here.', SAME: 'Mm, no hurry. Feelings walk at their own pace.', HARD: 'Thank you for telling me. Then let’s go slowly today.' };
         return json({ answer: request.answer, text: words[request.answer] ?? null }, 200, 300);
       }
+      if (p === '/api/fairy/tea/recipes') {
+        const had = lambs.recipes ??= new URLSearchParams(location.search).get('recipes') === 'some' ? ['black-tea', 'milk-tea', 'latte', 'iced-orange-juice', 'strawberry-milk', 'mint-lemonade'] : [];
+        if (method === 'POST') for (const id of request.recipes) if (!had.includes(id)) had.push(id);
+        return json({ recipes: [...had] }, 200, 150);
+      }
+      // ?teas=3 is a day whose teas are used up.
+      lambs.teas ??= Number(new URLSearchParams(location.search).get('teas')) || 0;
+      if (p === '/api/fairy/tea' && method === 'GET') return json({ drinks: [], steps: [], session: null, todayCount: lambs.teas, dailyLimit: 3, nextAvailableAt: lambs.teas >= 3 ? new Date(new Date().setHours(24, 0, 0, 0)).toISOString() : null, waitReason: null }, 200, 150);
+      if (p === '/api/fairy/tea' && method === 'POST' && (lambs.teas ?? 0) >= 3) return json({ error: 'The fairy is resting', code: 'TEA_DAILY_LIMIT' }, 429, 200);
       if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
-      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1)) return json({ awarded: 3, levelUp: null, repeated: false }, 200, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1) && (lambs.teas = (lambs.teas ?? 0) + 1)) return json({ awarded: 3, levelUp: null, repeated: false, today: { count: lambs.teas, limit: 3 } }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {

@@ -32,6 +32,7 @@ import { FloatingLetterStack } from './FloatingLetterStack';
 import { FloatingPetalsOverlay } from './FloatingPetalsOverlay';
 
 
+import { LetterCount, LetterIndex } from './LetterIndex';
 import { MagicLevitationAura } from './MagicLevitationAura';
 
 import { mailboxLetters, markLetterRead, subscribeMailboxLetters } from './mailboxReadState';
@@ -231,6 +232,8 @@ export const MailboxPage = memo(function MailboxPage({ openLetter }: { openLette
   // Help & Feedback panel state (unused here for now; test/mailboxSystem.test.mjs requires it)
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  /** The list of every letter, over the opened one. */
+  const [indexOpen, setIndexOpen] = useState(false);
 
   const toggleHelp = useCallback(() => setIsHelpOpen((prev) => !prev), []);
 
@@ -1177,11 +1180,7 @@ export const MailboxPage = memo(function MailboxPage({ openLetter }: { openLette
 
 
 
-            <Text style={styles.paginationText}>
-
-              — ❧ {letters.length ? activeIndex + 1 : 0} / {letters.length} ☙ —
-
-            </Text>
+            <LetterCount letters={letters} index={activeIndex} locale={locale} disabled={isTransitioning || letters.length === 0} onPress={() => setIndexOpen(true)} />
 
 
 
@@ -1213,6 +1212,8 @@ export const MailboxPage = memo(function MailboxPage({ openLetter }: { openLette
 
       </SafeAreaView>
 
+      {indexOpen ? <LetterIndex letters={letters} selectedId={selectedLetterId} locale={locale} onClose={() => setIndexOpen(false)}
+        onSelect={id => { setIndexOpen(false); handleSelectLetter(id); }} /> : null}
       <DeleteLetterDialog visible={Boolean(deleteTarget)} busy={isDeleting} error={deleteError}
 
         onCancel={cancelDelete} onDelete={() => void confirmDelete()} />

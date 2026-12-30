@@ -75,9 +75,12 @@ const ART: Record<string, number> = {
   'mail-staff-thanks': require('@/assets/mailbox/letters/staff-thanks.webp'),
 };
 
+// Christmas 2026 gave its pieces for nothing; from 2027 they are earned like the others (lib/mail-letters.js).
 // Every holiday's pieces can be worn (holidayArt.ts `wearable`).
 const piecesEn = (what: string) => `For the dogs there is ${what}. Any three of the four small things below, whenever you like this week, and it is theirs. To put it on, tap a dog in the Garden, then Dress up, Holiday.`;
 const piecesZh = (what: string) => `还有给两只狗狗的礼物：${what}。这一周里，下面四件小事随意做三件，礼物就是它们的了。在花园里点一下狗狗，选「换装」，再选「节日」就能穿上。`;
+const CHRISTMAS_EN = piecesEn('a gold star on a red ribbon for the golden puppy and a gold bell to match for the Maltese, both glowing softly after dark');
+const CHRISTMAS_ZH = piecesZh('小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛，天黑以后都会发光');
 const WEAR_EN = 'There is something for the dogs too: a gold star on a red ribbon for the golden puppy, and a gold bell to match for the Maltese. To put them on, tap a dog in the Garden, then Dress up, Holiday. After dark they glow, so you can find the dogs at night.';
 const WEAR_ZH = '还有给两只狗狗的礼物：小金毛的是红丝带系着的金色星星，马尔济斯的是一颗配套的金色铃铛。在花园里点一下狗狗，选「换装」，再选「节日」就能戴上。天黑以后它们会发光，晚上也能看清狗狗在哪儿。';
 
@@ -157,7 +160,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-christmas': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Merry Christmas',
       snippet: 'A candle, some snow, and something for the dogs…', headline: 'Merry Christmas.',
       body: 'The year is nearly done. Busy or quiet, together or alone, we hope you find a warm corner today.\n\n'
-        + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + WEAR_EN,
+        + 'Inside is a Christmas stamp for your Holiday album and a few treats. ' + CHRISTMAS_EN,
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
     'mail-companion-30': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'Thirty days together',
       snippet: 'A month ago, your garden was bare soil…', headline: 'Thirty days.',
@@ -278,7 +281,7 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
     'mail-holiday-christmas': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '圣诞快乐',
       snippet: '一支蜡烛，一点雪，还有给狗狗的礼物……', headline: '圣诞快乐。',
       body: '这一年快要走完了。忙也好，闲也好，热闹也好，一个人也好，希望你今天能找到一个暖和的角落。\n\n'
-        + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + WEAR_ZH,
+        + '信里有一枚圣诞邮票，放进你的节日纪念册，还有几份狗狗点心。' + CHRISTMAS_ZH,
       footerQuote: '慢慢生长，一天一天来。' },
     'mail-companion-30': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '一起走过 30 天',
       snippet: '一个月前，这里还是一片空地……', headline: '30 天了。',
@@ -389,7 +392,8 @@ export function mailLetter(delivery: MailDelivery, locale: string, read: boolean
   const key = letterKey(delivery);
   const found = MAIL_WORDS[zh ? 'zh-Hans' : 'en'][key], look = LOOK[key];
   if (!found || !look) return null;
-  const body = found.body.replace('{stats}', () => companionStats(delivery.details, zh)) + (delivery.gift?.lamb ? `\n\n${LAMB_LINES[zh ? 'zh-Hans' : 'en']}` : '');
+  const given = delivery.holiday === 'christmas' && (delivery.year ?? 0) <= 2026 ? found.body.replace(zh ? CHRISTMAS_ZH : CHRISTMAS_EN, () => (zh ? WEAR_ZH : WEAR_EN)) : found.body;
+  const body = given.replace('{stats}', () => companionStats(delivery.details, zh)) + (delivery.gift?.lamb ? `\n\n${LAMB_LINES[zh ? 'zh-Hans' : 'en']}` : '');
   const words = { ...found, body };
   const note = delivery.details?.note?.trim();
   const [, month, day] = delivery.localDate.split('-').map(Number);

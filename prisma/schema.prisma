@@ -74,6 +74,8 @@ model User {
   gardenPetOutfits        GardenPetOutfit[]
   avatarOwnerships        AvatarOwnership[]
   yearLambs               YearLamb[]
+  classTimetable          ClassTimetable?
+  fairyTeaRecipes         FairyTeaRecipe[]
   petalCardDraws          PetalCardDraw[]
   petalCardReadings       PetalCardReading[]
   redeemCodeClaims        RedeemCodeClaim[]
@@ -533,6 +535,30 @@ model AvatarOwnership {
 
   @@id([userId, avatarId])
   @@unique([userId, rewardLevel])
+}
+
+/// An owner's class timetable (lib/class-timetable.js): weekly wall-clock times, no timezone.
+/// `classes`: [{ id, name, days: [1-7], start: "HH:MM", end: "HH:MM" }]; `giftKeepsake`: the keepsake the first one brought.
+model ClassTimetable {
+  userId       String   @id
+  classes      Json
+  endsOn       String?  @db.VarChar(10)
+  giftKeepsake String?  @db.VarChar(48)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// The tea recipes an owner has made (lib/tea-recipes.js): each once.
+model FairyTeaRecipe {
+  userId String
+  recipe String   @db.VarChar(32)
+  madeAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipe])
 }
 
 /// The Year of the Goat lambs an owner has (lib/year-lambs.js): each lamb once, each source once.

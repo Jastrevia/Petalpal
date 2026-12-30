@@ -2,10 +2,14 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCollectionAlerts } from '../../services/collectionAlerts';
 import { useNewcomerGlow } from '../../services/newcomerTime';
 import { loadPetalToday, usePetalToday, type PetalToday } from '../../services/petalCardDraw';
+import { dateKey } from '../../services/timetableTimes';
 import { useFeaturePaused } from '../../services/appConfig';
+import { ActivitiesPanel, ACTIVITIES_ART } from '../activities/ActivitiesPanel';
+import { ACTIVITIES_COPY } from '../activities/activitiesCopy';
 import { COLLECTION_COPY, CollectionPanel } from '../collection/CollectionPanel';
 import { onKeepsakeLanded, registerCollectionIcon } from '../collection/collectionTarget';
 import { AttentionGlow } from '../features/AttentionGlow';
@@ -14,9 +18,11 @@ import { PetalRing } from '../petalCards/PetalRing';
 import { useLayoutClass } from '../../hooks/useLayoutClass';
 
 // Under the calendar, against the right edge: single painted icons, no bar around them (the bar at
-// the bottom keeps Events, Friends, Fairy and Me). From the top: Petal Tarot, Letters, Collection.
+// the bottom keeps Events, Friends, Fairy and Me). From the top: Petal Tarot, Letters, Collection,
+// Activities.
 // A gold halo marks one with something waiting: today's card not drawn, an unread letter, a new
-// keepsake or avatar (Collection also shows the bottom bar's red dot). For an owner's first half
+// keepsake or avatar (Collection also shows the bottom bar's red dot), Activities not opened yet today
+// (with the dot until it was opened once). For an owner's first half
 // hour in the app (counted over every visit) the halo is bright and never settles, so the icons
 // cannot be missed; after that it is the soft one.
 const TAROT = require('@/assets/garden-dock/petal-tarot.webp');
@@ -27,6 +33,7 @@ const COPY = {
   'zh-Hans': { tarot: '花语塔罗', letters: '信箱', tarotUsed: '花语塔罗，今天的 1/1 次已用完', unread: '，有未读' },
 };
 const FRESH_MS = 1500;
+const activitiesSeenKey = (owner: string) => `petalpal.activities-seen.v1:${owner}`;
 
 export function GardenDock({ chinese, ownerId }: { chinese: boolean; ownerId?: string }) {
   const insets = useSafeAreaInsets();
@@ -37,6 +44,21 @@ export function GardenDock({ chinese, ownerId }: { chinese: boolean; ownerId?: s
   const alerts = useCollectionAlerts(ownerId);
   const collectionDot = alerts.keepsakes || alerts.avatars;
   const [collectionOpen, setCollectionOpen] = useState(false);
+  const [activitiesOpen, setActivitiesOpen] = useState(false), [activitiesSeen, setActivitiesSeen] = useState<string | null | undefined>(undefined);
+  // The day it was last opened, on the phone's own clock: like the day's petal card, it glows again tomorrow.
+  const activitiesNew = activitiesSeen === null, activitiesWait = activitiesSeen !== undefined && activitiesSeen !== dateKey(new Date());
+  const activities = ACTIVITIES_COPY[chinese ? 'zh-Hans' : 'en'];
+  useEffect(() => {
+    if (!ownerId) return;
+    let live = true;
+    AsyncStorage.getItem(activitiesSeenKey(ownerId)).then(value => { if (live) setActivitiesSeen(value); }, () => undefined);
+    return () => { live = false; };
+  }, [ownerId]);
+  function openActivities() {
+    const today = dateKey(new Date());
+    setActivitiesOpen(true); setActivitiesSeen(today);
+    if (ownerId) AsyncStorage.setItem(activitiesSeenKey(ownerId), today).catch(() => undefined);
+  }
   const casketRef = useRef<View>(null);
   useEffect(() => (ownerId ? registerCollectionIcon(casketRef) : undefined), [ownerId]);
   // A keepsake flying in from the check-in reveal: the casket takes it with a small bounce.
@@ -85,8 +107,10 @@ export function GardenDock({ chinese, ownerId }: { chinese: boolean; ownerId?: s
       {ownerId ? item('collection', CASKET, collectionCopy.dock, `${collectionCopy.dock}${collectionDot ? collectionCopy.waiting : ''}`,
         // eslint-disable-next-line react-hooks/refs -- casketRef is attached as a ref, not read while rendering
         () => setCollectionOpen(true), collectionDot, collectionDot, casketRef) : null}
+      {ownerId ? item('activities', ACTIVITIES_ART, activities.dock, `${activities.dock}${activitiesNew ? activities.fresh : ''}`, openActivities, activitiesWait, activitiesNew) : null}
     </View>
     {ownerId ? <CollectionPanel visible={collectionOpen} locale={chinese ? 'zh-Hans' : 'en'} alerts={alerts} onClose={() => setCollectionOpen(false)} /> : null}
+    {ownerId ? <ActivitiesPanel visible={activitiesOpen} locale={chinese ? 'zh-Hans' : 'en'} ownerId={ownerId} onClose={() => setActivitiesOpen(false)} /> : null}
     {ring ? <PetalRing visible today={ring} onClose={() => { setRing(null); setOpens(count => count + 1); }} /> : null}
   </>;
 }
