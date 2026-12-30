@@ -226,6 +226,15 @@ test("what an Event is about is read from its words, and nothing is guessed", ()
   for (const read of [goodNews, heavyMoment]) { assert.equal(read("", "SUNNY_BLOOM"), null); assert.equal(read(null, "SUNNY_BLOOM"), null); }
 });
 
+test("a long run of one word is read at once: no rule may try every way of splitting it", () => {
+  for (const text of [`录取 我${"刚".repeat(1900)}x朋友`, `录取 我${"刚刚都".repeat(600)}x朋友`, `我不知道${"未来".repeat(900)}x`, `不${"太".repeat(1900)}x生气`]) {
+    const started = performance.now();
+    goodNews(text, null); heavyMoment(text, "QUIET_BLOOM");
+    assert.ok(performance.now() - started < 1000, text.slice(0, 8));
+  }
+  assert.equal(goodNews("我刚刚被录取了，朋友也很开心", null), "ADMITTED");
+});
+
 test("her own words answer the thing itself: congratulations for good news", async t => {
   const f = await fixture(t), off = { env: { ...enabled, AI_EVENT_REPLY_MODEL: undefined } };
   await f.event("offer", "我今天收到了offer！", "SUNNY_BLOOM");
