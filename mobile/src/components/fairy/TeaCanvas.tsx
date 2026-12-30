@@ -4,7 +4,8 @@ import { BlendColor, Canvas, FilterMode, Group, Image, ImageShader, MipmapMode, 
 import { runOnJS, useDerivedValue, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { TEA_INGREDIENTS, type TeaIngredient } from '../../services/teaRecipe';
 import { BOX, CUP, CUP_TEA, FRONT, GLASS, glassSurface, HANDS, HER, KETTLE, LAMP, LID, MOUTH, POT, POT_FLOOR, POURS, poseOver, potSurface, type teaLayout, type vesselsOf } from './teaStage';
-import { MOONLIGHT, NIGHT_GLOW } from './teaNight';
+import { FIREFLIES, FIREFLY, FIREFLY_REACH, LAKE_ENDS, MOONLIGHT, NIGHT_GLOW } from './teaNight';
+import { useTeaCanvasClose } from './useTeaCanvasClose';
 import { CUP_WATER, GLASS_WATER, POT_WATER, STEAM, STREAM } from './teaWater';
 
 export type TeaPhase = 'fill' | 'steep' | 'pour' | 'drink';
@@ -65,11 +66,11 @@ function useTeaArt(): Art | null {
   const images = NAMES.map(name => useImage(ART[name])); // eslint-disable-line react-hooks/rules-of-hooks -- always the same names, in the same order
   return images.every(Boolean) ? Object.fromEntries(NAMES.map((name, index) => [name, images[index]])) as Art : null;
 }
-let effects: Record<'pot' | 'cup' | 'glass' | 'stream' | 'steam' | 'moonlight' | 'glow', SkRuntimeEffect> | null = null;
+let effects: Record<'pot' | 'cup' | 'glass' | 'stream' | 'steam' | 'moonlight' | 'glow' | 'firefly', SkRuntimeEffect> | null = null;
 function waters() {
   if (!effects) {
     const make = (code: string) => { const effect = Skia.RuntimeEffect.Make(code); if (!effect) throw new Error('The tea water could not be made'); return effect; };
-    effects = { pot: make(POT_WATER), cup: make(CUP_WATER), glass: make(GLASS_WATER), stream: make(STREAM), steam: make(STEAM), moonlight: make(MOONLIGHT), glow: make(NIGHT_GLOW) };
+    effects = { pot: make(POT_WATER), cup: make(CUP_WATER), glass: make(GLASS_WATER), stream: make(STREAM), steam: make(STEAM), moonlight: make(MOONLIGHT), glow: make(NIGHT_GLOW), firefly: make(FIREFLY) };
   }
   return effects;
 }
@@ -177,7 +178,7 @@ export function TeaCanvas(props: TeaCanvasProps) {
   const { picture } = view, fx = waters(), rgb = Skia.Color(`rgb(${made.map(part => Math.round(part * 255)).join(',')})`);
   const behind = <ImageShader image={scene} rect={{ x: picture.x, y: picture.y, width: picture.w, height: picture.h }} fit="fill" tx="clamp" ty="clamp" sampling={SMOOTH} />;
   const next = phase === 'fill' && inPot.length ? [KETTLE.x + 6, KETTLE.y + 78, 112] : phase === 'pour' ? [POT.x + 20, POT.y + 104, 140] : null;
-  return <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+  return <Surface>
     <Group transform={[{ scale: view.scale }, { translateX: -view.x }, { translateY: -view.y }]}>
       <Pic image={scene} {...picture} />
       <Pic image={art.rest} {...HER.rest} opacity={rest} />
@@ -206,16 +207,28 @@ export function TeaCanvas(props: TeaCanvasProps) {
       <Group transform={lidMove}><Pic image={art.lid} x={0} y={0} w={LID.w} h={LID.h} /></Group>
       {iced ? null : <><Steam table={table} effect={fx.steam} from="pot" /><Steam table={table} effect={fx.steam} from="mine" /><Steam table={table} effect={fx.steam} from="hers" /><Steam table={table} effect={fx.steam} from="kettle" /></>}
       {held ? <Held art={art} item={held} table={table} /> : null}
-      {night ? <Night table={table} view={view} cabinet={cabinet} light={fx.moonlight} glow={fx.glow} still={still}>{behind}</Night> : null}
+      {night ? <Night table={table} view={view} cabinet={cabinet} light={fx.moonlight} glow={fx.glow} fly={fx.firefly} still={still}>{behind}</Night> : null}
     </Group>
-  </Canvas>;
+  </Surface>;
+}
+/** Mounted only once every picture is in, so it is there from its first moment until it closes. */
+function Surface({ children }: { children: ReactNode }) {
+  const canvas = useTeaCanvasClose();
+  return <Canvas ref={canvas} style={StyleSheet.absoluteFill} pointerEvents="none">{children}</Canvas>;
 }
 /** After dark: the light the whole table lies in, then what shines by itself. Not drawn at all by day. */
-function Night({ table, view, cabinet, light, glow, still, children }: { table: TeaTable; view: ReturnType<typeof teaLayout>['view']; cabinet: ReturnType<typeof teaLayout>['cabinet']; light: SkRuntimeEffect; glow: SkRuntimeEffect; still: boolean; children: ReactNode }) {
+function Night({ table, view, cabinet, light, glow, fly, still, children }: { table: TeaTable; view: ReturnType<typeof teaLayout>['view']; cabinet: ReturnType<typeof teaLayout>['cabinet']; light: SkRuntimeEffect; glow: SkRuntimeEffect; fly: SkRuntimeEffect; still: boolean; children: ReactNode }) {
   const { width, height } = useWindowDimensions(), box = { x: view.x, y: view.y, width: width / view.scale, height: height / view.scale };
   const lit = useDerivedValue(() => { const y = table.toys.value; return { t: table.time.value, night: Math.max(0, y.night), lamp: soft(y.lamp), box: soft(y.open), bud: [LAMP.x + (LAMP.bud[0] - .5) * LAMP.w, LAMP.y + (LAMP.bud[1] - .5) * LAMP.h + 14], stand: BOX.stand, her: [HER.rest.x + 210, HER.rest.y + 250], cabinet: [cabinet.x, cabinet.y, cabinet.w, cabinet.h] }; });
-  const shine = useDerivedValue(() => ({ t: table.time.value, night: Math.max(0, table.toys.value.night), still: still ? 1 : 0, moon: [560, 330], cabinet: [cabinet.x, cabinet.y, cabinet.w, cabinet.h], her: [HER.rest.x + 235, HER.rest.y + 300] }));
-  return <><Rect {...box} blendMode="multiply"><Shader source={light} uniforms={lit} /></Rect><Rect {...box} blendMode="plus"><Shader source={glow} uniforms={shine}>{children}</Shader></Rect></>;
+  const shine = useDerivedValue(() => ({ t: table.time.value, night: Math.max(0, table.toys.value.night), moon: [560, 330], cabinet: [cabinet.x, cabinet.y, cabinet.w, cabinet.h], her: [HER.rest.x + 235, HER.rest.y + 300] }));
+  return <><Rect {...box} blendMode="multiply"><Shader source={light} uniforms={lit} /></Rect><Rect {...box} height={Math.max(0, Math.min(box.height, LAKE_ENDS - box.y))} blendMode="plus"><Shader source={glow} uniforms={shine}>{children}</Shader></Rect>
+    {FIREFLIES.map((_, index) => <Firefly key={index} index={index} table={table} effect={fly} still={still} />)}</>;
+}
+function Firefly({ index, table, effect, still }: { index: number; table: TeaTable; effect: SkRuntimeEffect; still: boolean }) {
+  const { x, y, goX, goY, fromX, fromY, wink, winkFrom } = FIREFLIES[index];
+  const move = useDerivedValue(() => { const go = still ? 0 : table.time.value; return [{ translateX: x + Math.sin(go * goX + fromX) * 70 }, { translateY: y + Math.sin(go * goY + fromY) * 46 }]; });
+  const uniforms = useDerivedValue(() => ({ wink: Math.max(0, table.toys.value.night) * (.35 + .65 * Math.pow(.5 + .5 * Math.sin(table.time.value * wink + winkFrom), 2)) }));
+  return <Group transform={move}><Rect x={-FIREFLY_REACH} y={-FIREFLY_REACH} width={FIREFLY_REACH * 2} height={FIREFLY_REACH * 2} blendMode="plus"><Shader source={effect} uniforms={uniforms} /></Rect></Group>;
 }
 const foamOf = (pot: readonly TeaIngredient[]) => (pot.includes('matcha') ? .75 : pot.includes('milk') ? .35 : 0);
 const JAR = { coffee: 'jarCoffee', leaves: 'jarLeaves', matcha: 'jarMatcha', flowers: 'jarFlowers', milk: 'milk', honey: 'jarHoney', lemon: 'jarLemon', orange: 'jarOrange', strawberry: 'jarStrawberry', blueberry: 'jarBlueberry', mint: 'jarMint', ice: 'jarIce' } as const;

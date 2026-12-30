@@ -7,7 +7,9 @@ test('Garden root releases unique image handles only after successful reconciler
   const deleted = [];
   const handle = name => ({ isDeleted() { return deleted.includes(name); }, delete() { deleted.push(name); } });
   const shared = handle('image'), cachedOnly = handle('cached-only'), disposed = handle('already-disposed'); disposed.delete();
+  const everyGardens = { __typename__: 'Image', ref: handle('shadow of every Garden') };
   const nodes = [{ props: { image: { __typename__: 'Image', ref: shared } }, children: [
+    { props: { image: everyGardens } },
     { props: { image: { __typename__: 'Image', ref: shared } } },
     { props: { image: { __typename__: 'Image', ref: disposed } } },
     { props: { gardenImageReferences: [{ __typename__: 'Image', ref: shared }, { __typename__: 'Image', ref: cachedOnly }, { __typename__: 'Image', ref: disposed }] } },
@@ -18,7 +20,7 @@ test('Garden root releases unique image handles only after successful reconciler
     this.container.unmounted = true;
     return new Promise(resolve => { finish = resolve; });
   } };
-  configureGardenWebRootCleanup(prototype, id => id === 1);
+  configureGardenWebRootCleanup(prototype, id => id === 1, image => image === everyGardens);
   const garden = Object.assign(Object.create(prototype), { container: {
     nativeId: 1, root: nodes, mapperId: 42, redraw() {
       assert.equal(this.unmounted, true); assert.equal(shared.isDeleted(), false);

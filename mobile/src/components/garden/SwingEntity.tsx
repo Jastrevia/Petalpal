@@ -2,6 +2,7 @@ import { Blur, Circle, ColorMatrix, Group, Image, RadialGradient } from '@shopif
 import { useGardenArt } from './rendering/gardenArt';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { LOOKS, gardenWind } from './weather/gardenWeather';
+import SoftSprite from './rendering/SoftSprite';
 import {
   cancelAnimation,
   Easing,
@@ -173,72 +174,32 @@ function RegisteredLayer({ image, name, mode, placement }: LayerProps) {
   return <Image image={image} {...rect} fit="fill" />;
 }
 
-function ProceduralLanternOuterGlow({ x, y }: { x: number; y: number }) {
+// The swing's lantern light: round gradients, blurred. Blurred again in every frame, the ten of them took 28 changes of
+// drawing surface and half the graphics time of a Garden at night, so each is painted once (SoftSprite.tsx).
+const LANTERN_GLOWS = {
+  outer: { r: 86, blur: 10, pixels: 0.5, positions: [0, 0.44, 1],
+    colors: ['rgba(255, 208, 124, 0.24)', 'rgba(242, 177, 78, 0.10)', 'rgba(242, 177, 78, 0)'] },
+  ground: { r: 120, blur: 14, pixels: 0.5, positions: [0, 0.5, 1],
+    colors: ['rgba(255, 200, 120, 0.22)', 'rgba(242, 168, 72, 0.08)', 'rgba(242, 168, 72, 0)'] },
+  arch: { r: 165, blur: 20, pixels: 0.5, positions: [0, 0.45, 1],
+    colors: ['rgba(255, 200, 120, 0.20)', 'rgba(245, 175, 75, 0.07)', 'rgba(240, 160, 60, 0)'] },
+  halo: { r: 95, blur: 10, pixels: 0.5, positions: [0, 0.35, 0.70, 1],
+    colors: ['rgba(255, 208, 124, 0.45)', 'rgba(255, 185, 85, 0.20)', 'rgba(242, 165, 65, 0.05)', 'rgba(242, 165, 65, 0)'] },
+  coreLeft: { r: 42, blur: 5, pixels: 1, positions: [0, 0.35, 0.75, 1],
+    colors: ['#FFF5DC', '#FFC878', 'rgba(255, 175, 65, 0.25)', 'rgba(255, 175, 65, 0)'] },
+  coreRight: { r: 44, blur: 5, pixels: 1, positions: [0, 0.35, 0.75, 1],
+    colors: ['#FFF5DC', '#FFC878', 'rgba(255, 175, 65, 0.25)', 'rgba(255, 175, 65, 0)'] },
+};
+
+function Glow({ x, y, light }: { x: number; y: number; light: keyof typeof LANTERN_GLOWS }) {
+  const { r, blur, pixels, colors, positions } = LANTERN_GLOWS[light], reach = r + blur * 3;
   return (
-    <Group blendMode="screen">
-      <Circle cx={x} cy={y} r={86}>
-        <RadialGradient c={{ x, y }} r={86}
-          colors={['rgba(255, 208, 124, 0.24)', 'rgba(242, 177, 78, 0.10)', 'rgba(242, 177, 78, 0)']}
-          positions={[0, 0.44, 1]} />
-        <Blur blur={10} />
+    <SoftSprite everywhere name={`swing lantern ${light}`} x={x - reach} y={y - reach} width={reach * 2} height={reach * 2} pixels={pixels}>
+      <Circle cx={x} cy={y} r={r}>
+        <RadialGradient c={{ x, y }} r={r} colors={colors} positions={positions} />
+        <Blur blur={blur} />
       </Circle>
-    </Group>
-  );
-}
-
-function ProceduralGroundGlow({ x, y }: { x: number; y: number }) {
-  return (
-    <Group transform={[{ scaleY: 0.33 }]} origin={{ x, y }}>
-      <Circle cx={x} cy={y} r={120}>
-        <RadialGradient c={{ x, y }} r={120}
-          colors={['rgba(255, 200, 120, 0.22)', 'rgba(242, 168, 72, 0.08)', 'rgba(242, 168, 72, 0)']}
-          positions={[0, 0.5, 1]} />
-        <Blur blur={14} />
-      </Circle>
-    </Group>
-  );
-}
-
-function ProceduralArchGlow({ x, y }: { x: number; y: number }) {
-  return (
-    <Circle cx={x} cy={y} r={165}>
-      <RadialGradient c={{ x, y }} r={165}
-        colors={['rgba(255, 200, 120, 0.20)', 'rgba(245, 175, 75, 0.07)', 'rgba(240, 160, 60, 0)']}
-        positions={[0, 0.45, 1]} />
-      <Blur blur={20} />
-    </Circle>
-  );
-}
-
-function ProceduralLanternHalo({ x, y }: { x: number; y: number }) {
-  return (
-    <Circle cx={x} cy={y} r={95}>
-      <RadialGradient c={{ x, y }} r={95}
-        colors={[
-          'rgba(255, 208, 124, 0.45)',
-          'rgba(255, 185, 85, 0.20)',
-          'rgba(242, 165, 65, 0.05)',
-          'rgba(242, 165, 65, 0)',
-        ]}
-        positions={[0, 0.35, 0.70, 1]} />
-      <Blur blur={10} />
-    </Circle>
-  );
-}
-
-function ProceduralLanternCore({ x, y, r = 44 }: { x: number; y: number; r?: number }) {
-  return (
-    <Circle cx={x} cy={y} r={r}>
-      <RadialGradient c={{ x, y }} r={r}
-        colors={[
-          '#FFF5DC',
-          '#FFC878',
-          'rgba(255, 175, 65, 0.25)',
-          'rgba(255, 175, 65, 0)',
-        ]}
-        positions={[0, 0.35, 0.75, 1]} />
-      <Blur blur={5} />
-    </Circle>
+    </SoftSprite>
   );
 }
 
@@ -345,7 +306,8 @@ export default function SwingEntity({
   useEffect(() => {
     cancelAnimation(lightBreathPhase);
     lightBreathPhase.value = 0;
-    if (lanternLightingEnabled && !reducedMotion) {
+    // Not behind an open panel: alone at night, this breath had a phone paint the whole covered Garden 30 times a second.
+    if (animationEnabled && lanternLightingEnabled && !reducedMotion) {
       lightBreathPhase.value = withRepeat(
         withTiming(2 * Math.PI, { duration: 6000, easing: Easing.inOut(Easing.sin) }),
         -1,
@@ -353,7 +315,7 @@ export default function SwingEntity({
       );
     }
     return () => cancelAnimation(lightBreathPhase);
-  }, [lanternLightingEnabled, lightBreathPhase, reducedMotion]);
+  }, [animationEnabled, lanternLightingEnabled, lightBreathPhase, reducedMotion]);
 
   const effectiveGlowOpacity = useDerivedValue(() => {
     if (lanternGlowOpacity.value <= 0.001) return 0;
@@ -390,9 +352,9 @@ export default function SwingEntity({
   return (
     <Group transform={[{ translateX: x }, { translateY: y }, { scale }]}>
       {glowDrawn && (mode === 'all' || mode === 'lantern-glow') && (
-        <Group opacity={effectiveGlowOpacity}>
-          <ProceduralLanternOuterGlow {...LEFT_LANTERN_LIGHT} />
-          <ProceduralLanternOuterGlow {...RIGHT_LANTERN_LIGHT} />
+        <Group opacity={effectiveGlowOpacity} blendMode="screen">
+          <Glow {...LEFT_LANTERN_LIGHT} light="outer" />
+          <Glow {...RIGHT_LANTERN_LIGHT} light="outer" />
         </Group>
       )}
 
@@ -430,10 +392,10 @@ export default function SwingEntity({
       {/* Restrained warm glow onto immediately surrounding wooden arch, flowers, and ground */}
       {glowDrawn && (mode === 'all' || mode === 'lantern-glow') && (
         <Group opacity={effectiveGlowOpacity} blendMode="screen">
-          <ProceduralGroundGlow x={LEFT_GROUND_LIGHT.x} y={LEFT_GROUND_LIGHT.y} />
-          <ProceduralGroundGlow x={RIGHT_GROUND_LIGHT.x} y={RIGHT_GROUND_LIGHT.y} />
-          <ProceduralArchGlow x={LEFT_ARCH_LIGHT.x} y={LEFT_ARCH_LIGHT.y} />
-          <ProceduralArchGlow x={RIGHT_ARCH_LIGHT.x} y={RIGHT_ARCH_LIGHT.y} />
+          <Group transform={[{ scaleY: 0.33 }]} origin={LEFT_GROUND_LIGHT}><Glow {...LEFT_GROUND_LIGHT} light="ground" /></Group>
+          <Group transform={[{ scaleY: 0.33 }]} origin={RIGHT_GROUND_LIGHT}><Glow {...RIGHT_GROUND_LIGHT} light="ground" /></Group>
+          <Glow {...LEFT_ARCH_LIGHT} light="arch" />
+          <Glow {...RIGHT_ARCH_LIGHT} light="arch" />
         </Group>
       )}
 
@@ -443,10 +405,10 @@ export default function SwingEntity({
           <ProceduralLanternInnerLight image={lanterns.image} clip={LEFT_LANTERN_GLASS} />
           <ProceduralLanternInnerLight image={lanterns.image} clip={RIGHT_LANTERN_GLASS} />
           <Group blendMode="screen">
-            <ProceduralLanternHalo x={LEFT_LANTERN_LIGHT.x} y={LEFT_LANTERN_LIGHT.y} />
-            <ProceduralLanternHalo x={RIGHT_LANTERN_LIGHT.x} y={RIGHT_LANTERN_LIGHT.y} />
-            <ProceduralLanternCore x={LEFT_LANTERN_LIGHT.x} y={LEFT_LANTERN_LIGHT.y} r={42} />
-            <ProceduralLanternCore x={RIGHT_LANTERN_LIGHT.x} y={RIGHT_LANTERN_LIGHT.y} r={44} />
+            <Glow {...LEFT_LANTERN_LIGHT} light="halo" />
+            <Glow {...RIGHT_LANTERN_LIGHT} light="halo" />
+            <Glow {...LEFT_LANTERN_LIGHT} light="coreLeft" />
+            <Glow {...RIGHT_LANTERN_LIGHT} light="coreRight" />
           </Group>
         </Group>
       )}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import worker from '../deploy/cloudflare/worker.js';
@@ -63,6 +63,23 @@ test -z "$NATIVE_SECURITY_TEST" || exit 1
     assert.equal(result.status, 0, 'approved bindings must reach the isolated exporter');
     assert.match(result.stdout, /Expo Web export completed/);
     assert.doesNotMatch(result.stdout + result.stderr, /AIzaS{35}/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('an export carries the library patches the build machine skips at install, or stops', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'petalpal-patched-build-'));
+  const build = () => spawnSync(process.execPath, ['scripts/build-cloudflare-web.mjs', '--synthetic'], { cwd: new URL('..', import.meta.url), encoding: 'utf8', env: { PATH: directory, HOME: directory } });
+  const stub = patches => writeFileSync(join(directory, 'npm'), `#!/bin/sh\necho "$4" >> "$HOME/asked"\ntest "$4" != postinstall || exit ${patches}\n`, { mode: 0o700 });
+  try {
+    stub(0);
+    assert.equal(build().status, 0);
+    assert.deepEqual(readFileSync(join(directory, 'asked'), 'utf8').trim().split('\n'), ['postinstall', 'build:web']);
+    stub(1);
+    const refused = build();
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr, /library patches/);
+    assert.equal(readFileSync(join(directory, 'asked'), 'utf8').trim().split('\n').at(-1), 'postinstall', 'nothing is exported without them');
+    assert.equal(JSON.parse(readFileSync(new URL('../mobile/package.json', import.meta.url))).scripts.postinstall, 'patch-package');
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

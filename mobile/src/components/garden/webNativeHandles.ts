@@ -21,6 +21,8 @@ type GardenRoot = { container: {
 export function configureGardenWebRootCleanup(
   prototype: { unmount(this: GardenRoot): Promise<unknown> },
   isGarden: (nativeId: number) => boolean,
+  // Painted once and shared by every Garden (SoftSprite.tsx): the next one still draws it.
+  isShared: (image: object) => boolean = () => false,
 ) {
   if (rootsConfigured.has(prototype)) return;
   rootsConfigured.add(prototype);
@@ -35,7 +37,7 @@ export function configureGardenWebRootCleanup(
         const images = [node.props?.image, ...(node.props?.gardenImageReferences ?? [])];
         for (const value of images) {
           const image = value as { __typename__?: string; ref?: NativeHandle } | undefined;
-          if (image?.__typename__ === 'Image' && image.ref) handles.add(image.ref);
+          if (image?.__typename__ === 'Image' && image.ref && !isShared(image)) handles.add(image.ref);
         }
         if (node.children) visit(node.children);
       }

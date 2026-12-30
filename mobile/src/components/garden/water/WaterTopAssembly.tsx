@@ -1,4 +1,4 @@
-import { Group, Image, ImageShader, LinearGradient, Mask, Rect, Shader, Skia, useImage, vec } from '@shopify/react-native-skia';
+import { Group, Image, ImageShader, Rect, Shader, Skia, useImage } from '@shopify/react-native-skia';
 import { memo, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useDerivedValue, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -122,16 +122,26 @@ function WaterSurface({ flow, outletOnly = false }: {
   </Rect>;
 }
 
+// The front lip of the bank: the rock from y 700 down, fading in over 90 units. The same sum a Mask does with three
+// drawing surfaces and the rock painted twice (its own alpha counts twice there too), in one stroke.
+const FRONT_LIP = Skia.RuntimeEffect.Make(`
+uniform shader rock;
+half4 main(float2 p) {
+  half4 c = rock.eval(p);
+  return c * c.a * clamp((p.y - 700.0) / 90.0, 0.0, 1.0);
+}
+`);
+if (!FRONT_LIP) throw new Error('Water-top bank shader failed to compile');
+
 function Banks({ front, x, y, scale }: { front: boolean; x: number; y: number; scale: number }) {
   const image = useImage(WATER_TOP_ASSETS.cliff);
   if (!image) return null;
-  const artwork = <Image image={image} x={0} y={0} width={WIDTH} height={HEIGHT} fit="fill" />;
   return <Group transform={[{translateX:x},{translateY:y},{scale}]}>
-    {front ? <Mask mode="alpha" mask={
-      <Rect x={0} y={0} width={WIDTH} height={HEIGHT}>
-        <LinearGradient start={vec(0,700)} end={vec(0,790)} colors={['#FFFFFF00','#FFFFFFFF']} />
-      </Rect>
-    }>{artwork}</Mask> : artwork}
+    {front ? <Rect x={0} y={700} width={WIDTH} height={HEIGHT - 700}>
+      <Shader source={FRONT_LIP!}>
+        <ImageShader image={image} fit="fill" rect={{x:0,y:0,width:WIDTH,height:HEIGHT}} tx="decal" ty="decal" />
+      </Shader>
+    </Rect> : <Image image={image} x={0} y={0} width={WIDTH} height={HEIGHT} fit="fill" />}
   </Group>;
 }
 

@@ -1,5 +1,6 @@
 import { Blur, Group, Image, Path, Skia } from '@shopify/react-native-skia';
 import { useGardenArt } from './rendering/gardenArt';
+import SoftSprite from './rendering/SoftSprite';
 import { useMemo } from 'react';
 
 export const GARDEN_ARCH_WIDTH = 1312;
@@ -55,8 +56,12 @@ export function DogHouseEntity({ x, y, scale }: Props) {
   }), [x, y, w, h]);
   if (!image) return null;
   return <Group>
-    <Path path={shadows.cast} color="rgba(22,30,26,0.34)"><Blur blur={w * 0.035} /></Path>
-    <Path path={shadows.contact} color="rgba(16,20,16,0.70)"><Blur blur={w * 0.012} /></Path>
+    <SoftSprite everywhere name={`dog house shadow ${x} ${y} ${w}`} x={x} y={y + h * 0.5} width={w * 1.45} height={h * 0.9}>
+      <Group>
+        <Path path={shadows.cast} color="rgba(22,30,26,0.34)"><Blur blur={w * 0.035} /></Path>
+        <Path path={shadows.contact} color="rgba(16,20,16,0.70)"><Blur blur={w * 0.012} /></Path>
+      </Group>
+    </SoftSprite>
     <Image image={image} x={x} y={y} width={w} height={h} fit="fill" />
   </Group>;
 }

@@ -18,3 +18,18 @@ test('blurs that move are painted once on Android', () => {
   const flies = read('fireflies/FireflyLayer.tsx'), lights = flies.slice(flies.indexOf('function Lights('), flies.indexOf('function Fireflies('));
   assert.ok(lights.includes('<Atlas') && !/<Circle|RadialGradient|FireflyLight/.test(lights), 'all fireflies are placed from one sheet');
 });
+
+// A <Blur> is worked out again in every frame, on drawing surfaces of its own. The swing's lantern light and two shadows
+// needed 28 of them, half the graphics time of a Garden at night.
+test('the lantern light and the still shadows are painted once everywhere', () => {
+  for (const [file, blurs] of [['SwingEntity.tsx', 1], ['LandmarkLayer.tsx', 4], ['StaticLandmarkEntities.tsx', 2]]) {
+    const code = read(file), found = [...code.matchAll(/<Blur /g)];
+    assert.equal(found.length, blurs, file);
+    for (const m of found) {
+      const before = code.slice(0, m.index);
+      assert.ok(before.lastIndexOf('<SoftSprite everywhere') > before.lastIndexOf('</SoftSprite>'), `${file}: a blur is outside SoftSprite`);
+    }
+  }
+  assert.equal(read('SwingEntity.tsx').match(/<Glow /g).length, 10);
+  assert.ok(!/<Mask\b/.test(read('water/WaterTopAssembly.tsx')), 'the front bank fades in its own shader');
+});

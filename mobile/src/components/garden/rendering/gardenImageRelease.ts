@@ -10,6 +10,7 @@ type Root = { container: { nativeId?: number; root: ImageNode[]; letGo?: (() => 
 // itself (uiThreadImages.ts): a texture freed on another thread belongs to nobody there.
 const kept = new WeakSet<object>();
 export function keepGardenImage(image: SkImage) { kept.add(image as unknown as object); }
+export const isKeptGardenImage = (image: object) => kept.has(image);
 
 export function gardenImagesIn(nodes: ImageNode[], found = new Set<SkImage>()) {
   for (const node of nodes) {
