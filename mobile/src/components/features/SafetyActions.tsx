@@ -23,9 +23,9 @@ const COPY = {
     released: (n: string) => `已把 ${n} 放出来。`, addAsk: '要加对方为好友吗？', add: '加为好友', adding: '正在发送…', added: '好友申请已发送。', someone: 'PetalPal 用户' },
 };
 // `trigger` replaces the default button, e.g. the ⚠ circle on a Friends row.
-// `onReported`: a reason was sent (a message's 👎 counts only then); `dislike` words the sheet for it.
-export function SafetyActions({ userId, messageId, onBlocked, trigger, onReported, dislike = false }: { userId?: string; messageId?: string; onBlocked?: () => void;
-  trigger?: (open: () => void, busy: boolean) => ReactNode; onReported?: () => void; dislike?: boolean }) {
+// `dislike` words the sheet for a message's 👎, which counts whether or not a reason is sent.
+export function SafetyActions({ userId, messageId, onBlocked, trigger, dislike = false }: { userId?: string; messageId?: string; onBlocked?: () => void;
+  trigger?: (open: () => void, busy: boolean) => ReactNode; dislike?: boolean }) {
   const { theme } = usePanelTheme();
   const copy = COPY[useAppLocale()];
   const [open,setOpen] = useState(false), [busy,setBusy] = useState(false), [status,setStatus] = useState('');
@@ -49,7 +49,7 @@ export function SafetyActions({ userId, messageId, onBlocked, trigger, onReporte
           {status ? <Text accessibilityRole="alert" style={[ui.text, { color: theme.text }]}>{status}</Text> : <>
             <Text style={[ui.text, { color: theme.text }]}>{dislike ? copy.dislikeIntro : copy.intro}</Text>
             {reasons.map(category => <FeatureActionButton key={category} secondary title={copy.reason(category)} disabled={busy}
-              onPress={() => void run(async () => { await apiRequest('/reports','POST',{...(messageId ? {messageId} : {reportedUserId:userId}),category}); onReported?.(); }, dislike ? copy.dislikeReceived : copy.received)} />)}
+              onPress={() => void run(async () => { await apiRequest('/reports','POST',{...(messageId ? {messageId} : {reportedUserId:userId}),category}); }, dislike ? copy.dislikeReceived : copy.received)} />)}
             {userId ? <><Text style={[ui.text, { color: theme.text }]}>{copy.blockNote}</Text>
               {/* Asked twice: blocking cuts both people off, so it must not happen by a stray tap. */}
               {confirming ? <><Text accessibilityRole="alert" style={[ui.text, { color: theme.text, fontWeight: '700' }]}>{copy.blockAsk}</Text>
