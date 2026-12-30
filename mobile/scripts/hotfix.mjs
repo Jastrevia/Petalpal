@@ -26,6 +26,12 @@ if (!message) {
   console.error('Say what the update fixes:  npm run hotfix -- "Fix the tarot share button"');
   process.exit(1);
 }
+// The update is bundled from this computer's node_modules: they must hold today's library patches, not an older set.
+const patched = spawnSync('npm', ['run', 'postinstall'], { cwd: root, env: { ...process.env, CI: '1' }, stdio: 'ignore' });
+if (patched.error || patched.status !== 0) {
+  console.error('The library patches (mobile/patches) do not fit what is installed here. Run  npm ci  in mobile, then try again.');
+  process.exit(1);
+}
 const cache = mkdtempSync(path.join(tmpdir(), 'petalpal-hotfix-'));
 const env = { ...process.env, TMPDIR: cache, PETALPAL_STORE_BUILD: '1' };
 delete env.PETALPAL_UPDATE_FOR;

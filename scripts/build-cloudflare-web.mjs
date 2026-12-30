@@ -62,6 +62,13 @@ for (const [index, name] of names.entries()) {
   env[name] = synthetic ? fixtures[index] : process.env[name];
 }
 console.log(`Exporting Expo Web (${synthetic ? 'synthetic validation only' : integration ? 'isolated integration configuration' : 'production configuration'}).`);
+// Our changes to the drawing library (mobile/patches) are normally put in by npm's install scripts, which the build
+// machine skips on purpose (npm ci --ignore-scripts). Without them the page still exports, but the Garden stutters and
+// the tea scene stays empty (seen live 2026-12-29), so they go in here, and a build they do not fit stops.
+const patched = spawnSync('npm', ['--prefix', 'mobile', 'run', 'postinstall'], {
+  cwd: new URL('..', import.meta.url), env, stdio: 'ignore'
+});
+if (patched.error || patched.status !== 0) throw new Error('The library patches in mobile/patches do not apply; run npm ci in mobile');
 // Expo/Metro output is deliberately suppressed: never echo public key values
 // or arbitrary build-time configuration into CI logs. Exit status is sufficient.
 const result = spawnSync('npm', ['--prefix', 'mobile', 'run', 'build:web', '--', '--max-workers', '2'], {

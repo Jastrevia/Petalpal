@@ -210,11 +210,13 @@ const NEWS = [
     ["DONE", "我们的小程序上线了"]];
 const NO_NEWS = ["没拿到offer", "面试没过", "我还没收到offer", "希望能拿到offer", "等offer等得好焦虑", "offer被撤回了", "拿到offer了，但是被撤回了", "如果我考上了就好了", "考试没通过", "I didn't get the job", "I didn't get an offer", "I hope I got the job", "did I pass?", "he got the job and I didn't", "差点就考过了", "今天去上课了", "吃了一碗面", "今天天气不错", "I had lunch", "我拒了那个offer", "别人都拿到offer了，就我没有", "想要一个offer", "我们分手了", "去年今天我们在一起了，现在分手了", "I was not accepted", "won't graduate this year", "今天面试了一家公司", "爷爷去世了，我的生日也没过", "考过了吗？", "我有offer吗", "offer letter 要不要签，好纠结", "我忘了妈妈的生日", "mom's birthday dinner", "我不开心", "今天不太开心", "一点都不开心", "开心不起来", "我男朋友生日", "前男友结婚了", "我前任订婚了", "别人都拿到offer了，只有我还在投简历", "大家都有offer了", "室友找到工作了，我好焦虑", "My ex got married", "everyone got an offer except me", "I passed out at work", "I got the offer letter for a loan", "他被录取了，我落榜了", "我第一名失手了", "老板说我没有第一名的样子", "妹妹考上了，我不高兴", "今天和朋友一起吃饭，他生日", "写作业到半夜终于睡了", "I got into a fight with my dad", "I got into an argument", "被公司拒绝了，offer没戏了", "我收到了拒信", "offer到底什么时候来", "I have a job interview tomorrow", "I have a job", "我有工作要做", "入职第一天好累", "她答应我明天去", "I got the internship application done", "结婚了三年还是吵架", "去年毕业了，一直没工作", "不想过生日", "my birthday is in June", "他答应了我的请求", "我得到了一个苹果", "考上了又怎样，没意思", "I passed by the park", "这碗面满分", "给猫过生日", "祝妈妈生日快乐", "新番上线了", "冬季新款上架了", "I passed the salt", "I passed the park", "表姐结婚了", "学长毕业了", "今天看到有人求婚", "I shipped my package", "I got a special offer on shoes", "晚饭搞定了", "喜欢的明星结婚了"];
 const HEAVY = [
+  ["马上要上学了唉", "SAD", "SCHOOL"], ["唉，明天又要上课了", "SAD", "SCHOOL"], ["不想开学", "SAD", "SCHOOL"], ["快开学了好焦虑", "ANXIOUS", "SCHOOL"], ["Ugh, back to school on Monday", "SAD", "SCHOOL"], ["I don't want to go back to school", "SAD", "SCHOOL"],
 ["明天考试，好紧张","ANXIOUS","EXAM"],["I'm so nervous about my interview tomorrow","ANXIOUS","INTERVIEW"],["明天要上台演讲，心慌","ANXIOUS","TALK"],["等offer等得好焦虑","ANXIOUS","RESULT"],["今天ddl，压力好大","ANXIOUS","DEADLINE"],["我好紧张","ANXIOUS",null],["考试和面试挤在一起，好焦虑","ANXIOUS",null],
     ["气死我了，小组作业又是我一个人做","ANGRY","TEAM"],["老板又让我加班，好生气","ANGRY","WORK"],["气死我了","ANGRY",null],["I'm so mad at my boss","ANGRY","WORK"],["室友把我的东西弄坏了，气死我了","ANGRY",null],
     ["对未来很迷茫","LOST","FUTURE"],["不知道以后该怎么办","LOST","FUTURE"],["找实习找得好迷茫","LOST","CAREER"],["I feel lost","LOST",null],
     ["没拿到offer","SAD","REJECTED"],["收到了拒信","SAD","REJECTED"],["I got rejected from my dream job","SAD","REJECTED"],["I didn't get the job","SAD","REJECTED"],["面试没过","SAD","FAILED"],["考砸了","SAD","FAILED"],["I failed my midterm","SAD","FAILED"],["我们分手了","SAD","BREAKUP"],["和妈妈吵架了","SAD","FIGHT"],["和男朋友吵架了，气死我了","ANGRY","FIGHT"],["爷爷去世了","SAD","LOSS"],["想家了","SAD","HOME"],["今天好难过","SAD",null]];
-const NOT_HEAVY = ["今天吃了一碗面","今天天气好气温也舒服","生气勃勃的春天","我不紧张","一点都不难过","考试结束了，不紧张了","昨天很紧张，今天终于松了一口气","时间紧张但是做完了","妈妈很担心我","看了一部很伤心的电影","他分手了","还没收到offer","如果没拿到offer怎么办","感动哭了","和她和好了","I'm not nervous","I lost my keys","no longer angry","今天去上课了","没有吵架","不知道吃什么","我没生气","she is worried about her exam","开心哭了","今天和朋友一起吃饭，他生日","没过多久雨就停了","今天面试了一家公司","邻居吵架了","听到爸妈吵架","没收到工作邮件","这部电影让人好难过"];
+const NOT_HEAVY = [  "明天开学，好期待", "唉，今天又下雨了", "昨天上学路上看到一只猫", "明天不用上学", "唉，明天不用上课也没事做", "女儿明天要上学了，唉", "唉声叹气的一集电视", "back to school sale today",
+"今天吃了一碗面","今天天气好气温也舒服","生气勃勃的春天","我不紧张","一点都不难过","考试结束了，不紧张了","昨天很紧张，今天终于松了一口气","时间紧张但是做完了","妈妈很担心我","看了一部很伤心的电影","他分手了","还没收到offer","如果没拿到offer怎么办","感动哭了","和她和好了","I'm not nervous","I lost my keys","no longer angry","今天去上课了","没有吵架","不知道吃什么","我没生气","she is worried about her exam","开心哭了","今天和朋友一起吃饭，他生日","没过多久雨就停了","今天面试了一家公司","邻居吵架了","听到爸妈吵架","没收到工作邮件","这部电影让人好难过"];
 
 test("what an Event is about is read from its words, and nothing is guessed", () => {
   for (const [kind, text] of NEWS) assert.equal(goodNews(text, "SUNNY_BLOOM"), kind, text);
@@ -254,7 +256,7 @@ test("her own words answer the thing itself: congratulations for good news", asy
 
 test("nervous, angry, lost or hurt under a light mood: company at once, and a question about that thing the next day", async t => {
   const off = { env: { ...enabled, AI_EVENT_REPLY_MODEL: undefined } };
-  for (const [text, about] of [["明天考试，好紧张", "EXAM"], ["气死我了，小组作业又是我一个人做", "TEAM"], ["对未来很迷茫", "FUTURE"], ["没拿到offer", "REJECTED"]]) {
+  for (const [text, about] of [["明天考试，好紧张", "EXAM"], ["马上要上学了唉", "SCHOOL"], ["气死我了，小组作业又是我一个人做", "TEAM"], ["对未来很迷茫", "FUTURE"], ["没拿到offer", "REJECTED"]]) {
     const f = await fixture(t);
     await f.event("e", text, "SUNNY_BLOOM");
     const reply = await f.reply("e", off), [now, next] = PRESET_HEAVY["zh-Hans"].about[about];
