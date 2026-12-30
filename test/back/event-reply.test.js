@@ -4,6 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { answerFollowUp, EVENT_REPLY_MODEL_ID, replyToEvent, validEventReply, waitingFollowUp } from "../../lib/event-reply.js";
 import { FOLLOW_UP_ANSWERS, PRESET_FOLLOW_UPS, PRESET_HEAVY, PRESET_JOY, PRESET_REPLIES } from "../../lib/event-reply-words.js";
+import { aiDisclosure } from "../../lib/ai-disclosure.js";
 import { goodNews, heavyMoment } from "../../lib/event-feelings.js";
 import { safetyConcern } from "../../lib/safety-concern.js";
 
@@ -65,6 +66,23 @@ test("she answers what was written, once, from this Event alone", async t => {
   const spent = (await f.pg.query(`SELECT "actionCode","reasonCode" FROM "AuditEvent" WHERE "eventType"='AI_GATEWAY_USD_RESERVED'`)).rows;
   assert.equal(spent.length, 1);
   assert.equal(spent[0].actionCode, "EVENT_REPLY");
+});
+
+test("the stronger model is used only when the owner names it, and a full-length Event still fits", async t => {
+  const f = await fixture(t), model = "claude-sonnet-5-6", env = { ...enabled, AI_EVENT_REPLY_MODEL: model };
+  f.respond(() => Response.json({ ...native(said), model }));
+  await f.event("e1", "投简历".repeat(700), "QUIET_BLOOM");
+  assert.equal((await f.reply("e1", { env })).source, "AI");
+  assert.equal(f.calls[0].model, model);
+  await f.event("e2", "投简历".repeat(700), "QUIET_BLOOM");
+  f.respond(() => Response.json(native(said)));
+  assert.equal((await f.reply("e2")).source, "AI");
+  assert.equal(f.calls[1].model, EVENT_REPLY_MODEL_ID);
+  await f.event("e3", "又投了一份简历", "QUIET_BLOOM");
+  assert.equal((await f.reply("e3", { env: { ...enabled, AI_EVENT_REPLY_MODEL: "claude-opus-5-5" } })).source, "PRESET");
+  assert.equal(f.calls.length, 2);
+  for (const [name, on] of [[EVENT_REPLY_MODEL_ID, true], [model, true], ["claude-opus-5-5", false]])
+    assert.equal(aiDisclosure({ ...enabled, AI_EVENT_REPLY_MODEL: name }).features[1].configured, on, name);
 });
 
 test("two requests at once store one reply and make one call", async t => {
@@ -213,7 +231,7 @@ const HEAVY = [
   ["马上要上学了唉", "SAD", "SCHOOL"], ["唉，明天又要上课了", "SAD", "SCHOOL"], ["不想开学", "SAD", "SCHOOL"], ["快开学了好焦虑", "ANXIOUS", "SCHOOL"], ["Ugh, back to school on Monday", "SAD", "SCHOOL"], ["I don't want to go back to school", "SAD", "SCHOOL"],
 ["明天考试，好紧张","ANXIOUS","EXAM"],["I'm so nervous about my interview tomorrow","ANXIOUS","INTERVIEW"],["明天要上台演讲，心慌","ANXIOUS","TALK"],["等offer等得好焦虑","ANXIOUS","RESULT"],["今天ddl，压力好大","ANXIOUS","DEADLINE"],["我好紧张","ANXIOUS",null],["考试和面试挤在一起，好焦虑","ANXIOUS",null],
     ["气死我了，小组作业又是我一个人做","ANGRY","TEAM"],["老板又让我加班，好生气","ANGRY","WORK"],["气死我了","ANGRY",null],["I'm so mad at my boss","ANGRY","WORK"],["室友把我的东西弄坏了，气死我了","ANGRY",null],
-    ["对未来很迷茫","LOST","FUTURE"],["不知道以后该怎么办","LOST","FUTURE"],["找实习找得好迷茫","LOST","CAREER"],["I feel lost","LOST",null],
+    ["对未来很迷茫","LOST","FUTURE"],["不知道以后该怎么办","LOST","FUTURE"],["找实习找得好迷茫","LOST","JOBHUNT"],["不知道该选什么专业，好迷茫","LOST","CAREER"],["找工作找得好焦虑","ANXIOUS","JOBHUNT"],["投了好多简历都没回音，好难过","SAD","JOBHUNT"],["The job search makes me so sad","SAD","JOBHUNT"],["弟弟找工作不顺利，我好难过","SAD",null],["I feel lost","LOST",null],
     ["没拿到offer","SAD","REJECTED"],["收到了拒信","SAD","REJECTED"],["I got rejected from my dream job","SAD","REJECTED"],["I didn't get the job","SAD","REJECTED"],["面试没过","SAD","FAILED"],["考砸了","SAD","FAILED"],["I failed my midterm","SAD","FAILED"],["我们分手了","SAD","BREAKUP"],["和妈妈吵架了","SAD","FIGHT"],["和男朋友吵架了，气死我了","ANGRY","FIGHT"],["爷爷去世了","SAD","LOSS"],["想家了","SAD","HOME"],["今天好难过","SAD",null]];
 const NOT_HEAVY = [  "明天开学，好期待", "唉，今天又下雨了", "昨天上学路上看到一只猫", "明天不用上学", "唉，明天不用上课也没事做", "女儿明天要上学了，唉", "唉声叹气的一集电视", "back to school sale today",
 "今天吃了一碗面","今天天气好气温也舒服","生气勃勃的春天","我不紧张","一点都不难过","考试结束了，不紧张了","昨天很紧张，今天终于松了一口气","时间紧张但是做完了","妈妈很担心我","看了一部很伤心的电影","他分手了","还没收到offer","如果没拿到offer怎么办","感动哭了","和她和好了","I'm not nervous","I lost my keys","no longer angry","今天去上课了","没有吵架","不知道吃什么","我没生气","she is worried about her exam","开心哭了","今天和朋友一起吃饭，他生日","没过多久雨就停了","今天面试了一家公司","邻居吵架了","听到爸妈吵架","没收到工作邮件","这部电影让人好难过"];
@@ -263,6 +281,11 @@ test("nervous, angry, lost or hurt under a light mood: company at once, and a qu
     assert.deepEqual([reply.text, reply.low, reply.joy], [now, true, false], text);
     assert.deepEqual(await waitingFollowUp(f.prisma, { ownerId: "alice", now: new Date("2026-12-29T04:00:00Z") }), { eventId: "e", question: next }, text);
   }
+});
+
+test("a no may come from a person as well as a company: her words fit both", () => {
+  assert.equal(heavyMoment("表白被拒绝了", "QUIET_BLOOM").about, "REJECTED");
+  for (const locale of ["en", "zh-Hans"]) assert.doesNotMatch(PRESET_HEAVY[locale].about.REJECTED[0], /名额|岗位|投|准备|places|openings|prepared/i);
 });
 
 test("every written reply keeps her rules in both languages, and every thing she can name has one", () => {
