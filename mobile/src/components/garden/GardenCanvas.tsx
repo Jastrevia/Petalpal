@@ -26,13 +26,14 @@ export default function GardenCanvas({ active: _active, covered: _covered, loadS
     const id = canvas.current?.getNativeId();
     if (id === undefined) return;
     installFrameGate(id);
-    if (Platform.OS === 'android') { configureGardenRootRelease(canvasRoot(), collectGardenMemory); ownGardenCanvas(id); }
+    configureGardenRootRelease(canvasRoot(), collectGardenMemory);
+    ownGardenCanvas(id);
     return removeFrameGate;
   }, [canvas]);
   // A layout effect: its cleanup runs before the native view is removed, a plain effect's after.
   useLayoutEffect(() => {
     const id = canvas.current?.getNativeId();
-    if (id === undefined || Platform.OS !== 'android') return;
+    if (id === undefined) return;
     return () => closeGardenCanvas(id);
   }, [canvas]);
   useEffect(keepGardenMemoryLevel, []);

@@ -117,7 +117,7 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
     };
     return () => {
       alive = false;
-      const images = Platform.OS === 'android' ? gardenImagesIn(container.root) : null;
+      const images = Platform.OS !== 'web' ? gardenImagesIn(container.root) : null;
       void root.unmount();
       if (images) releaseGardenImages(images);
     };

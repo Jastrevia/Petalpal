@@ -40,12 +40,12 @@ export function removeFrameGate() {
     uiGlobal().__skiaFrameGate = { hold: id => closed[id] === true, ticks: () => true, drop() {}, touch() {}, moved() {}, rest() {} };
   })();
 }
-// Android: a closed canvas's view keeps the last picture it painted, and with it every texture of that Garden, until Java
+// A closed canvas's view keeps the last picture it painted, and with it every texture of that Garden, until Java
 // happens to collect the view. Java sees a tiny object and is in no hurry: each Garden rebuilt (the Refresh button, a
 // sign-in, a friend's Garden) added 250 to 500 MB on a Kirin 990, 3.3 GB after six. An empty picture, sent while the canvas
 // can still be reached by its number, before React removes the view, says that it is closing; no later frame is painted.
-// Our patch to Skia (RNSkAndroidView.h) then lets go of the last picture on the thread that paints, and empties Skia's
-// cache of what it drew.
+// Our patch to Skia (RNSkAndroidView.h, RNSkAppleView.h) then lets go of the last picture on the thread that paints, and empties Skia's
+// cache of what it drew. (iOS lets go of the view by itself, but not of that cache.)
 type ViewApi = { setJsiProperty(id: number, name: string, value: unknown): void };
 export function closeGardenCanvas(id: number) {
   const views = (globalThis as unknown as { SkiaViewApi: ViewApi }).SkiaViewApi;
@@ -64,7 +64,7 @@ export function noteGardenMotion() { 'worklet'; uiGlobal().__skiaFrameGate?.move
 /** From the UI thread: how much the Garden behind the opening storybook may do. */
 export function restGarden(rest: GardenRest) { 'worklet'; uiGlobal().__skiaFrameGate?.rest(rest); }
 
-// Android: what the Garden throws away while it runs (each frame's values, and the whole drawing list whenever an
+// What the Garden throws away while it runs (each frame's values, and the whole drawing list whenever an
 // animal changes what it is doing) holds native memory that Hermes counts too low, so it put off clearing it: in four
 // minutes the painting thread's own heap went from 8 to 120 MB on a Kirin 990. Asking for a collection now and then
 // keeps it at 5 to 20. It takes that thread about 10 ms, inside one resting frame, and never happens under a finger.
@@ -73,7 +73,6 @@ const collect = () => { 'worklet'; (globalThis as unknown as { gc?: () => void }
 // What a closed Garden drew is held by its drawing list until both threads have collected.
 export function collectGardenMemory() { collect(); runOnUI(collect)(); }
 export function keepGardenMemoryLevel() {
-  if (Platform.OS !== 'android') return () => {};
   const timer = globalThis.setInterval(() => {
     if (touching) return;
     collectGardenMemory();

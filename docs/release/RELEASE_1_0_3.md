@@ -124,3 +124,13 @@ New in 1.0.3: Garden > Activities > Class timetable can remind the user when a c
 - 课程表 → 提醒：打开后系统才问权限；设一节几分钟后结束的课，锁屏，等通知。
 - 拒绝权限后，课程表其他功能照常。
 - 喝茶：拖材料、倒水、音乐盒；静音时没有声音。
+- 内存（iPhone、iPad）：花园停着 10 分钟、点 6 次刷新、开关喝茶 3 次，内存不能一直涨。
+
+## iPhone 和 iPad 的内存（2026-12-30）
+
+- 量到的：iPad Pro 11（第 4 代，1.0.3 测试版 b9bb96ff）刚开 1.93 GB，后来 3.05 GB；Mac 上的 1.0.2 开了三天半，
+  6.4 GB，其中 4 GB 是 214,637 张没放掉的小贴图。
+- 原因：安卓上修过的几处内存问题，当时只在安卓上打开：移动动物脚下的模糊阴影、关掉花园时清空 Skia 的缓存、定时回收。
+- 改法：现在 iPhone 和 iPad 也一样（`SoftSprite.tsx`、`GardenCanvas.tsx`、`gardenNativeFrames.ts` 和 Skia 补丁）；
+  iOS 提醒内存不足时，也清空缓存。画面不变。
+- 原生部分要新的安装包才有；JS 部分可以随 OTA 更新。**还没在真机上验证。**
