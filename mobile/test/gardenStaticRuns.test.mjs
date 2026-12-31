@@ -117,3 +117,40 @@ test('a pinch scales the snapshot only while it fills the screen, and every spot
   assert.equal(snapshotStandsIn(near, tight, { x: 180 - 1080 * .7, y: 400 - 800 * .7, zoom: .7 }, width, height), null, 'zooming out past its edge draws the layers');
   assert.equal(snapshotStillBest(snapshotReachAt(taken, reach, camera), reach), false, 'at rest a sharp one is taken');
 });
+
+test('a moving camera asks for the next snapshot before the one held runs out', () => {
+  const { planSnapshotReach, snapshotReachAt, snapshotRunsOut, snapshotStandsIn } = load('../gardenStaticRuns');
+  const bounds = { x: 0, y: -309, width: 2400, height: 2119 };
+  for (const [width, height] of [[834, 1194], [1194, 834], [393, 852], [375, 667]]) {
+    const least = Math.max(width / bounds.width, height / bounds.height);
+    // The camera that keeps this place of the Garden in the middle, held inside the Garden as the app does.
+    const at = (zoom, worldX, worldY) => ({ zoom,
+      x: Math.max(width - (bounds.x + bounds.width) * zoom, Math.min(-bounds.x * zoom, width / 2 - worldX * zoom)),
+      y: Math.max(height - (bounds.y + bounds.height) * zoom, Math.min(-bounds.y * zoom, height / 2 - worldY * zoom)) });
+    const walk = cameras => {
+      let camera = cameras[0], held = camera, reach = planSnapshotReach(camera, width, height, bounds, 2.5), taken = 0, bare = 0;
+      assert.equal(snapshotRunsOut(held, reach, camera, width, height, bounds), false, 'a new one never asks for another');
+      for (const next of cameras) {
+        const going = next.zoom === camera.zoom ? { x: next.x - camera.x, y: next.y - camera.y } : null;
+        camera = next;
+        if (!snapshotReachAt(held, reach, camera) && !snapshotStandsIn(held, reach, camera, width, height)) bare++;
+        // The app may be a few frames late: four runs take turns.
+        else if (snapshotRunsOut(held, reach, camera, width, height, bounds, going)) { held = camera; reach = planSnapshotReach(camera, width, height, bounds, 2.5, going); taken++; }
+      }
+      return { taken, bare };
+    };
+    // Two seconds of pinching from the widest view to the closest and back, 60 frames a second.
+    const zooms = Array.from({ length: 121 }, (_, i) => least * 3 ** (i / 120));
+    const inward = zooms.map(zoom => at(zoom, 1300, 900)), pinch = walk([...inward, ...inward.toReversed()]);
+    assert.equal(pinch.bare, 0, `${width}x${height}: never without a snapshot`);
+    assert.ok(pinch.taken <= 20, `${width}x${height}: ${pinch.taken} snapshots in 242 frames`);
+    // At the widest view one snapshot holds the whole Garden: a drag there takes none.
+    const drag = zoom => walk(Array.from({ length: 121 }, (_, i) => at(zoom, 300 + i * 15, 900)));
+    const wide = drag(least), close = drag(least * 2);
+    if (bounds.width * bounds.height * least ** 2 <= 2.5 * width * height) assert.deepEqual(wide, { taken: 0, bare: 0 });
+    assert.equal(close.bare, 0); assert.ok(close.taken <= 9, `${close.taken} snapshots in a drag across the Garden`);
+    // There and back again, along both axes at once.
+    const path = Array.from({ length: 121 }, (_, i) => at(least * 2, 300 + i * 15, 200 + i * 10));
+    assert.equal(walk([...path, ...path.toReversed()]).bare, 0);
+  }
+});

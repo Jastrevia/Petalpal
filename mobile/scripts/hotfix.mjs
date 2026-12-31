@@ -2,6 +2,7 @@
 //
 //   npm run hotfix -- "Fix the tarot share button"               people on the version in app.json
 //   npm run hotfix -- --for 1.0.2 "Fix the tarot share button"   people still on 1.0.2 (release-config.cjs says which may)
+//   npm run hotfix -- --test "Smoother drag"                      only the team's own test build (EAS profile ios-test)
 //
 // The update is bundled here, so it must carry the production settings, never this machine's .env files:
 // it loads the EAS "production" environment and runs the same production-only check as a store build
@@ -19,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 const { updateVersion } = createRequire(import.meta.url)('../release-config.cjs');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const words = process.argv.slice(2);
+const channel = words[0] === '--test' ? (words.shift(), 'ios-test') : 'production';
 const target = words[0] === '--for' ? words.splice(0, 2)[1] : null;
 if (target !== null) updateVersion(target); // stops here for a version that cannot take it
 const message = words.join(' ').trim();
@@ -40,7 +42,7 @@ if (target) env.PETALPAL_UPDATE_FOR = target;
 for (const key of Object.keys(env)) if (key.startsWith('EXPO_PUBLIC_')) delete env[key];
 const run = (args) => spawnSync('npx', ['-y', 'eas-cli@27.9.0', ...args], { cwd: root, env, stdio: 'inherit' });
 try {
-  const result = run(['update', '--channel', 'production', '--environment', 'production', '--message', message, '--non-interactive']);
+  const result = run(['update', '--channel', channel, '--environment', 'production', '--message', message, '--non-interactive']);
   if (result.status !== 0) process.exit(result.status ?? 1);
   if (process.env.SENTRY_AUTH_TOKEN) {
     // Readable stack traces for this update in Sentry (needs SENTRY_ORG and SENTRY_PROJECT too).

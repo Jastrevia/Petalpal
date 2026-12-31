@@ -5,7 +5,7 @@ import { PixelRatio, Platform } from 'react-native';
 import { useDerivedValue, useFrameCallback, useSharedValue, type DerivedValue } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 import { LandImages } from './LandLayer';
-import { planSnapshotReach, sameCamera, SETTLE_MS, SNAPSHOT_SCREENS, snapshotReachAt, snapshotStandsIn, snapshotStillBest, type GardenCamera, type SnapshotReach } from './gardenStaticRuns';
+import { planSnapshotReach, sameCamera, SETTLE_MS, SNAPSHOT_SCREENS, snapshotReachAt, snapshotRunsOut, snapshotStandsIn, snapshotStillBest, type GardenCamera, type SnapshotReach } from './gardenStaticRuns';
 import { gardenImagesIn, releaseGardenImages } from './rendering/gardenImageRelease';
 import { GARDEN_WORLD_BOUNDS } from './rendering/gardenWorldBounds';
 
@@ -15,10 +15,10 @@ import { GARDEN_WORLD_BOUNDS } from './rendering/gardenWorldBounds';
 // Android phones are often longer than iPhones: at 20:9 the whole Garden is 2.52 screens at its widest view, and a snapshot
 // that falls just short is taken again after every drag.
 const SCREENS = Platform.OS === 'android' ? 2.7 : SNAPSHOT_SCREENS;
-// On Android a pinch scales the snapshot (snapshotStandsIn): drawing every layer anew held a Kirin 990 to about 36 frames
-// a second. An iPhone keeps up and draws them.
-const SCALES = Platform.OS === 'android';
-type Snapshot = { picture: SkPicture; smooth: SkPicture | null; image: SkImage; camera: GardenCamera; reach: SnapshotReach };
+// A pinch scales the snapshot (snapshotStandsIn): drawing every layer anew held a Kirin 990 to about 36 frames a second, and an
+// iPad Pro to 34. On iPhone and iPad the next snapshot is also taken while the camera still moves, before this one runs out.
+const RENEWS = Platform.OS === 'ios', RENEW_EVERY_MS = 30;
+type Snapshot = { picture: SkPicture; smooth: SkPicture; image: SkImage; camera: GardenCamera; reach: SnapshotReach };
 type Props = { cameraTransform: DerivedValue<Transforms3d>; width: number; height: number; order: number; children: ReactNode };
 const cameraOf = (transform: Transforms3d): GardenCamera => {
   'worklet';
@@ -46,7 +46,7 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
     const held = snapshot.value;
     if (!held || stale.value) return null;
     const camera = cameraOf(cameraTransform.value);
-    return snapshotReachAt(held.camera, held.reach, camera) || (SCALES && snapshotStandsIn(held.camera, held.reach, camera, width, height)) ? held : null;
+    return snapshotReachAt(held.camera, held.reach, camera) || snapshotStandsIn(held.camera, held.reach, camera, width, height) ? held : null;
   });
   const transform = useDerivedValue<Transforms3d>(() => {
     const held = showing.value;
@@ -61,7 +61,7 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
   const picture = useDerivedValue<SkPicture>(() => {
     const held = showing.value;
     if (!held) return world.value ?? empty;
-    return held.smooth && cameraOf(cameraTransform.value).zoom !== held.camera.zoom ? held.smooth : held.picture;
+    return cameraOf(cameraTransform.value).zoom !== held.camera.zoom ? held.smooth : held.picture;
   });
 
   // Only a whole device pixel maps one to one; otherwise these layers simply stay live.
@@ -71,14 +71,24 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
       stale.value = false;
       const dropped = snapshot.value;
       snapshot.value = null;
-      if (dropped) requestAnimationFrame(() => requestAnimationFrame(() => { dropped.picture.dispose(); dropped.smooth?.dispose(); dropped.image.dispose(); }));
+      if (dropped) requestAnimationFrame(() => requestAnimationFrame(() => { dropped.picture.dispose(); dropped.smooth.dispose(); dropped.image.dispose(); }));
     }
     if (!exact) return;
     const camera = cameraOf(cameraTransform.value);
-    if (!sameCamera(still.value, camera)) { still.value = camera; since.value = frame.timestamp; return; }
+    const held = snapshot.value;
+    let going: { x: number; y: number } | null = null;
+    if (!sameCamera(still.value, camera)) {
+      const before = still.value;
+      if (before && before.zoom === camera.zoom) going = { x: camera.x - before.x, y: camera.y - before.y };
+      still.value = camera; since.value = frame.timestamp;
+      if (!RENEWS || (held && !snapshotRunsOut(held.camera, held.reach, camera, width, height, GARDEN_WORLD_BOUNDS, going))) return;
+      // Every other frame at most, one run each time: the frame between is only pasted.
+      const turn = globalThis as unknown as { __gardenRenewedAt?: number };
+      if (frame.timestamp - (turn.__gardenRenewedAt ?? 0) < RENEW_EVERY_MS) return;
+      turn.__gardenRenewedAt = frame.timestamp;
     // One run per frame: each waits its turn, so taking them never adds up.
-    if (frame.timestamp - since.value < SETTLE_MS + order * 50) return;
-    const held = snapshot.value, reach = planSnapshotReach(camera, width, height, GARDEN_WORLD_BOUNDS, SCREENS);
+    } else if (frame.timestamp - since.value < SETTLE_MS + order * 50) return;
+    const reach = planSnapshotReach(camera, width, height, GARDEN_WORLD_BOUNDS, SCREENS, going);
     // A drag that stayed on the snapshot usually leaves it as good as a new one: then nothing is drawn at all.
     if (held && snapshotStillBest(snapshotReachAt(held.camera, held.reach, camera), reach)) return;
     const spanX = width + reach.left + reach.right, spanY = height + reach.top + reach.bottom;
@@ -103,10 +113,10 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
       return picture;
     };
     const old = snapshot.value;
-    snapshot.value = { picture: paste(FilterMode.Nearest), smooth: SCALES ? paste(FilterMode.Linear) : null, image, camera, reach };
+    snapshot.value = { picture: paste(FilterMode.Nearest), smooth: paste(FilterMode.Linear), image, camera, reach };
     // A frame being painted may still name the old one: let the next ones replace it first. Hermes
     // would otherwise keep the pixels until some later collection.
-    if (old) requestAnimationFrame(() => requestAnimationFrame(() => { old.picture.dispose(); old.smooth?.dispose(); old.image.dispose(); }));
+    if (old) requestAnimationFrame(() => requestAnimationFrame(() => { old.picture.dispose(); old.smooth.dispose(); old.image.dispose(); }));
   });
   useEffect(() => {
     const container = (root as unknown as { container: { root: Parameters<typeof gardenImagesIn>[0]; redraw(): void } }).container, redraw = container.redraw;
@@ -129,7 +139,7 @@ function SnapshotRun({ cameraTransform, width, height, order, children }: Props)
       'worklet';
       const last = snapshot.value;
       snapshot.value = null;
-      if (last) requestAnimationFrame(() => requestAnimationFrame(() => { last.picture.dispose(); last.smooth?.dispose(); last.image.dispose(); }));
+      if (last) requestAnimationFrame(() => requestAnimationFrame(() => { last.picture.dispose(); last.smooth.dispose(); last.image.dispose(); }));
     });
   }, [snapshot]);
   useEffect(() => { void root.render(<LandImages.Provider value={landImages}>{children}</LandImages.Provider>); }, [root, landImages, children]);

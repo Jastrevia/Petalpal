@@ -29,8 +29,10 @@ export type SnapshotReach = { left: number; right: number; top: number; bottom: 
 // there ever draws these layers again. Zoomed in, the same budget is shared out around the screen.
 export const SNAPSHOT_SCREENS = 2.5;
 // `camera` is the scene's own transform (its zoom is the full scale), `bounds` the Garden in world units.
+// `going`: which way a drag is moving the camera; most of the reach then goes to the edge it is heading for.
+const AHEAD = 0.85;
 export function planSnapshotReach(camera: GardenCamera, width: number, height: number,
-  bounds: { x: number; y: number; width: number; height: number }, screens: number): SnapshotReach {
+  bounds: { x: number; y: number; width: number; height: number }, screens: number, going?: { x: number; y: number } | null): SnapshotReach {
   'worklet';
   // One point more than the camera can travel, so rounding never leaves the last point uncovered.
   const want = (travel: number) => Math.ceil(Math.max(0, travel)) + 1;
@@ -44,11 +46,12 @@ export function planSnapshotReach(camera: GardenCamera, width: number, height: n
     extraY = Math.max(0, Math.min(top + bottom, Math.floor(area / (width + extraX) - height)));
   }
   // Each side takes its half, and what one side cannot use goes to the other.
-  const share = (first: number, second: number, extra: number) => {
-    const other = Math.min(second, extra - Math.min(first, Math.floor(extra / 2)));
+  const share = (first: number, second: number, extra: number, way: number) => {
+    const part = way > 0 ? AHEAD : way < 0 ? 1 - AHEAD : 0.5;
+    const other = Math.min(second, extra - Math.min(first, Math.floor(extra * part)));
     return { first: Math.min(first, extra - other), second: other };
   };
-  const x = share(left, right, extraX), y = share(top, bottom, extraY);
+  const x = share(left, right, extraX, going?.x ?? 0), y = share(top, bottom, extraY, going?.y ?? 0);
   return { left: x.first, right: x.second, top: y.first, bottom: y.second };
 }
 // What is left of a snapshot's reach once the camera has slid to `camera`; null when it no longer covers the screen.
@@ -75,6 +78,26 @@ export function snapshotStandsIn(taken: GardenCamera, reach: SnapshotReach, came
 export function snapshotStillBest(left: SnapshotReach | null, plan: SnapshotReach) {
   'worklet';
   return !!left && left.left >= plan.left - 1 && left.right >= plan.right - 1 && left.top >= plan.top - 1 && left.bottom >= plan.bottom - 1;
+}
+
+// While the camera moves: true when the snapshot held will soon stop filling the screen, or is already well away from its own
+// zoom, so the next one is worth taking now. Waiting until it ran out drew every layer anew in each frame of a long pinch:
+// 32 ms of graphics time a frame on an iPad Pro (M2), 34 frames a second, against 5 ms with a snapshot.
+const SOON_ENLARGED = 1.2, SOON_REDUCED = 0.75, SOON_OUT = 0.1;
+export function snapshotRunsOut(taken: GardenCamera, reach: SnapshotReach, camera: GardenCamera, width: number, height: number,
+  bounds: { x: number; y: number; width: number; height: number }, going?: { x: number; y: number } | null) {
+  'worklet';
+  const scale = camera.zoom / taken.zoom;
+  if (scale > SOON_ENLARGED || scale < SOON_REDUCED) return true;
+  const x = camera.x - taken.x * scale, y = camera.y - taken.y * scale;
+  // What the snapshot still covers past each edge, against how far the camera can still go there. A drag needs only the edge
+  // it is heading for.
+  const short = (left: number, travel: number, side: number, way: number) => way >= 0 && left < Math.min(travel, side * SOON_OUT) - 1;
+  const goingX = going?.x ?? 0, goingY = going?.y ?? 0;
+  return short(reach.left * scale - x, -bounds.x * camera.zoom - camera.x, width, goingX)
+    || short(x + (width + reach.right) * scale - width, camera.x - (width - (bounds.x + bounds.width) * camera.zoom), width, -goingX)
+    || short(reach.top * scale - y, -bounds.y * camera.zoom - camera.y, height, goingY)
+    || short(y + (height + reach.bottom) * scale - height, camera.y - (height - (bounds.y + bounds.height) * camera.zoom), height, -goingY);
 }
 
 export function createStaticRunHost<Picture>() {

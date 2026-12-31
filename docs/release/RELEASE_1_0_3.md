@@ -133,4 +133,12 @@ New in 1.0.3: Garden > Activities > Class timetable can remind the user when a c
 - 原因：安卓上修过的几处内存问题，当时只在安卓上打开：移动动物脚下的模糊阴影、关掉花园时清空 Skia 的缓存、定时回收。
 - 改法：现在 iPhone 和 iPad 也一样（`SoftSprite.tsx`、`GardenCanvas.tsx`、`gardenNativeFrames.ts` 和 Skia 补丁）；
   iOS 提醒内存不足时，也清空缓存。画面不变。
-- 原生部分要新的安装包才有；JS 部分可以随 OTA 更新。**还没在真机上验证。**
+- 原生部分要新的安装包才有；JS 部分可以随 OTA 更新。iPad 上量过（2da886e5）：停着稳定在 1.4 GB 左右，
+  刷新花园 5 次后是 1.5 到 1.6 GB，不再一直涨。
+
+## iPhone 和 iPad 拖动、缩放花园（2026-12-30）
+
+- 量到的（iPad Pro 11 第 4 代）：停着每帧显卡 5 毫秒，拖动和缩放时 32 毫秒，每秒只有 34 帧。
+- 原因：缩放时不用存好的底图，每帧全部重画。
+- 改法：和安卓、网页一样，缩放时先用底图；快不够用时提前换新的（`snapshotRunsOut`），手停下就是最清晰的。
+- 只改了 JS。先发给测试包：`npm run hotfix -- --test "说明"`。**还没在 iPad 上量过。**
