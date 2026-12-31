@@ -261,8 +261,10 @@ export function useEventJournal(onGardenChanged?: () => void) {
   const flowersLeft = today?.limit == null ? null : today.remaining;
   // The day's Events used up: as many as the day's flowers (2, VIP 3; lib/flower-quota.js).
   const eventsDone = eventLimitHit || today?.events?.remaining === 0;
+  // Fewer than that still exist, yet none may be written: deleted ones count too (2 rewrites a day).
+  const rewritesDone = eventsDone && today?.events?.remaining === 0 && today.events.written < today.events.limit;
   const eventLimit = today?.events?.limit ?? today?.limit ?? 2;
-  return { flowers: currentFlowers, flowersToday: today, flowersLeft, eventsDone, eventLimit, content, setContent, mood, setMood, result, busy, loading,
+  return { flowers: currentFlowers, flowersToday: today, flowersLeft, eventsDone, rewritesDone, eventLimit, content, setContent, mood, setMood, result, busy, loading,
     error, pollError, analysisTimedOut, aiProcessingOn, refresh, saveEvent, refreshEventStatus, placeFlower, reset,
     draftPrompt, draftBusy, continueDraft, discardDraft };
 }

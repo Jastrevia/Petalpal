@@ -396,8 +396,13 @@ of [test/back/weekly-short.test.js](test/back/weekly-short.test.js).
 - **Daily Event limit** (same switch; [lib/flower-quota.js](lib/flower-quota.js)): as many Events per
   `Event.localDate` as the owner's daily flowers, 2 (VIP 3) (owner's decision 2026-12-21; was 4). The
   next is refused with 429 `DAILY_EVENT_LIMIT` before anything is written; an idempotent replay is
-  never counted. Journals are not limited. **VERIFIED:** `as many Events a day as Flowers` in
-  [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js).
+  never counted. Journals are not limited. Deleting an Event gives its place back at most
+  `EVENT_REWRITE_LIMIT` = 2 times a day (owner's decision 2026-12-31): existing plus deleted Events of
+  a `localDate` stay within the limit + 2. A deletion within 48 hours of `Event.occurredAt` is kept as
+  an `EVENT_DELETED` AuditEvent holding the owner and that `localDate` only. **VERIFIED:** `as many
+  Events a day as Flowers` in
+  [test/back/haiku-event-emotion.test.js](test/back/haiku-event-emotion.test.js) and
+  [test/back/event-rewrite-limit.test.js](test/back/event-rewrite-limit.test.js).
 - **Flower land = month** ([lib/flower-placement.js](lib/flower-placement.js)): Garden lands 1–12
   are the months. `POST /users/:userId/flowers/:flowerId/placement` accepts only the land of the
   flower's month: `Event.localDate`, else `DailyCheckIn.localDate`, else `Flower.createdAt` in

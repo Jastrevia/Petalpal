@@ -3494,3 +3494,9 @@ New gateway action `EVENT_REPLY` (Haiku 5.5), off unless `AI_EVENT_REPLY_MODEL=c
 Events with words of danger (the app's own rule, kept identical by test) are never sent for a reply; the app shows its help page. If the model signals danger, its words are discarded and the same page is shown. `EventReply` keeps `source`/`concern` for that Event only, readable by the owner alone, never exported or notified, and deleted with the Event or account.
 
 The disclosure text, consent prompt, Me page and privacy page name the new use; the disclosure version is unchanged (same data, processors and switch), an owner decision to confirm before turning the model on. Tests: `test/back/event-reply.test.js` (synthetic PGlite and injected fetch only).
+
+## 2026-12-31 — Deleting an Event no longer resets the daily Event limit (local, not pushed or deployed)
+
+The daily Event limit counted only Events that still existed, so writing and deleting in turn had the AI read without end, up to the per-user AI allowances, and could use up the budget all users share. `lib/flower-quota.js` `eventQuotaToday` now also counts the day's deleted Events: at most the limit plus 2 rewrites (4 a day, VIP 5). Both `POST /events` and `GET /api/flowers/today` use it.
+
+`DELETE /events/:eventId` writes one `EVENT_DELETED` AuditEvent in the same transaction, only for an Event of the last 48 hours: the owner id and the local date, never the Event's id, text or mood. No migration. Existing AI call and cost limits are unchanged. Tests: `test/back/event-rewrite-limit.test.js` (synthetic data only).
