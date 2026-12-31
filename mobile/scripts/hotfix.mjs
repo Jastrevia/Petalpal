@@ -35,14 +35,19 @@ if (patched.error || patched.status !== 0) {
   process.exit(1);
 }
 const cache = mkdtempSync(path.join(tmpdir(), 'petalpal-hotfix-'));
-const env = { ...process.env, TMPDIR: cache, PETALPAL_STORE_BUILD: '1' };
+const env = { ...process.env, TMPDIR: cache, PETALPAL_UPDATE_MESSAGE: message };
 delete env.PETALPAL_UPDATE_FOR;
 if (target) env.PETALPAL_UPDATE_FOR = target;
 // Local settings must not leak into a store update.
 for (const key of Object.keys(env)) if (key.startsWith('EXPO_PUBLIC_')) delete env[key];
-const run = (args) => spawnSync('npx', ['-y', 'eas-cli@27.9.0', ...args], { cwd: root, env, stdio: 'inherit' });
+// `eas update` reads app.config.js before it has fetched the "production" environment, and the store check there then finds
+// nothing and stops (2026-12-30: no hotfix could be sent). So the environment comes first, and the check is asked for inside it.
+// The message travels as a variable: no quote or $ in it can become part of the command.
+delete env.PETALPAL_STORE_BUILD;
+const eas = 'npx -y eas-cli@27.9.0';
+const update = `PETALPAL_STORE_BUILD=1 ${eas} update --channel ${channel} --environment production ${channel === 'production' ? '' : '--platform ios '}--message "$PETALPAL_UPDATE_MESSAGE" --non-interactive`;
 try {
-  const result = run(['update', '--channel', channel, '--environment', 'production', '--message', message, '--non-interactive']);
+  const result = spawnSync('npx', ['-y', 'eas-cli@27.9.0', 'env:exec', 'production', update, '--non-interactive'], { cwd: root, env, stdio: 'inherit' });
   if (result.status !== 0) process.exit(result.status ?? 1);
   if (process.env.SENTRY_AUTH_TOKEN) {
     // Readable stack traces for this update in Sentry (needs SENTRY_ORG and SENTRY_PROJECT too).

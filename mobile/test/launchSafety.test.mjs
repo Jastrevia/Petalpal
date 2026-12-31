@@ -72,15 +72,16 @@ test('store builds take OTA hotfixes on the production channel, keyed to the app
 
 test('a hotfix always ships with the production settings and the production-only check', () => {
   const script = read('scripts/hotfix.mjs');
-  assert.match(script, /'--channel', channel, '--environment', 'production'/);
-  assert.match(script, /PETALPAL_STORE_BUILD: '1'/);
+  assert.match(script, /update --channel \$\{channel\} --environment production /);
+  assert.match(script, /^delete env\.PETALPAL_STORE_BUILD;$/m, 'the settings are fetched before they are checked');
+  assert.match(script, /'env:exec', 'production', update,/); assert.match(script, /^const update = `PETALPAL_STORE_BUILD=1 /m);
+  assert.match(script, /--message "\$PETALPAL_UPDATE_MESSAGE"/, 'the message is never part of the command');
   assert.match(script, /startsWith\('EXPO_PUBLIC_'\)\) delete env\[key\]/);
 });
 
 test('a hotfix goes to the store apps, or with --test only to the team\'s own test build', () => {
   const script = read('scripts/hotfix.mjs');
   assert.match(script, /^const channel = words\[0\] === '--test' \? \(words\.shift\(\), 'ios-test'\) : 'production';$/m);
-  assert.match(script, /run\(\['update', '--channel', channel, '--environment', 'production',/);
 });
 
 test('a hotfix can also go to people still on 1.0.2, never to an unknown version, and never changes what a build is called', () => {
