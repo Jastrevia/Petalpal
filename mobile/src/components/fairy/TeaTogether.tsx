@@ -19,6 +19,7 @@ import { useMusicBox } from './useMusicBox';
 import { useTeaNight } from './useTeaNight';
 import { TEAS_A_DAY, useTeaDay } from '../../services/teaDay';
 
+const BOOK = require('@/assets/activities/tea/book.webp');
 const COPY = {
   en: { title: 'Tea with {fairy}', start: 'What would you like today? Take anything from the cabinet and drop it in the pot.', startNight: 'The moon is on the lake. What shall we make tonight? Take anything from the cabinet.', more: 'That smells lovely. Something else, or shall we pour the hot water?', enough: 'The pot is full. Pour the hot water from the little green kettle.', early: 'Put something in the pot first.', half: 'A little more water.',
     moreIced: 'A cold one! Something else, or shall we pour the water?', enoughIced: 'The pot is full. Pour the water from the little green kettle.', onlyIce: 'Only ice so far. Add something you like.',
@@ -162,8 +163,9 @@ export function TeaTogether({ onClose }: { onClose: () => void }) {
         {last && !resting && phase === 'fill' && !last.found ? <Text style={styles.bond}>{early ? copy.early : copy.again}</Text> : null}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={copy.leave} onPress={onClose} style={[styles.close, { top: insets.top + 12, right: insets.right + 12 }]}><Text style={styles.closeText}>×</Text></Pressable>
-      {known ? <Pressable testID="tea-book-open" accessibilityRole="button" accessibilityLabel={`${copy.book} ${known.length} / ${TEA_RECIPES.length}`} onPress={() => setBookOpen(true)} style={[styles.close, styles.book, { top: insets.top + 64, right: insets.right + 12 }]}>
-        <Text style={styles.bookText}>{copy.book}</Text><Text style={styles.bookCount}>{known.length}/{TEA_RECIPES.length}</Text></Pressable> : null}
+      {known ? <Pressable testID="tea-book-open" accessibilityRole="button" accessibilityLabel={`${copy.book} ${known.length} / ${TEA_RECIPES.length}`} onPress={() => setBookOpen(true)} style={({ pressed }) => [styles.book, { top: insets.top + 62, right: insets.right + 4 }, pressed ? styles.bookPressed : null]}>
+        <Image source={BOOK} accessible={false} style={styles.bookPicture} />
+        <Text style={styles.bookText}>{copy.book} <Text style={styles.bookCount}>{known.length}/{TEA_RECIPES.length}</Text></Text></Pressable> : null}
       {bookOpen && known ? <TeaRecipeBook made={known} locale={locale} onClose={() => setBookOpen(false)} /> : null}
     </GestureHandlerRootView>
   </Modal>;
@@ -182,9 +184,11 @@ const styles = StyleSheet.create({
   result: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   resultText: { flexShrink: 1 },
   found: { fontFamily: 'serif', fontSize: 14, lineHeight: 20, color: '#8A6420' },
-  book: { width: 54, height: 48, marginRight: -5, borderRadius: 16 },
-  bookText: { fontFamily: 'serif', fontSize: 14, lineHeight: 18, color: '#163F45' },
-  bookCount: { fontSize: 11.5, lineHeight: 15, color: '#5B7064' },
+  book: { position: 'absolute', alignItems: 'center', minWidth: 84 },
+  bookPressed: { transform: [{ scale: .97 }] },
+  bookPicture: { width: 76, height: 66 },
+  bookText: { marginTop: -5, paddingHorizontal: 9, paddingVertical: 2, borderRadius: 12, overflow: 'hidden', backgroundColor: '#FFF9ECF0', borderWidth: 1, borderColor: '#CBB17C', fontFamily: 'serif', fontSize: 13.5, lineHeight: 18, color: '#163F45' },
+  bookCount: { fontSize: 11.5, color: '#5B7064' },
   close: { position: 'absolute', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF9ECF0', borderWidth: 1, borderColor: '#CBB17C' },
   closeText: { fontSize: 22, lineHeight: 26, color: '#163F45' },
 });

@@ -618,7 +618,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
   const foxGarden = enableFairyWalk && !readOnly;
   // The Year of the Goat lamb the owner let out: in their own Garden only.
   const { session } = useAuth();
-  const gardenLamb = useGardenLamb(foxGarden ? session?.user.id : undefined, worldActive);
+  const { lamb: gardenLamb, mates: gardenLambMates } = useGardenLamb(foxGarden ? session?.user.id : undefined, worldActive);
   const { reason: foxToday, date: foxDate } = useSilktailReason(foxGarden && worldActive, true);
   // The dogs asleep in their house (DogsAsleepCard), opened by a tap on it while they are in.
   const [dogsAsleep, setDogsAsleep] = useState(false);
@@ -1903,7 +1903,7 @@ function GardenSceneContent({ enableFairyWalk = false, initialPreviewMode = true
                 set (static-front pass) still draw above her. */}
             {!monthlySigns.editing && <MonthlySignLayer placements={monthlySigns.placements} />}
             <GardenProfile name="Flower foreground" enabled={perf.Flowers}><PlantedFlowerLayer depthPass={showLandmarks ? 'foreground' : 'all'} useMonthlyGrowth={useMonthlyGrowth} /></GardenProfile>
-            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsNight || dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} lamb={gardenLamb} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
+            {showLandmarks && <GardenCritters clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} pets={gardenPets} shelter={dogsNight || dogsShelterIn(weather.state)} fox={foxGarden ? foxToday : null} lamb={gardenLamb} lambMates={gardenLambMates} onFoxArrive={onFoxArrive} loadStore={loadStore} />}
             {/* In rain or snow the bluebird and the butterfly keep under cover. */}
             {showLandmarks && !weatherSheltering && <Bluebird clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}
             {showLandmarks && !weatherSheltering && <Butterfly clock={surfaceFlow.seconds} active={worldActive && activeMode === 'normal'} />}

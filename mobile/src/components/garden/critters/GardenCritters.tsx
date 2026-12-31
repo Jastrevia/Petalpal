@@ -10,11 +10,11 @@ import { onBirdFlight, residents } from './gardenResidents';
 import { ACTION_FPS, actionSeconds, MALTESE_ACTIONS, malteseLookOf, malteseLookOfOutfit, MATCHING_FRAME, PUPPY_ACTIONS, PUPPY_LOOKS, puppyLookOf, type ActionFrames, type MalteseLook, type OwnCell, type PetActions, type PuppyAction, type PuppyLook } from './puppyLooks';
 import { distance, route, safeSegment, WALK_NETWORK, type Point } from '../fairy/walkNetwork';
 import type { LambId } from '@/services/yearLambs';
-import { LAMB_CELL, LAMB_LOOKS } from './lambLooks';
+import { BUTT_SHIFT, LAMB_CELL, LAMB_LOOKS } from './lambLooks';
 import SheetFrame from '../SheetFrame';
 import SoftSprite from '../rendering/SoftSprite';
 import {
-  BUTT_FPS, BUTT_FRAMES, LAMB_REST_FRAMES, lambPause, planLambVisit, pokeLamb, wholeStrides, AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, sitDown, visitDistance, visitPose, walkableEdges,
+  BUTT_FPS, BUTT_FRAMES, planSpar, LAMB_TAIL, SPAR_CHANCE, SPAR_EACH, nextAct, planLambPlay, lambPlaySpot, mayPlay, LAMB_PLAY_CHANCE, closestApproach, trimEnd, LAMB_REST_FRAMES, lambPause, planLambVisit, pokeLamb, wholeStrides, AWAY_SECONDS, burstLength, CRITTER_IDS, RESIDENT, planFoxArrival, CHASE_CHANCE, RHYTHMS, APART, asideFrom, breakOff, clearOf, CRITTERS, FOLLOW_NEAR, holdVisit, isRunning, leadSpell, pickLeader, planFollow, planFriendVisit, planPlay, planScene, PLAY_CHANCE, PLAY_NEAR, SCENE_SPECS, sceneHold, sceneShown, type PairLeader, type Scene, type SceneKind, leaveVisit, releaseVisit, nextGap, planChase, planNextLeg, planVisit, sitDown, visitDistance, visitPose, walkableEdges,
   type CritterId, type Lawns, type Visit, FADE_SECONDS, MALTESE_RUN_SPEED, pathLength, RISE_SECONDS, RUN_SPEED, travelSeconds, underClip,
 } from './critterVisits';
 import { dogHouse, doorSpot } from '../dogHouseState';
@@ -39,7 +39,7 @@ export type { MalteseLook } from './puppyLooks';
 type Frames = { columns: number; count: number; ground: number; loop: number; fps?: number;
   arrive?: { source: number; count: number };
   rest?: { source: number; count: number; rise: number; always?: boolean; cell?: OwnCell; stands?: boolean };
-  butt?: { source: number; count: number; fps: number };
+  butt?: { source: number; count: number; fps: number; shift: number };
   run?: { source: number; columns: number; count: number; loop: number;
     // A run in bigger cells than the walk's (a gallop stretches past them): their size, and where
     // their top left lies in the walk's cell, in walk-cell pixels.
@@ -128,7 +128,7 @@ const MALTESE_LOOKS: Record<MalteseLook, Frames & { source: number }> = {
 };
 const lambFrames = Object.fromEntries((Object.keys(LAMB_LOOKS) as LambId[]).map(id => [id, { columns: LAMB_CELL.columns, count: LAMB_CELL.walk, ground: LAMB_CELL.ground,
   loop: LAMB_LOOKS[id].loop, rest: { source: LAMB_LOOKS[id].rest, count: LAMB_REST_FRAMES, rise: 0, stands: true },
-  butt: { source: LAMB_LOOKS[id].butt, count: BUTT_FRAMES, fps: BUTT_FPS } } satisfies Frames])) as Record<LambId, Frames>;
+  butt: { source: LAMB_LOOKS[id].butt, count: BUTT_FRAMES, fps: BUTT_FPS, shift: BUTT_SHIFT } } satisfies Frames])) as Record<LambId, Frames>;
 const ART: Record<CritterId, { source: number; frames?: Frames; w: number; h: number }> = {
   butterfly: { source: require('@/assets/garden/critters/butterfly.webp'), w: 448, h: 367 },
   // The bluebird flies in painted frames: a few wingbeats of a generated flying clip.
@@ -210,7 +210,7 @@ function goHome(visit: Visit, now: number): Visit {
   const rising = Boolean(visit.sits) && now < visit.start + visit.lead;
   const lead = rising ? RISE_SECONDS : 0.15;
   return { ...visit, path, start: now, lead, fadeIn: false, walked: visit.walked + visitDistance(visit, now), homing: 'going',
-    held: false, action: undefined, sits: false, rising, chase: id === 'puppy', running: id === 'maltese', play: false, following: false,
+    held: false, acts: undefined, action: undefined, sits: false, rising, chase: id === 'puppy', running: id === 'maltese', play: false, following: false,
     inScene: undefined, lawn: undefined, speed, rhythm: RUNNING_HOME, duration: lead + pathLength(path) / speed };
 }
 // Rain over: each comes out of the door (fading in there) and strolls to the nearest path point.
@@ -225,10 +225,11 @@ function comeOut(key: number, id: 'puppy' | 'maltese', now: number): Visit {
 
 // The Silktail Fox comes a few seconds after the Garden opens on its days (`fox`, silktailDays.ts).
 const FOX_DELAY_MS = 6000;
-const LAMB_DELAY_MS = 1500;
+const LAMB_DELAY_MS = 1500, NO_MATES: readonly LambId[] = [];
 const NO_LOAD_STORE: GardenLoadStore = { publishLandsLoaded() {}, publishWater() {}, reportFailure() {}, publishWarmed() {}, publishUncovered() {}, subscribe: () => () => {}, getState: () => ({ landsLoaded: 1, landsTotal: 1, water: 'ready', failures: [], warmed: true, uncovered: true }) };
-export default memo(function GardenCritters({ clock, active, pets, shelter = false, fox = null, onFoxArrive, loadStore, lamb = null }: { clock: SharedValue<number>; active: boolean; pets?: MutableRefObject<GardenPetsHandle | null>; shelter?: boolean;
-  lamb?: LambId | null; fox?: FoxReason | null; onFoxArrive?: (reason: FoxReason) => void; loadStore?: GardenLoadStore }) {
+export default memo(function GardenCritters({ clock, active, pets, shelter = false, fox = null, onFoxArrive, loadStore, lamb = null, lambMates = NO_MATES }: { clock: SharedValue<number>; active: boolean; pets?: MutableRefObject<GardenPetsHandle | null>; shelter?: boolean;
+  // `lambMates`: the owner's other lambs, one of whom sometimes comes to play with the one out here (planSpar).
+  lamb?: LambId | null; lambMates?: readonly LambId[]; fox?: FoxReason | null; onFoxArrive?: (reason: FoxReason) => void; loadStore?: GardenLoadStore }) {
   const [visits, setVisits] = useState<Visit[]>([]);
   const keyRef = useRef(0);
   const visitsRef = useRef(visits); visitsRef.current = visits;
@@ -265,16 +266,20 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
   // The lamb its owner lets out (`lamb`): it turns up a moment after the Garden opens; another one chosen, or none, and the one
   // here fades out where it is. (Checked when the timer fires, like the fox: AWAY_SECONDS empties the Garden first.)
   const lambRef = useRef(lamb); lambRef.current = lamb;
+  const matesRef = useRef(lambMates); matesRef.current = lambMates;
+  // Its first walk ends in a game, if anyone is there to play: whoever opens the Garden sees one soon.
+  const playSoon = useRef(true);
   useEffect(() => {
     if (!active) return;
     const now = clock.value;
-    if (visitsRef.current.some(v => v.id === 'lamb' && v.coat !== lamb && !v.leaving)) {
-      visitsRef.current = visitsRef.current.map(v => (v.id === 'lamb' && v.coat !== lamb && !v.leaving ? leaveVisit(v, now) : v)); setVisits(visitsRef.current);
+    const other = (v: Visit) => v.id === 'lamb' && !v.leaving && (v.mate ? !lamb || v.coat === lamb : v.coat !== lamb);
+    if (visitsRef.current.some(other)) {
+      visitsRef.current = visitsRef.current.map(v => (other(v) ? leaveVisit(v, now) : v)); setVisits(visitsRef.current);
     }
     if (!lamb) return;
     const timer = setTimeout(() => {
       const coat = lambRef.current;
-      if (!coat || visitsRef.current.some(v => v.id === 'lamb' && !v.leaving)) return;
+      if (!coat || visitsRef.current.some(v => v.id === 'lamb' && !v.mate && !v.leaving)) return;
       const others = visitsRef.current.map(v => { const pose = visitPose(v, clock.value); return { x: pose.x, y: pose.y }; });
       const visit = planLambVisit({ key: ++keyRef.current, coat, now: clock.value, network: WALK_NETWORK, edges: EDGES, random: Math.random, others });
       if (!visit) return;
@@ -439,7 +444,7 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
         // leading and its walk ends close to the puppy.
         const maltese = current.find(v => v.id === 'maltese' && !v.leaving), puppy = current.find(v => v.id === 'puppy' && !v.leaving);
         let game: ReturnType<typeof planPlay> = null, staged: ReturnType<typeof planScene> = null;
-        const busy = (v: Visit) => v.held || v.chase || v.play || (v.inScene && now < v.inScene.end);
+        const busy = (v: Visit) => v.held || v.acts || v.chase || v.play || (v.inScene && now < v.inScene.end);
         if (__DEV__ && maltese && puppy && now >= maltese.start + maltese.duration && forcePlay.current) {
           const m = visitPose(maltese, maltese.start + maltese.duration), p = visitPose(puppy, now);
           lastTry.current = { check: true, busyM: !!busy(maltese), busyP: !!busy(puppy), gap: Math.round(Math.hypot(m.x - p.x, m.y - p.y)) };
@@ -485,10 +490,17 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
           if (s.scene.kind === 'hug') setHearts(all => [...all.filter(h => h.start + 3 > now), { key: ++keyRef.current, x: s.scene.x + s.scene.dir * 32, y: s.scene.y, start: s.scene.start + 2.2 }]);
           return current.map(v => (v.key === s.maltese.key ? s.maltese : v.key === s.puppy.key ? s.puppy : v));
         }
-        return current.flatMap(original => {
+        // The dogs a lamb has just gone to play with, and what they do meanwhile.
+        const claimed = new Map<number, Visit>();
+        const after = current.flatMap(original => {
         let visit = original;
         if (now < visit.start + visit.duration) return [visit];
         if (visit.leaving) return [];
+        // Playing with a lamb: the next part of it. Over: each goes on with its day, the visiting lamb fades out where it came from.
+        const played = nextAct(visit, now);
+        if (played) return [played];
+        if (visit.mate) return [leaveVisit(visit, now)];
+        if (visit.acts) visit = { ...visit, acts: undefined, butt: undefined, butts: undefined };
         // Home at the door: sit down there facing it and wait for the other.
         if (visit.homing === 'going') return [{ ...sitDown(visit, now, HOLD_AT_DOOR), homing: 'arrived' as const }];
         if (visit.homing === 'arrived') return [visit];
@@ -516,10 +528,50 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
         // Leading the pair: a walk that does not go through the other one.
         const mate = friend ? visitPose(friend, now) : null;
         const next = mate ? clearOf([plan(), plan(), plan(), plan(), plan(), plan()], { x: mate.x, y: mate.y }) : plan();
-        // The lamb lies down, head-butts or stands first; its walk keeps clear of the dogs.
+        // The lamb lies down, head-butts or stands first; its walk keeps clear of the dogs. Or a friend comes to play.
         if (visit.id === 'lamb') {
           const dog = current.find(v => (v.id === 'puppy' || v.id === 'maltese') && !v.leaving), at = dog && visitPose(dog, now);
           const walk = at ? clearOf([plan(), plan(), plan(), plan()], { x: at.x, y: at.y }) : next;
+          const coats = matesRef.current.filter(id => id !== visit.coat), first = playSoon.current;
+          const coat = (id: LambId) => ({ id, loop: LAMB_LOOKS[id].loop, reach: LAMB_LOOKS[id].reach }), me = coat(visit.coat as LambId);
+          const heartsAt = (spot: Point, start: number) => { const key = ++keyRef.current; setHearts(all => [...all.filter(h => h.start + 3 > now), { key, x: spot.x, y: spot.y, start }]); };
+          const clear = (a: Point, b: Point) => safeSegment(a, b, isGardenGroundBlocked);
+          const near = (kept: (v: Visit) => boolean) => current.filter(v => v !== original && !v.leaving && kept(v) && CRITTERS[v.id].kind === 'walker').map(v => visitPose(v, now));
+          if (walk && coats.length && !shelterRef.current && (first || Math.random() < SPAR_CHANCE)) {
+            const spar = planSpar({ visit, walk, now, me, other: coat(coats[Math.floor(Math.random() * coats.length)]), key: ++keyRef.current, clear, others: near(() => true) });
+            if (spar) {
+              playSoon.current = false;
+              // Small hearts where their foreheads met, once the last butt is over.
+              heartsAt(spar.meet, spar.hits[spar.hits.length - 1] + 0.7);
+              return [spar.lamb, spar.mate];
+            }
+          }
+          // Or it goes to one of the dogs, if that one is free and not far.
+          if (!shelterRef.current && !lookPending.current && (first || Math.random() < LAMB_PLAY_CHANCE)) {
+            const from = visitPose(visit, visit.start + visit.duration), here = { x: from.x, y: from.y };
+            for (const friendly of current.filter(v => (v.id === 'puppy' || v.id === 'maltese') && !claimed.has(v.key) && mayPlay(v, now)).sort(() => Math.random() - 0.5)) {
+              // It turns to the side the lamb comes from; else the lamb goes round to its other side.
+              const stands = visitPose(friendly, now), toward = here.x >= stands.x ? 1 : -1;
+              for (const side of [toward, -toward] as (1 | -1)[]) {
+                const { spot } = lambPlaySpot(friendly, now, me.reach, side);
+                if (!clear({ x: stands.x, y: stands.y }, { x: spot.x + side * LAMB_TAIL, y: spot.y }) || near(v => v !== friendly).some(o => distance(o, spot) < LAMB_ROOM)) continue;
+                const others = near(v => v !== friendly), approach = wayTo(here, spot, [stands, ...others]), goal = Math.random() < 0.6 ? dashGoal(spot, stands, Math.random) : null;
+                if (!approach) continue;
+                const play = planLambPlay({ visit, dog: friendly, now, me, approach, skip: goal ? pathTo(spot, goal) : null, side });
+                if (!play) continue;
+                playSoon.current = false; claimed.set(friendly.key, play.dog);
+                heartsAt(play.at, play.ends);
+                return [play.lamb];
+              }
+            }
+            // None near enough: it strolls toward the nearest one, and looks again where that walk ends.
+            const far = current.filter(v => (v.id === 'puppy' || v.id === 'maltese') && !v.leaving).map(v => visitPose(v, now)).sort((a, b) => distance(a, here) - distance(b, here))[0];
+            const toward = walk && far ? pathTo(here, far) : null, length = toward ? pathLength(toward) - LAMB_STOPS_SHORT : 0;
+            if (walk && toward && length > 80) {
+              const path = trimEnd(toward, pathLength(toward) - Math.min(LAMB_STROLL, length));
+              return [wholeStrides({ ...walk, path, lead: 0.6, duration: 0.6 + travelSeconds(pathLength(path) / walk.speed, walk.rhythm) }, LAMB_LOOKS[visit.coat as LambId].loop)];
+            }
+          }
           if (walk) return [lambPause(wholeStrides(walk, LAMB_LOOKS[visit.coat as LambId].loop), Math.random, shelterRef.current)];
         }
         if (next) return [{ ...next, following: false, play: false, running: false }];
@@ -529,17 +581,19 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
           .sort((a, b) => Math.hypot(a.x - here.x, a.y - here.y) - Math.hypot(b.x - here.x, b.y - here.y))[0];
         if (!node) return [visit];
         const spec = CRITTERS[visit.id], lead = visit.chase ? between2(3, 6) : 0.6;
-        return [{ ...visit, path: [here, node], start: now, lead, duration: lead + Math.hypot(node.x - here.x, node.y - here.y) / spec.speed,
+        const back: Visit = { ...visit, path: [here, node], start: now, lead, duration: lead + Math.hypot(node.x - here.x, node.y - here.y) / spec.speed,
           speed: spec.speed, rhythm: RHYTHMS_OF(visit.id), fadeIn: false, walked: visit.walked + visitDistance(visit, visit.start + visit.duration),
-          sits: Boolean(visit.chase), rising: false, chase: false, play: false, running: false, following: false }];
+          sits: Boolean(visit.chase), rising: false, chase: false, play: false, running: false, following: false };
+        return [visit.id === 'lamb' ? wholeStrides(back, LAMB_LOOKS[visit.coat as LambId].loop) : back];
         });
+        return claimed.size ? after.map(v => claimed.get(v.key) ?? v) : after;
       });
     }, 150);
     // The bluebird takes off: about half the time the puppy runs after it.
     chase.current = (to: Point) => {
       const now = clock.value, goal = belowPerch(to);
       setVisits(current => current.map(visit => {
-        if (visit.id !== 'puppy' || visit.homing || visit.leaving || visit.held || lookPending.current || visit.fadeIn && now < visit.start + visit.lead) return visit;
+        if (visit.id !== 'puppy' || visit.homing || visit.leaving || visit.held || visit.acts || lookPending.current || visit.fadeIn && now < visit.start + visit.lead) return visit;
         const pose = visitPose(visit, now);
         return planChase({ visit, now, path: route({ x: pose.x, y: pose.y }, goal, isGardenGroundBlocked) }) ?? visit;
       }));
@@ -570,13 +624,13 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
         return null;
       },
       poke: (point, slop) => {
-        const now = clock.value, visit = visitsRef.current.find(v => v.id === 'lamb' && !v.leaving);
+        const now = clock.value, visit = visitsRef.current.find(v => v.id === 'lamb' && !v.mate && !v.leaving);
         if (!visit) return false;
         const pose = visitPose(visit, now), size = CRITTERS.lamb.size;
         if (pose.opacity < 1 || Math.abs(point.x - pose.x) > size * 0.38 + slop || point.y < pose.y - size * 0.68 - slop || point.y > pose.y + size * 0.08 + slop) return false;
         const poke = pokeLamb(visit, now), poked = poke && wholeStrides(poke, LAMB_LOOKS[visit.coat as LambId].loop);
         if (poked) {
-          update('lamb', () => poked);
+          update('lamb', v => (v === visit ? poked : v));
           setHearts(all => [...all.filter(h => h.start + 3 > now), { key: ++keyRef.current, x: pose.x, y: pose.y, start: reducedRef.current ? now + 0.2 : poked.start + poked.butt! + 1.6 }]);
         }
         return true;
@@ -635,9 +689,12 @@ export default memo(function GardenCritters({ clock, active, pets, shelter = fal
         visitsRef.current = [...visitsRef.current.filter(v => v.id !== 'silktail'), visit]; setVisits(visitsRef.current);
         return visit.path[0];
       },
-      // The lamb: head-butts or lies down now.
-      lamb: (does: 'butt' | 'lie' = 'butt') => {
-        visitsRef.current = visitsRef.current.map(v => (v.id !== 'lamb' ? v : does === 'butt' ? pokeLamb(v, clock.value) ?? v : sitDown(v, clock.value, 15))); setVisits(visitsRef.current);
+      // The lamb: head-butts, lies down or plays with a friend now.
+      lamb: (does: 'butt' | 'lie' | 'play' = 'butt') => {
+        // `play`: its walk ends here, and a friend comes (with two lambs or more).
+        if (does === 'play') { const now = clock.value; playSoon.current = true;
+          visitsRef.current = visitsRef.current.map(v => (v.id !== 'lamb' || v.acts ? v : { ...v, sits: false, butt: undefined, duration: Math.max(0, now - v.start) })); setVisits(visitsRef.current); return; }
+        visitsRef.current = visitsRef.current.map(v => (v.id !== 'lamb' || v.mate ? v : does === 'butt' ? pokeLamb(v, clock.value) ?? v : sitDown(v, clock.value, 15))); setVisits(visitsRef.current);
       },
       spawn: (id: CritterId) => {
         if (id === 'maltese') {
@@ -791,8 +848,11 @@ export function useWalkerCells(visit: Visit, clock: SharedValue<number>, frames:
   }, [visit, frames, reduced]);
   // The lamb's head-butt, `butt` seconds into its lead (with motion reduced it just stands there).
   const buttFrame = useDerivedValue(() => {
-    const butt = frames.butt, e = clock.value - visit.start - (visit.butt ?? 0);
-    return !butt || visit.butt === undefined || reduced || e < 0 || e >= butt.count / butt.fps || e + visit.butt >= visit.lead ? -1 : Math.floor(e * butt.fps);
+    const butt = frames.butt, since = clock.value - visit.start - (visit.butt ?? 0);
+    // One after the other when two lambs play.
+    const turn = visit.butts ? Math.floor(since / SPAR_EACH) : 0, e = since - turn * SPAR_EACH;
+    if (turn >= (visit.butts ?? 1)) return -1;
+    return !butt || visit.butt === undefined || reduced || e < 0 || e >= butt.count / butt.fps || since + visit.butt >= visit.lead ? -1 : Math.floor(e * butt.fps);
   }, [visit, frames, reduced]);
   const restFrame = useDerivedValue(() => {
     const rest = frames.rest, e = clock.value - visit.start;
@@ -847,13 +907,15 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
     return [{ translateX: pose.x }, { translateY: pose.y }, { scaleX: (pose.dx < 0 ? -1 : 1) * scale }, { scaleY: scale },
       { translateX: -w / 2 }, { translateY: -frames.ground }];
   }, [visit, scale, w, frames]);
-  const { running, frame, arriveFrame, restFrame, buttFrame, actionShown } = useWalkerCells(visit, clock, frames, { phase, reduced: !!reduced, actions });
+  const restSheet = useGardenArt(frames.rest?.source ?? null), buttSheet = useGardenArt(frames.butt?.source ?? null);
+  // A lamb that has just come plays only the clips that are in: until then it stands in its walk, never gone for a moment.
+  const waits = Boolean(frames.rest?.stands && (!restSheet || !buttSheet));
+  const ready = useMemo(() => (waits ? { ...frames, rest: restSheet ? frames.rest : undefined, butt: buttSheet ? frames.butt : undefined } : frames), [waits, frames, restSheet, buttSheet]);
+  const { running, frame, arriveFrame, restFrame, buttFrame, actionShown } = useWalkerCells(visit, clock, ready, { phase, reduced: !!reduced, actions });
   const runSheet = useGardenArt(frames.run?.source ?? null);
   // Resting between legs (with a rest sheet): settling down, sitting, then getting up again; or,
   // getting up only (`rising`, before a chase).
-  const restSheet = useGardenArt(frames.rest?.source ?? null);
   const arriveSheet = useGardenArt(frames.arrive?.source ?? null);
-  const buttSheet = useGardenArt(frames.butt?.source ?? null);
   const loaded = (!frames.run || !!runSheet) && (!frames.rest || !!restSheet) && (!frames.arrive || !!arriveSheet);
   useEffect(() => { if (loaded) onReady?.(); }, [loaded, onReady]);
   const walkOpacity = useDerivedValue(() => (restFrame.value < 0 && arriveFrame.value < 0 && buttFrame.value < 0 ? 1 : 0), [restFrame, arriveFrame, buttFrame]);
@@ -877,7 +939,8 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
         <RadialGradient c={vec(0, -spec.size * 0.38)} r={spec.size * 0.75} colors={['rgba(255, 241, 208, 0.62)', 'rgba(255, 226, 214, 0.22)', 'rgba(255, 226, 214, 0)']} />
       </Circle>
     </Group> : null}
-    {fade ? null : <Group transform={shadow} opacity={shadowOpacity}>
+    {/* (The lambs cast none: the owner found the oval under them false, 2026-12-30.) */}
+    {fade || visit.id === 'lamb' ? null : <Group transform={shadow} opacity={shadowOpacity}>
       <SoftSprite name={`shadow ${spec.size}`} x={-spec.size * 0.4 - 10} y={-spec.size * 0.06 - 10} width={spec.size * 0.8 + 20} height={spec.size * 0.12 + 20}>
         <Oval x={-spec.size * 0.4} y={-spec.size * 0.06} width={spec.size * 0.8} height={spec.size * 0.12} color="rgba(30, 44, 26, 0.22)">
           <BlurMask blur={3} style="normal" />
@@ -891,7 +954,7 @@ function FrameWalker({ visit, clock, sheet, frames, w, h, phase = 0, fade, onRea
         : <SheetFrame sheet={sheet} frame={frame} columns={frames.columns} count={frames.count} w={w} h={h} />}</Group>
       {restSheet && frames.rest ? <Group opacity={restOpacity}><InCell cell={frames.rest.cell} w={w} h={h}
         draw={(cw, ch) => <SheetFrame sheet={restSheet} frame={restCell} columns={frames.columns} count={frames.rest!.count} w={cw} h={ch} />} /></Group> : null}
-      {buttSheet && frames.butt ? <Group opacity={buttOpacity}><SheetFrame sheet={buttSheet} frame={buttCell} columns={frames.columns} count={frames.butt.count} w={w} h={h} /></Group> : null}
+      {buttSheet && frames.butt ? <Group opacity={buttOpacity} transform={[{ translateX: frames.butt.shift }]}><SheetFrame sheet={buttSheet} frame={buttCell} columns={frames.columns} count={frames.butt.count} w={w} h={h} /></Group> : null}
       {arriveSheet && frames.arrive && visit.arrive ? <Group opacity={arriveOpacity}><SheetFrame sheet={arriveSheet} frame={arriveCell} columns={frames.columns} count={frames.arrive.count} w={w} h={h} /></Group> : null}
       {actions ? (['eat', 'pat'] as const).map(kind => <ActionClip key={kind} kind={kind} spec={actions[kind]} visit={visit} clock={clock} shown={actionShown} w={w} ground={frames.ground} />) : null}
     </Group>
@@ -911,6 +974,26 @@ function pathTo(from: Point, to: Point): Point[] | null {
   for (const n of steps) {
     const rest = route(n, to, isGardenGroundBlocked);
     if (rest) return [from, ...rest];
+  }
+  return null;
+}
+
+// A lamb's way to its place in front of a dog, never through the ones standing about: straight there, else round them, passing
+// above or below.
+const LAMB_ROOM = 46, LAMB_STROLL = 420, LAMB_STOPS_SHORT = 150;
+function wayTo(from: Point, to: Point, around: readonly Point[]): Point[] | null {
+  const free = (path: Point[] | null) => (path && around.every(o => closestApproach(path, o) >= LAMB_ROOM) ? path : null);
+  // (A route ends on the paths' own line, nearest to where it goes: the last steps go straight there.)
+  const way = (a: Point, b: Point) => {
+    const path = pathTo(a, b), last = path?.[path.length - 1];
+    return !path || !last ? null : distance(last, b) < 0.01 ? path : safeSegment(last, b, isGardenGroundBlocked) ? [...path, b] : null;
+  };
+  const straight = free(way(from, to));
+  if (straight) return straight;
+  for (const o of around) for (const dy of [-64, 64]) {
+    const by = { x: o.x, y: o.y + dy }, first = way(from, by), rest = way(by, to);
+    const round = first && rest ? free([...first, ...rest.slice(1)]) : null;
+    if (round) return round;
   }
   return null;
 }

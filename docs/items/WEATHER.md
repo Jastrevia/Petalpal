@@ -36,6 +36,11 @@ tier is non-commercial only.
   until it clears; a tap on the house then shows them asleep ([DogsAsleepCard.tsx](../../mobile/src/components/garden/DogsAsleepCard.tsx)).
 - Needs a new native build (`expo-location`). Until the owner setup below is done every Garden stays clear.
 
+- **First question (1.0.3, 2026-12-30):** where the server says `available: true` (`WEATHER_USER_AGENT` is set) and the weather is
+  off, the one-time AI question ([AiConsentPrompt.tsx](../../mobile/src/components/features/AiConsentPrompt.tsx)) also offers the
+  weather, on its own line: both, only the AI, or not now. The phone still asks about location itself; turned down, the weather
+  stays off and the AI on. Whoever has already answered the AI question is not asked again.
+
 ## API
 
 | Route | Body | Returns |

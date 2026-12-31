@@ -13,7 +13,7 @@ test("published policies are final: owners, contact, adult audience, no draft ma
     assert.match(html, /^<!doctype html>/i, name);
     assert.match(html, /Xingran Ma and Jinyin Cao/, name);
     assert.match(html, /contact@jastrevia\.com/, name);
-    assert.match(html, name === "account-deletion" ? /Effective December 2[16], 2026/ : /Effective December 26, 2026/, name);
+    assert.match(html, name === "privacy" ? /Effective December 30, 2026/ : /Effective December 26, 2026/, name);
     // The app is in the stores: no page may call it a beta (App Review 2.2).
     assert.doesNotMatch(html, /\bbeta\b|内测/i, name);
     assert.doesNotMatch(html, /\[(?:OWNER|LEGAL|APPROVED|VERIFY)|draft|not been published|<script/i, name);

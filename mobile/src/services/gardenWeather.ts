@@ -6,12 +6,13 @@ import { WEATHER_STATES, type GardenWeather, type GardenWeatherState } from '../
 // GET /api/weather, a friend's (on a visit) from GET /users/:id/weather, never their place. Off until
 // the owner turns it on (Me → Garden weather, which sends an approximate position once); off, not
 // configured on the server, or no answer: clear.
-export type WeatherAnswer = { enabled: boolean; state: GardenWeatherState; windy: boolean; source?: string; attribution: string | null };
+// `available`: the server has the live sky set up (a server from before this says nothing: not offered).
+export type WeatherAnswer = { enabled: boolean; available: boolean; state: GardenWeatherState; windy: boolean; source?: string; attribution: string | null };
 export const WEATHER_CREDIT = 'Weather data: MET Norway (CC BY 4.0)';
 
 function clean(answer: Partial<WeatherAnswer> | null | undefined): WeatherAnswer {
   const state = WEATHER_STATES.includes(answer?.state as GardenWeatherState) ? answer!.state! : 'CLEAR';
-  return { enabled: answer?.enabled === true, state, windy: answer?.windy === true, source: answer?.source, attribution: answer?.attribution ?? null };
+  return { enabled: answer?.enabled === true, available: answer?.available === true, state, windy: answer?.windy === true, source: answer?.source, attribution: answer?.attribution ?? null };
 }
 
 export async function loadWeather(friendId?: string): Promise<WeatherAnswer | null> {

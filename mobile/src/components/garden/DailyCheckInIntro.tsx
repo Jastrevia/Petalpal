@@ -47,11 +47,13 @@ export function DailyCheckInIntro() {
   const welcomeActive = useWelcomeActive();
   const [petal, setPetal] = useState<PetalToday | null>(null), [ringOpen, setRingOpen] = useState(false);
   const pendingCard = useRef<{ time: string | null; streak: number; keepsake?: string } | null>(null);
+  const leaving = useRef(false);
   const showCard = (next: { time: string | null; streak: number; keepsake?: string }) => {
+    // (A Garden left open past midnight shows a second day's card.)
+    leaving.current = false; progress.setValue(0);
     setCard(next);
     Animated.timing(progress, { toValue: 1, duration: 420, easing: Easing.out(Easing.back(1.4)), useNativeDriver: Platform.OS !== 'web' }).start();
   };
-  const leaving = useRef(false);
   const afterKeepsake = (today: PetalToday | null) => {
     if (today && !today.drawn) { setRingOpen(true); return; }
     if (pendingCard.current) showCard(pendingCard.current);
@@ -79,24 +81,30 @@ export function DailyCheckInIntro() {
   // no two of them ever cover each other (Avatar System V1.0, popup order).
   const hold = useRef<(() => void) | null>(null);
   const settle = () => { hold.current?.(); hold.current = null; };
-  useEffect(() => settle, []);
+  const here = useRef(true), begun = useRef('');
+  useEffect(() => { here.current = true; return () => { here.current = false; settle(); }; }, []);
   useEffect(() => {
     if (isGardenLoading) return;
-    let active = true;
+    // Once a day while the Garden is open. (It may load again meanwhile, e.g. after the first avatar: a second run used to find today
+    // already shown and let the next cards go, right under today's own.)
+    const today = calendarDateKey(new Date());
+    if (begun.current === today) return;
+    begun.current = today;
     hold.current ??= holdBondCelebration();
+    const nothing = (again = false) => { if (again) begun.current = ''; settle(); };
     (async () => {
       await new Promise(resolve => setTimeout(resolve, 700));
-      if (!active) return;
+      if (!here.current) return;
       const dayKey = calendarDateKey(new Date());
-      if ((await AsyncStorage.getItem(SHOWN_KEY).catch(() => null)) === dayKey) { settle(); return; }
+      if ((await AsyncStorage.getItem(SHOWN_KEY).catch(() => null)) === dayKey) { nothing(); return; }
       const summary = await loadClosenessSummary().catch(() => null);
-      if (!summary) { settle(); return; }
-      if (!active) return;
+      if (!summary) { nothing(true); return; }
+      if (!here.current) return;
       let streak = summary.checkIn.streak, at: string | null = null, earned: CheckInResult | null = null;
       if (!summary.checkIn.checkedInToday) {
         const result = await checkInWithFairy().catch(() => null);
-        if (!result) { settle(); return; }
-        if (!active) return;
+        if (!result) { nothing(true); return; }
+        if (!here.current) return;
         streak = result.checkIn?.streak ?? streak + 1;
         if (result.created && result.keepsakes?.length) earned = result;
         at = new Date().toISOString();
@@ -106,12 +114,12 @@ export function DailyCheckInIntro() {
         if (saved?.day === dayKey) at = saved.at;
       }
       await AsyncStorage.setItem(SHOWN_KEY, dayKey).catch(() => undefined);
-      if (!active) return;
+      if (!here.current) return;
       const time = at ? new Date(at).toLocaleTimeString(locale === 'zh-Hans' ? 'zh-CN' : 'en', { hour: 'numeric', minute: '2-digit' }) : null;
       const today = await loadPetalToday().catch(() => null);
-      if (!active) return;
+      if (!here.current) return;
       const avatars = await loadAvatarCollection().catch(() => null);
-      if (!active) return;
+      if (!here.current) return;
       const welcomeWaiting = isWelcomeActive() || signUpGiftPending() || Boolean(avatars?.welcome.needed);
       setPetal(today);
       pendingCard.current = { time, streak, keepsake: earned?.keepsakes[0].id };
@@ -123,7 +131,6 @@ export function DailyCheckInIntro() {
         else afterKeepsake(today);
       }
     })();
-    return () => { active = false; };
   }, [locale, progress, isGardenLoading]);
 
   const leave = () => {

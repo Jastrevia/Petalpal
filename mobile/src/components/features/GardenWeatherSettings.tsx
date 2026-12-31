@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Switch, Text, View } from 'react-native';
-import * as Location from 'expo-location';
 import { usePanelTheme } from './PanelTheme';
 import { useAuth } from '../../services/auth';
 import { loadWeather, saveWeatherLocation, WEATHER_CREDIT } from '../../services/gardenWeather';
+import { turnOnWeather } from '../../services/weatherLocation';
 import { useAppLocale } from '../../services/locale';
 import { FEATURE_COLORS as colors, FeatureActionButton, FeatureSection, ui } from './FeatureUI';
 
 // Me → Garden weather (docs/items/WEATHER.md): off until the owner turns it on. Turning it on asks
-// for location permission (approximate is enough), reads one rough position (expo-location's
-// lowest accuracy, about 3 km) and sends it once; the server keeps only a ~11 km grid point.
+// for location permission and sends one rough position (services/weatherLocation.ts); the server keeps only a ~11 km grid point.
 // Turning it off makes the server forget it. The Garden then rains, snows or clears with the sky
 // where they are, and the dogs go home to their house in rain, storms and snow.
 const COPY = {
@@ -52,16 +51,9 @@ export function GardenWeatherSettings() {
     setBusy(true); setError(''); setDenied(false);
     try {
       if (!on) { const answer = await saveWeatherLocation(null); if (live.current) setEnabled(answer.enabled); return; }
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) { if (live.current) setDenied(true); return; }
-      const position = await Location.getLastKnownPositionAsync({ maxAge: 60 * 60 * 1000 })
-        // A phone may never answer (indoors, or without Google's services): then it is a failure to try again, not a wait without end.
-        ?? await Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest }),
-          new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('No position')), 20000); })]);
-      // Rounded here too, so not even the request carries more than a rough place.
-      const round = (value: number) => Math.round(value * 10) / 10;
-      const answer = await saveWeatherLocation({ lat: round(position.coords.latitude), lon: round(position.coords.longitude) });
-      if (live.current) setEnabled(answer.enabled);
+      const answer = await turnOnWeather();
+      if (!live.current) return;
+      if (answer === 'denied') setDenied(true); else setEnabled(answer);
     } catch {
       if (live.current) setError(copy.failed);
     } finally {

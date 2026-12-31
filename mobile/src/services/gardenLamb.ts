@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LAMB_IDS, useYearLambs, type LambId, type YearLambs } from './yearLambs';
 
 // Which Year of the Goat lamb is out in the Garden: the one its owner chose on the lamb's card, else the lamb that came last.
@@ -37,8 +37,12 @@ export function useGardenLambChoice(owner: string | undefined) {
   const choose = useCallback((choice: LambId | 'none') => { if (owner) chooseGardenLamb(owner, choice); }, [owner]);
   return { choice: owner && read?.owner === owner ? read.choice : undefined, choose };
 }
-/** The lamb out in the owner's Garden now, or null; asks the server for the lambs whenever the Garden becomes `active`. */
-export function useGardenLamb(owner: string | undefined, active: boolean): LambId | null {
+/** The lamb out in the owner's Garden now, or null, and the owner's other lambs (one of whom sometimes comes to play with it);
+ * asks the server for the lambs whenever the Garden becomes `active`. */
+export function useGardenLamb(owner: string | undefined, active: boolean): { lamb: LambId | null; mates: readonly LambId[] } {
   const { state } = useYearLambs(Boolean(owner) && active), { choice } = useGardenLambChoice(owner);
-  return choice === undefined ? null : gardenLamb(state?.lambs, choice);
+  return useMemo(() => {
+    const lamb = choice === undefined ? null : gardenLamb(state?.lambs, choice);
+    return { lamb, mates: lamb ? (state?.lambs ?? []).map(l => l.id).filter(id => id !== lamb) : [] };
+  }, [state, choice]);
 }

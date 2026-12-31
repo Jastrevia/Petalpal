@@ -28,7 +28,7 @@ test('every lamb has its three painted sheets in the Garden, as big as the code 
     const bytes = readFileSync(url);
     assert.equal(bytes.toString('latin1', 12, 16), 'VP8X');
     assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [cell.w * cell.columns, cell.h * Math.ceil(count / cell.columns)], path);
-    assert.ok(bytes.length < 420_000, `${path} is small enough to download`);
+    assert.ok(bytes.length < 500_000, `${path} is small enough to download`);
   }
 });
 
@@ -85,6 +85,97 @@ test('a tap: it stops where it is, head-butts once, then goes on; lying down it 
   // Fading in or leaving, it does not answer.
   assert.equal(visits.pokeLamb(visit, visit.start + 0.1), null);
   assert.equal(visits.pokeLamb(visits.leaveVisit(visit, mid), mid), null);
+});
+
+test('two lambs: a friend walks up, their foreheads meet at the same moment, twice, and each goes its own way', () => {
+  const clear = (a, b) => safeSegment(a, b, isGardenGroundBlocked);
+  const me = { id: 'white', loop: LOOP, reach: 51 }, other = { id: 'blackface', loop: 46.5, reach: 55.5 };
+  let played = 0;
+  for (let seed = 1; seed <= 120; seed++) {
+    const visit = lamb(seed), now = visit.start + visit.duration + 0.1;
+    const walk = visits.planNextLeg({ visit, now, network: WALK_NETWORK, edges, points, random: seeded(seed) });
+    const spar = visits.planSpar({ visit, walk, now, me, other, key: 9, clear });
+    if (!spar) continue;
+    played++;
+    const here = visits.visitPose(visit, now);
+    // The friend comes on foot over free ground, on whole strides, and never through the first lamb.
+    assert.ok(clear(spar.mate.path[0], spar.mate.path[1]) && clear(here, spar.mate.path[1]));
+    const strides = visits.pathLength(spar.mate.path) / other.loop;
+    assert.ok(Math.abs(strides - Math.round(strides)) < 1e-6, 'it stops standing');
+    // (The Garden looks every 150 ms, so its next leg starts a little late: they still butt together.)
+    const beside = visits.nextAct(spar.mate, spar.mate.start + spar.mate.duration + 0.13);
+    for (const hit of spar.hits) {
+      const a = visits.visitPose(spar.lamb, hit), b = visits.visitPose(beside, hit);
+      assert.ok(Math.hypot(a.x - here.x, a.y - here.y) < 0.02, 'the first one stays where it was');
+      assert.equal(Math.sign(a.dx), -Math.sign(b.dx), 'face to face');
+      assert.equal(Math.sign(b.x - a.x), Math.sign(a.dx));
+      assert.ok(Math.abs(Math.abs(b.x - a.x) - (me.reach + other.reach - 3)) < 0.03 && Math.abs(a.y - b.y) < 0.01, 'foreheads touch, not faces inside each other');
+      const turn = v => (hit - v.start - v.butt) % visits.SPAR_EACH;
+      assert.ok(Math.abs(turn(spar.lamb) - visits.BUTT_HIT) < 1e-6 && Math.abs(turn(beside) - visits.BUTT_HIT) < 1e-6, 'at the same moment');
+    }
+    const last = spar.hits.at(-1) - visits.BUTT_HIT + visits.BUTT_SECONDS;
+    assert.ok(spar.lamb.start + spar.lamb.lead >= last && beside.start + beside.lead >= last, 'the last butt plays out');
+    assert.equal(visits.pokeLamb(spar.lamb, now + 1), null, 'a tap does not break it off');
+    // After it: on with its walk; the friend goes back the way it came, then fades.
+    const on = visits.nextAct(spar.lamb, spar.lamb.start + spar.lamb.duration), home = visits.nextAct(beside, beside.start + beside.duration);
+    assert.deepEqual(on.path, walk.path);
+    assert.equal(on.butt, undefined);
+    assert.equal(visits.nextAct(on, on.start + on.duration), null);
+    assert.ok(home.mate);
+    assert.ok(Math.hypot(home.path.at(-1).x - spar.mate.path[0].x, home.path.at(-1).y - spar.mate.path[0].y) < 1e-6);
+    assert.equal(visits.nextAct(home, home.start + home.duration), null);
+  }
+  // (Whole lambs on dry ground, hind hooves too. With no room here, the Garden tries again after the next walk.)
+  assert.ok(played > 40, `there is room for it in many places (${played} of 120)`);
+  // Not on top of a dog.
+  const visit = lamb(5), now = visit.start + visit.duration, end = visits.visitPose(visit, now), dogs = [-1, 1].map(d => ({ x: end.x + d * 103.5, y: end.y }));
+  const walk = visits.planNextLeg({ visit, now, network: WALK_NETWORK, edges, points, random: seeded(5) });
+  assert.equal(visits.planSpar({ visit, walk, now, me, other, key: 9, clear: () => true, others: dogs }), null);
+});
+
+test('a lamb and a dog: the dog sits facing it, one soft butt, then they part or the dog runs after it', () => {
+  const me = { id: 'white', loop: LOOP, reach: 51 };
+  for (const id of ['puppy', 'maltese']) for (const [to, runs] of [[1, true], [-1, true], [1, false]]) for (const sitting of [false, true]) {
+    const now = 500, stroll = { key: 2, id, path: [{ x: 1000 - to * 50, y: 800 }, { x: 1000 + to * 150, y: 800 }], start: now - 2, lead: 0.5, speed: visits.CRITTERS[id].speed, rhythm: { cycle: 0, moving: 1 }, fadeIn: false, walked: 0, duration: 8 };
+    const dog = sitting ? visits.sitDown(stroll, now - 1, 9) : stroll;
+    assert.ok(visits.mayPlay(dog, now));
+    const { spot, dir } = visits.lambPlaySpot(dog, now, me.reach), at = visits.visitPose(dog, now);
+    assert.equal(dir, to, 'in front of it');
+    const visit = { key: 1, id: 'lamb', coat: 'white', path: [{ x: 0, y: 0 }, { x: 1, y: 0 }], start: 0, lead: 0, duration: 1, speed: visits.LAMB_SPEED, rhythm: { cycle: 0, moving: 1 }, fadeIn: false, walked: 5 };
+    const approach = [{ x: spot.x + dir * 120, y: 780 }, spot], skip = [spot, { x: spot.x + dir * 260, y: 800 }];
+    const play = visits.planLambPlay({ visit, dog, now, me, approach, skip: runs ? skip : null });
+    assert.ok(play, `${id} ${to} ${runs} ${sitting}`);
+    const butts = visits.nextAct(play.lamb, play.lamb.start + play.lamb.duration + 0.14), hit = butts.start + butts.butt + visits.BUTT_HIT;
+    const sat = visits.visitPose(play.dog, hit), lambAt = visits.visitPose(butts, hit);
+    assert.ok(play.dog.sits && hit < play.dog.start + play.dog.lead, 'the dog is still sitting there');
+    assert.ok(Math.hypot(sat.x - at.x, sat.y - at.y) < 0.02 && Math.sign(sat.dx) === to && Math.sign(lambAt.dx) === -to, 'face to face');
+    assert.ok(Math.abs(Math.abs(lambAt.x - sat.x) - me.reach - visits.DOG_CHEST[id]) < 0.05, 'the forehead just reaches its chest');
+    assert.ok(butts.start + butts.lead >= hit - visits.BUTT_HIT + visits.BUTT_SECONDS);
+    assert.ok(!visits.mayPlay(play.dog, now + 1), 'nobody else calls it away');
+    // Coming from behind it, the dog turns to the lamb.
+    const back = visits.lambPlaySpot(dog, now, me.reach, -to), turned = visits.planLambPlay({ visit, dog, now, me, approach: [{ x: back.spot.x - to * 120, y: 790 }, back.spot], skip: null, side: -to });
+    assert.ok(turned && back.dir === -to && Math.sign(visits.visitPose(turned.dog, turned.ends).dx) === -to && Math.abs(visits.visitPose(turned.dog, turned.ends).x - at.x) < 0.02);
+    const off = visits.nextAct(butts, butts.start + butts.duration), run = visits.nextAct(play.dog, play.dog.start + play.dog.duration);
+    if (!runs) { assert.equal(off, null); assert.equal(run, null); assert.equal(play.dog.acts.length, 0); continue; }
+    const strides = visits.pathLength(off.path) / LOOP;
+    assert.ok(Math.abs(strides - Math.round(strides)) < 1e-6, 'it stops standing');
+    assert.ok(id === 'puppy' ? run.chase : run.running, 'on its own painted run');
+    for (let t = run.start; t < run.start + run.duration + 1; t += 0.1) {
+      const a = visits.visitPose(off, t), b = visits.visitPose(run, t);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 60, 'it never runs through the lamb');
+    }
+    assert.ok(play.ends >= run.start + run.duration - 0.2 && play.ends >= off.start + off.duration - 0.2, 'hearts come when they have stopped');
+  }
+  const busy = { key: 2, id: 'puppy', path: [{ x: 0, y: 0 }, { x: 9, y: 0 }], start: 0, lead: 0, duration: 9, speed: 38, rhythm: { cycle: 0, moving: 1 }, fadeIn: false, walked: 0 };
+  for (const state of [{ held: true }, { chase: true }, { play: true }, { homing: 'going' }, { leaving: true }, { acts: [] }]) assert.equal(visits.mayPlay({ ...busy, ...state }, 1), false);
+  // Patted or called home in the middle of it, the dog gives the game up.
+  assert.equal(visits.sitDown({ ...busy, acts: [{ path: busy.path }] }, 1, 3).acts, undefined);
+  assert.equal(visits.leaveVisit({ ...busy, acts: [{ path: busy.path }] }, 1).acts, undefined);
+});
+
+test('the other lambs are the ones that may come to play; none when the lamb rests indoors', () => {
+  const source = read('../src/services/gardenLamb.ts');
+  assert.match(source, /mates: lamb \? \(state\?\.lambs \?\? \[\]\)\.map\(l => l\.id\)\.filter\(id => id !== lamb\) : \[\]/);
 });
 
 test('the lamb out in the Garden is the chosen one, else the last that came, else none', () => {

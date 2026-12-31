@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { AVATAR_TIERS } from '../../lib/avatars.js';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
@@ -242,4 +243,16 @@ test('local preview fixtures intercept /api/avatars, handle trailing slashes and
   const relative = await fixtureFetch('/api/avatars');
   assert.equal(relative.status, 200);
   assert.equal(relative.body.total, 75);
+});
+
+test('today\'s check-in runs once while the Garden is open, so nothing slips in under its card', () => {
+  // The Garden can load again (after the first avatar, a refresh): a second run found today already shown and let the AI question out
+  // from under the check-in card (2026-12-30, seen at 375 × 667).
+  const intro = fs.readFileSync(new URL('../src/components/garden/DailyCheckInIntro.tsx', import.meta.url), 'utf8');
+  const run = intro.slice(intro.indexOf('if (isGardenLoading) return;'), intro.indexOf('}, [locale, progress, isGardenLoading]);'));
+  assert.ok(run.indexOf('if (begun.current === today) return;') > 0);
+  assert.ok(run.indexOf('if (begun.current === today) return;') < run.indexOf('hold.current ??= holdBondCelebration()'));
+  assert.doesNotMatch(run, /return \(\) =>/, 'loading again does not stop the run half-way');
+  // A second day's card can leave too.
+  assert.match(intro, /leaving\.current = false; progress\.setValue\(0\);\s*setCard\(next\);/);
 });
