@@ -1,6 +1,6 @@
 import type { SkImage } from '@shopify/react-native-skia';
 
-// Android: when a Garden closes (a guest signs in, a friend's Garden is left), the pictures it drew are let go at once,
+// The phone apps: when a Garden closes (a guest signs in, a friend's Garden is left), the pictures it drew are let go at once,
 // as webNativeHandles.ts does for the web. Left to Hermes and to Skia's texture cache, each Garden opened added about
 // 450 MB of graphics memory, and past 3 GB a Kirin 990 could no longer walk the Fairy smoothly.
 type ImageNode = { props?: { image?: unknown }; children?: ImageNode[] };

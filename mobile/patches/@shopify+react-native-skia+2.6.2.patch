@@ -47,6 +47,147 @@ index dd79e2a..e613e9b 100644
 +  const uint64_t floorBytes = 512ull * 1024 * 1024, ceilingBytes = 1536ull * 1024 * 1024;
 +  _directContext->setResourceCacheLimit((size_t)MIN(ceilingBytes, MAX(floorBytes, quarter)));
  }
+diff --git a/node_modules/@shopify/react-native-skia/apple/RNSkAppleView.h b/node_modules/@shopify/react-native-skia/apple/RNSkAppleView.h
+index cb7537ca..8aa1e156 100644
+--- a/node_modules/@shopify/react-native-skia/apple/RNSkAppleView.h
++++ b/node_modules/@shopify/react-native-skia/apple/RNSkAppleView.h
+@@ -4,6 +4,7 @@
+ 
+ #import "RNSkApplePlatformContext.h"
+ #import "RNSkMetalCanvasProvider.h"
++#import "RNSkPictureView.h"
+ #import "RNSkView.h"
+ 
+ class RNSkBaseAppleView {
+@@ -12,6 +13,8 @@ public:
+   virtual void setSize(int width, int height) = 0;
+   virtual void setUseP3ColorSpace(bool useP3ColorSpace) = 0;
+   virtual std::shared_ptr<RNSkia::RNSkView> getDrawView() = 0;
++  virtual void letGoIfClosing() = 0;
++  virtual void purgeCache() = 0;
+ };
+ 
+ template <class T> class RNSkAppleView : public RNSkBaseAppleView, public T {
+@@ -40,4 +43,21 @@ public:
+   std::shared_ptr<RNSkia::RNSkView> getDrawView() override {
+     return this->shared_from_this();
+   }
++
++  // PetalPal: as on Android (RNSkAndroidView.h). Skia's cache kept what a closed
++  // Garden had drawn. Called on the main thread, which paints, when the view
++  // goes; other canvases never ask for it.
++  void letGoIfClosing() override {
++    if (!T::_closing.exchange(false)) {
++      return;
++    }
++    std::static_pointer_cast<RNSkia::RNSkPictureRenderer>(T::getRenderer())
++        ->letGoPicture();
++    purgeCache();
++  }
++
++  void purgeCache() override {
++    std::static_pointer_cast<RNSkMetalCanvasProvider>(this->getCanvasProvider())
++        ->purgeCache();
++  }
+ };
+diff --git a/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.h b/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.h
+index 205e7ad9..b967c082 100644
+--- a/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.h
++++ b/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.h
+@@ -30,6 +30,9 @@ public:
+   void setUseP3ColorSpace(bool useP3ColorSpace);
+   CALayer *getLayer();
+ 
++  // PetalPal: frees every texture no canvas is using at this moment.
++  void purgeCache();
++
+ private:
+   std::shared_ptr<RNSkia::RNSkPlatformContext> _context;
+   std::unique_ptr<RNSkia::WindowContext> _ctx = nullptr;
+diff --git a/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.mm b/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.mm
+index cc500773..998ea554 100644
+--- a/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.mm
++++ b/node_modules/@shopify/react-native-skia/apple/RNSkMetalCanvasProvider.mm
+@@ -105,6 +105,25 @@ void RNSkMetalCanvasProvider::setSize(int width, int height) {
+ 
+ CALayer *RNSkMetalCanvasProvider::getLayer() { return _layer; }
+ 
++void RNSkMetalCanvasProvider::purgeCache() {
++#if !defined(SK_GRAPHITE)
++  // The context belongs to the thread that asks, and only the main one paints.
++  if (![[NSThread currentThread] isMainThread]) {
++    return;
++  }
++#if !TARGET_OS_OSX
++  // No graphics work in the background: iOS refuses it.
++  if (UIApplication.sharedApplication.applicationState ==
++      UIApplicationStateBackground) {
++    return;
++  }
++#endif // !TARGET_OS_OSX
++  auto directContext = MetalContext::getInstance().getDirectContext();
++  directContext->flushAndSubmit();
++  directContext->purgeUnlockedResources(GrPurgeResourceOptions::kAllResources);
++#endif
++}
++
+ void RNSkMetalCanvasProvider::setUseP3ColorSpace(bool useP3ColorSpace) {
+   _useP3ColorSpace = useP3ColorSpace;
+ }
+diff --git a/node_modules/@shopify/react-native-skia/apple/SkiaUIView.mm b/node_modules/@shopify/react-native-skia/apple/SkiaUIView.mm
+index 69d45a80..a7f065ee 100644
+--- a/node_modules/@shopify/react-native-skia/apple/SkiaUIView.mm
++++ b/node_modules/@shopify/react-native-skia/apple/SkiaUIView.mm
+@@ -38,6 +38,15 @@
+          selector:@selector(willInvalidateModules)
+              name:RCTBridgeWillInvalidateModulesNotification
+            object:nil];
++#if !TARGET_OS_OSX
++  // PetalPal: short of memory, iOS asks once before it closes the app. What is
++  // on the screen is drawn again from its pictures.
++  [[NSNotificationCenter defaultCenter]
++      addObserver:self
++         selector:@selector(didReceiveMemoryWarning)
++             name:UIApplicationDidReceiveMemoryWarningNotification
++           object:nil];
++#endif // !TARGET_OS_OSX
+   return self;
+ }
+ 
+@@ -50,6 +59,12 @@
+   _factory = factory;
+ }
+ 
++- (void)didReceiveMemoryWarning {
++  if (_impl != nullptr) {
++    _impl->purgeCache();
++  }
++}
++
+ - (void)willInvalidateModules {
+   _impl = nullptr;
+   _manager = nullptr;
+@@ -89,6 +104,7 @@
+       _manager->setSkiaView(_nativeId, nullptr);
+     }
+ 
++    _impl->letGoIfClosing();
+     _impl = nullptr;
+   }
+ 
+@@ -101,6 +117,12 @@
+       removeObserver:self
+                 name:RCTBridgeWillInvalidateModulesNotification
+               object:nil];
++#if !TARGET_OS_OSX
++  [[NSNotificationCenter defaultCenter]
++      removeObserver:self
++                name:UIApplicationDidReceiveMemoryWarningNotification
++              object:nil];
++#endif // !TARGET_OS_OSX
+ }
+ 
+ #ifdef RCT_NEW_ARCH_ENABLED
 diff --git a/node_modules/@shopify/react-native-skia/lib/module/sksg/Container.web.js b/node_modules/@shopify/react-native-skia/lib/module/sksg/Container.web.js
 index 728bc58..b825f75 100644
 --- a/node_modules/@shopify/react-native-skia/lib/module/sksg/Container.web.js
@@ -642,10 +783,10 @@ index 0059ea1..418c054 100644
        if (prop.first == "picture") {
          if (prop.second.isNull()) {
 +          // PetalPal: the canvas is closing (gardenNativeFrames.ts). This may
-+          // be the JS thread, so on Android the thread that paints lets go of
-+          // the picture (RNSkAndroidView.h).
++          // be the JS thread, so the thread that paints lets go of the picture
++          // (RNSkAndroidView.h, RNSkAppleView.h).
 +          _closing = true;
-+#if defined(__ANDROID__)
++#if defined(__ANDROID__) || defined(__APPLE__)
 +          continue;
 +#endif
            // Clear picture

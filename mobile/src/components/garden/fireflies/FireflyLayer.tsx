@@ -195,7 +195,7 @@ function LightSheet({ sheet, seconds, settings, detail }: { sheet: SkImage; seco
 
 // Until the sheet is painted, and while the flight is tuned with its routes shown, each firefly is drawn by itself.
 function Fireflies({ seconds, settings, detail }: { seconds: SharedValue<number>; settings: FireflySettings; detail: number | null }) {
-  const sheet = useLightSheet(Platform.OS !== 'ios' && detail !== null && !(__DEV__ && settings.motionDiagnostic), settings, detail ?? 1);
+  const sheet = useLightSheet(detail !== null && !(__DEV__ && settings.motionDiagnostic), settings, detail ?? 1);
   if (sheet && detail) return <LightSheet sheet={sheet} seconds={seconds} settings={settings} detail={detail} />;
   return FIREFLIES.slice(0, settings.count).map((fly, i) => <FireflyLight key={i} fly={fly} seconds={seconds} settings={settings} />);
 }

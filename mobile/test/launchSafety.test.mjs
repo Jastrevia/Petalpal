@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import { filesToSend, patternsFor, readEmbedded } from '../scripts/updateAssets.mjs';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -72,9 +73,31 @@ test('store builds take OTA hotfixes on the production channel, keyed to the app
 
 test('a hotfix always ships with the production settings and the production-only check', () => {
   const script = read('scripts/hotfix.mjs');
-  assert.match(script, /'--channel', 'production', '--environment', 'production'/);
-  assert.match(script, /PETALPAL_STORE_BUILD: '1'/);
+  assert.match(script, /update --channel \$\{channel\} --environment production /);
+  assert.match(script, /^delete env\.PETALPAL_STORE_BUILD;$/m, 'the settings are fetched before they are checked');
+  assert.match(script, /'env:exec', 'production', `PETALPAL_STORE_BUILD=1 \$\{command\}`/);
+  assert.match(script, /--message "\$PETALPAL_UPDATE_MESSAGE"/, 'the message is never part of the command');
   assert.match(script, /startsWith\('EXPO_PUBLIC_'\)\) delete env\[key\]/);
+});
+
+test('a hotfix goes to the store apps, or with --test only to the team\'s own test build', () => {
+  const script = read('scripts/hotfix.mjs');
+  assert.match(script, /^const channel = words\[0\] === '--test' \? \(words\.shift\(\), 'ios-test'\) : 'production';$/m);
+});
+
+test('an update carries only what the installed app lacks, and stops when nobody knows what that is', () => {
+  const root = '/work/mobile', asset = (file, ...fileHashes) => ({ files: [`${root}/${file}`], fileHashes });
+  const same = asset('assets/a.webp', 'aa'), changed = asset('assets/b (1)@2x.webp', 'b2'), two = asset('assets/c.png', 'c1', 'c2');
+  const iphone = new Set(['aa', 'b1', 'c1', 'c2']), android = new Set(['aa', 'b1', 'c1']);
+  assert.deepEqual(filesToSend([same, changed, two], iphone), [changed]);
+  assert.deepEqual(filesToSend([same, changed, two], android), [changed, two], 'each size of a picture counts');
+  assert.deepEqual(patternsFor([changed], root), ['assets/b \\(1\\)\\@2x.webp']);
+  assert.ok(patternsFor([], root).length, 'an empty list would send every file');
+  assert.throws(() => readEmbedded(fileURLToPath(new URL('..', import.meta.url)), '9.9.9-ios'), /recordBuildAssets/);
+  // Every version an update may go to has its list.
+  for (const version of createRequire(import.meta.url)('../release-config.cjs').UPDATABLE_VERSIONS) for (const platform of ['ios', 'android'])
+    assert.ok(readEmbedded(fileURLToPath(new URL('..', import.meta.url)), `${version}-${platform}`).size > 1000);
+  assert.match(read('app.config.js'), /if\(env\.PETALPAL_UPDATE_FILES&&!env\.EAS_BUILD_PROFILE\)updates\.assetPatternsToBeBundled=/, 'a build always carries every file');
 });
 
 test('a hotfix can also go to people still on 1.0.2, never to an unknown version, and never changes what a build is called', () => {

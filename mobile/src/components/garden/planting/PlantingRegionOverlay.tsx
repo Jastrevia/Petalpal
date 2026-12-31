@@ -263,7 +263,7 @@ function CalibratedMonthRegion({
         {/* A refinement translation wraps the complete mask in parent-land space. */}
         <Group transform={[{ translateX: offset.offsetX }, { translateY: offset.offsetY }]}>
         {/* 1. Display only the completed alpha silhouette. */}
-        {showFinalMask && (Platform.OS === 'android' && gardenTone && screenScale ? (
+        {showFinalMask && (Platform.OS !== 'web' && gardenTone && screenScale ? (
           <StillBed image={image} month={month} land={land} fillPaint={fillPaint} screenScale={screenScale} />
         ) : (
           <Group>

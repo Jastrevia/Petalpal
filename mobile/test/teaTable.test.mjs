@@ -86,6 +86,8 @@ test('a closed table gives its pictures back, and nothing of the covered Garden 
   const canvas = read('src/components/fairy/TeaCanvas.tsx'), close = read('src/components/fairy/useTeaCanvasClose.ts');
   assert.equal(canvas.split('<Canvas').length - 1, 1); assert.match(canvas, /useTeaCanvasClose\(\);\s+return <Canvas ref=\{canvas\}/);
   assert.match(close, /ownGardenCanvas\(id\)/); assert.match(close, /return \(\) => closeGardenCanvas\(id\)/);
+  // Emptying Skia's cache on an iPad threw out the covered Garden's textures as well: 0.7 seconds of stillness.
+  assert.match(close, /Platform\.OS !== 'android'\) return;\s+return \(\) => closeGardenCanvas/);
   assert.match(read('src/components/fairy/useTeaCanvasClose.web.ts'), /ownGardenWebView\([^;]+;[\s\S]*setTimeout\(release, 0\)/);
   assert.match(read('src/components/garden/SwingEntity.tsx'), /if \(animationEnabled && lanternLightingEnabled && !reducedMotion\)/);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadPlantingModules } from './loadPlantingModules.mjs';
 const load = loadPlantingModules(undefined, undefined, undefined, true, { 'react-native': { Platform: { OS: 'android' } }, 'react-native-reanimated': { runOnUI: run => run }, 'react-native-worklets': {} });
-const { createFrameGate } = load('../gardenNativeFrames');
+const { createFrameGate } = load('../gardenNativeFrames'), { EVEN_FRAME_MS } = load('../gardenFrameGate');
 
 const setup = () => {
   let time = 100_000; const queue = [], painted = [];
@@ -169,4 +169,22 @@ test('behind the opening storybook the Garden lies still, then moves at full spe
   const after = painted.length;
   for (let i = 170; i < 200; i++) { frame(i); assert.equal(gate.ticks(), true); }
   assert.ok(painted.length - after >= 29);
+});
+
+test('a 120 Hz iPad or iPhone paints the Garden every second screen change, evenly, with the newest camera; 60 Hz is untouched', () => {
+  for (const [hz, wanted] of [[120, 60], [60, 60]]) {
+    let time = 10_000, camera = 0;
+    const queue = [], painted = [], gate = createFrameGate(7, () => time, run => queue.push(run), true, EVEN_FRAME_MS), paint = () => painted.push({ time, camera });
+    gate.touch(true);
+    for (let i = 0; i < hz; i++) {
+      time += 1000 / hz;
+      camera++; gate.hold(7, paint); // the finger
+      for (const run of queue.splice(0)) run();
+      if (gate.ticks()) gate.hold(7, paint); // the Garden's clock
+    }
+    assert.ok(Math.abs(painted.length - wanted) <= 2, `${hz} Hz: ${painted.length}`);
+    const gaps = painted.slice(2).map((frame, i) => frame.time - painted[i + 1].time);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) < 1, `${hz} Hz: even`);
+    assert.ok(camera - painted.at(-1).camera <= 1, 'the camera shown is the newest');
+  }
 });

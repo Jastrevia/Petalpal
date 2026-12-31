@@ -58,12 +58,30 @@ test('Android: a Garden that closes lets go of its picture and empties Skia\'s c
   assert.match(part('src/sksg/Container.native.ts'), /Draw first frame[\s\S]{0,220}\+ +sharedRecorder\.applyUpdates\(sharedValues\);\n +nativeDrawOnscreen/, 'the first frame shows the values of now, not those it was recorded with');
   assert.match(part('src/sksg/Container.native.ts'), /this\.letGo = \(\) => \{\n\+ +Rea\.runOnUI\(\(\) => \{\n\+ +"worklet";\n\+ +sharedRecorder\.reset\(\);\n\+ +sharedRecorder\.play\(picture\);/);
   // JavaScript sends an empty picture; that only marks the view.
-  assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\)\n\+ +continue;/m);
+  assert.match(part('cpp/rnskia/RNSkPictureView.h'), /^\+ +_closing = true;\n\+#if defined\(__ANDROID__\) \|\| defined\(__APPLE__\)\n\+ +continue;/m);
   const view = part('android/cpp/rnskia-android/RNSkAndroidView.h');
   assert.match(view, /^\+ +if \(!T::_closing\.exchange\(false\)\) \{\n\+ +return;/m, 'other canvases never empty the cache of an open Garden');
   assert.match(view, /letGoPicture\(\)/); assert.match(view, /purgeCache\(\)/);
   assert.match(part('android/cpp/jni/include/JniSkiaBaseView.h'), /^\+ +_skiaAndroidView->letGoIfClosing\(\);/m);
   assert.match(part('android/cpp/rnskia-android/RNSkOpenGLCanvasProvider.cpp'), /^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m);
+  // iPhone and iPad: the same when a Garden closes, and also when iOS says it is short of memory.
+  const apple = part('apple/RNSkAppleView.h'), metal = part('apple/RNSkMetalCanvasProvider.mm'), host = part('apple/SkiaUIView.mm');
+  assert.match(apple, /^\+ +if \(!T::_closing\.exchange\(false\)\) \{\n\+ +return;/m, 'other canvases never empty the cache of an open Garden');
+  assert.match(apple, /letGoPicture\(\);\n\+ +purgeCache\(\);/);
+  assert.match(metal, /isMainThread[\s\S]*UIApplicationStateBackground[\s\S]*^\+ +directContext->purgeUnlockedResources\(GrPurgeResourceOptions::kAllResources\);/m, 'only on the thread that paints, never in the background');
+  assert.match(host, /^\+ +_impl->letGoIfClosing\(\);\n +_impl = nullptr;/m);
+  assert.match(host, /^\+- \(void\)didReceiveMemoryWarning \{\n\+ +if \(_impl != nullptr\) \{\n\+ +_impl->purgeCache\(\);/m);
+  assert.equal(host.match(/^\+ +(?:selector:@selector\(didReceiveMemoryWarning\)|removeObserver:self)/gm).length, 2, 'listens, and stops listening');
+});
+
+test('what keeps the Garden\'s memory level runs on every phone, not only on Android', () => {
+  const read = file => fs.readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8');
+  assert.match(read('garden/rendering/SoftSprite.tsx'), /const once = everywhere \|\| Platform\.OS !== 'web';/);
+  assert.match(read('garden/GardenStaticRun.tsx'), /const images = Platform\.OS !== 'web' \? gardenImagesIn/);
+  const canvas = read('garden/GardenCanvas.tsx');
+  assert.match(canvas, /\n    configureGardenRootRelease\(canvasRoot\(\), collectGardenMemory\);\n    ownGardenCanvas\(id\);/);
+  assert.match(canvas, /if \(id === undefined\) return;\n    return \(\) => closeGardenCanvas\(id\);/);
+  assert.doesNotMatch(read('garden/gardenNativeFrames.ts').slice(read('garden/gardenNativeFrames.ts').indexOf('export function keepGardenMemoryLevel')), /Platform/);
 });
 
 test('a phone held sideways hides its status bar on Android, as iOS does by itself', () => {
@@ -94,4 +112,14 @@ test('a journal just saved offers its photo at once, and saving puts the keyboar
   const page = read('../src/components/bookhouse/book3d/WritingPage.tsx');
   assert.match(page, /<JournalCover [^>]*readOnly=\{writable && !editing && state !== 'saved'\}/);
   assert.match(page, /Keyboard\.dismiss\(\);\n\s+saving\.current = true; setState\('saving'\)/, 'Android keeps the keyboard up once a focused field is locked');
+});
+
+test('the iPhone and iPad test build is the store app: production variables, the store checks, its own update channel', () => {
+  const { build } = JSON.parse(fs.readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
+  const ios = build['ios-test'];
+  assert.equal(ios.distribution, 'internal');
+  assert.equal(ios.environment, 'production');
+  assert.deepEqual(ios.ios, build.production.ios, 'made on the same Xcode as the store app');
+  assert.equal(ios.channel, 'ios-test');
+  assert.match(fs.readFileSync(new URL('../app.config.js', import.meta.url), 'utf8'), /EAS_BUILD_PROFILE==='ios-test'\|\|[^\n]*validateStoreEnvironment/);
 });

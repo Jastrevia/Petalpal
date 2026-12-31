@@ -50,8 +50,8 @@ half4 main(float2 p) {
   float2 u = (p - mid) / 86.0;
   // colour leaving the leaves: threads that sink, curl and thin out until the whole pot has taken it
   float2 w = float2(fbm(u * 1.8 + float2(0.0, -t * 0.10)), fbm(u * 1.8 + float2(5.2, t * 0.07 + 1.3))) - 0.5;
-  float thread = fbm(float2(u.x * 4.2, u.y * 1.9 - t * 0.16) + 2.4 * w), pool = fbm(u * 1.7 + 1.6 * w.yx + float2(t * 0.04, -t * 0.06));
-  float out_ = steep * 1.5 + 0.20 * (0.5 - deep) * (1.0 - steep), dyed = clamp(smoothstep(0.62 - out_ * 0.62, 1.02 - out_ * 0.55, thread * 0.62 + pool * 0.52), 0.0, 1.0) * smoothstep(0.0, 0.10, steep);
+  float strand = fbm(float2(u.x * 4.2, u.y * 1.9 - t * 0.16) + 2.4 * w), pool = fbm(u * 1.7 + 1.6 * w.yx + float2(t * 0.04, -t * 0.06));
+  float out_ = steep * 1.5 + 0.20 * (0.5 - deep) * (1.0 - steep), dyed = clamp(smoothstep(0.62 - out_ * 0.62, 1.02 - out_ * 0.55, strand * 0.62 + pool * 0.52), 0.0, 1.0) * smoothstep(0.0, 0.10, steep);
   dyed = mix(dyed, 1.0, smoothstep(0.62, 1.0, steep));
   float3 tea = mix(dye, made, smoothstep(0.35, 0.9, steep));
   float cloud = milk * (1.0 - smoothstep(0.55, 1.0, steep)) * smoothstep(0.34, 0.66, fbm(u * 2.0 + 3.0 * w + float2(-t * 0.05, t * 0.07)));

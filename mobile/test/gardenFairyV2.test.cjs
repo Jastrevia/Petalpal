@@ -34,7 +34,7 @@ test('new sprite, terrain and water shaders compile in the pinned CanvasKit with
       }
       if(q==='@shopify/react-native-skia')return{Skia:skia,FillType:kit.FillType,FilterMode:kit.FilterMode,MipmapMode:kit.MipmapMode};
       if(q==='react-native')return{Platform:{OS:'web'}};
-      if(q==='react')return{memo:fn=>fn};
+      if(q==='react')return{memo:fn=>fn,createContext:()=>({})};
       return{};
     };
     const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;

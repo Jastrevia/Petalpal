@@ -40,8 +40,8 @@ half4 main(float2 p) {
     float displaced=(pads.eval(p-offset-softness).a+
       pads.eval(p-offset+softness).a)*0.5;
     float inside=pads.eval(p-offset*0.72).a;
-    float fragment=smoothstep(0.34,0.73,noise(p/19.0+key+float2(age*0.6,-age*0.4)));
-    light+=max(0.0,displaced-inside)*fragment*envelope;
+    float shred=smoothstep(0.34,0.73,noise(p/19.0+key+float2(age*0.6,-age*0.4)));
+    light+=max(0.0,displaced-inside)*shred*envelope;
   }
   float alpha=min(light*0.055,0.070)*(1.0-own);
   float3 rgb=float3(0.7412,0.9255,0.9373);

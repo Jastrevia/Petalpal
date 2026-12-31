@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import test from 'node:test';
 const read = file => fs.readFileSync(new URL(`../src/components/garden/${file}`, import.meta.url), 'utf8');
 
-// Skia keeps each mask blur it draws, and on Android each costs the graphics driver memory nobody counts. A blur that
+// Skia keeps each mask blur it draws, and on the phones each costs the graphics driver memory nobody counts. A blur that
 // moves every frame filled the phone until the app was closed (SoftSprite.tsx). These are the files whose art moves.
-test('blurs that move are painted once on Android', () => {
+test('blurs that move are painted once on the phones', () => {
   const critters = read('critters/GardenCritters.tsx');
   for (const m of critters.matchAll(/<BlurMask/g)) {
     const before = critters.slice(0, m.index);
