@@ -13,8 +13,8 @@ function service(answer) {
 const source = file => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 test('the owner reads their own weather, a visitor their friend\'s, never a place', async () => {
-  const { weather, calls } = service(() => ({ enabled: true, state: 'RAIN', windy: true, source: 'met', attribution: 'Weather data: MET Norway (CC BY 4.0)', temperatureC: 6 }));
-  assert.deepEqual({ ...await weather.loadWeather() }, { enabled: true, state: 'RAIN', windy: true, source: 'met', attribution: 'Weather data: MET Norway (CC BY 4.0)' });
+  const { weather, calls } = service(() => ({ enabled: true, available: true, state: 'RAIN', windy: true, source: 'met', attribution: 'Weather data: MET Norway (CC BY 4.0)', temperatureC: 6 }));
+  assert.deepEqual({ ...await weather.loadWeather() }, { enabled: true, available: true, state: 'RAIN', windy: true, source: 'met', attribution: 'Weather data: MET Norway (CC BY 4.0)' });
   await weather.loadWeather('friend/1');
   assert.deepEqual(calls.map(call => call.path), ['/api/weather', '/users/friend%2F1/weather']);
 });
@@ -38,9 +38,10 @@ test('turning Garden weather on sends one rounded position; off sends null', asy
   ]);
   // The settings round to one decimal (~11 km) before sending, and ask only for the lowest accuracy.
   const settings = source('components/features/GardenWeatherSettings.tsx');
-  assert.match(settings, /Math\.round\(value \* 10\) \/ 10/);
-  assert.match(settings, /Accuracy\.Lowest/);
-  assert.ok(!/requestBackgroundPermissionsAsync/.test(settings));
+  const place = source('services/weatherLocation.ts');
+  assert.match(place, /Math\.round\(value \* 10\) \/ 10/);
+  assert.match(place, /Accuracy\.Lowest/);
+  assert.ok(!/requestBackgroundPermissionsAsync/.test(place + settings));
   assert.ok(settings.includes('WEATHER_CREDIT'));
 });
 
@@ -76,4 +77,19 @@ test('the house clip covers both dogs at the door and its sheet matches its cell
   assert.equal(webp.toString('ascii', 12, 16), 'VP8X');
   assert.deepEqual([size(24), size(27)], [columns * w, Math.ceil(count / columns) * h]);
   assert.ok(webp.length < 1.3 * 1024 * 1024);
+});
+
+test('the first question offers the weather beside the AI, on its own line, and only where the server has it', async () => {
+  // A server from before `available`, or without its weather set up: not offered.
+  assert.equal((await service(() => ({ enabled: false, state: 'CLEAR', source: 'off' })).weather.loadWeather()).available, false);
+  assert.equal((await service(() => ({ enabled: false, available: true, state: 'CLEAR' })).weather.loadWeather()).available, true);
+  const card = source('components/features/AiConsentPrompt.tsx');
+  assert.match(card, /setSky\(weather\?\.available === true && !weather\.enabled\)/);
+  // One tap for both, the AI alone, or neither; location is asked for only with the weather.
+  assert.match(card, /onPress=\{\(\) => void save\(true, sky\)\}/);
+  assert.match(card, /onPress=\{\(\) => void save\(true\)\}/);
+  assert.match(card, /onPress=\{\(\) => void save\(false\)\}/);
+  assert.match(card, /if \(weather\) await .*turnOnWeather/);
+  // It says what is read, how rough it is and who gets it, in both languages.
+  for (const words of ['approximate location', '11 km', 'MET Norway', '大致位置', '11 公里', '挪威气象局']) assert.ok(card.includes(words), words);
 });

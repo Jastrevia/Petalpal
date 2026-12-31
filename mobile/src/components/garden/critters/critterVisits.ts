@@ -110,6 +110,10 @@ export type Visit = {
   // The lamb: which of the six it is (`coat`), and its play head-butt, `butt` seconds into the leg's
   // lead (lying down until then when the leg `sits`), lasting BUTT_SECONDS.
   coat?: string; butt?: number;
+  // A lamb playing with another (planSpar) or with a dog (planLambPlay): `butts`, how many head-butts one after the other (1 when
+  // not set); `acts`, what each of them does next, leg by leg (nextAct), empty during the last; `mate`, the second lamb, who only
+  // comes for this and then goes.
+  butts?: number; acts?: Act[]; mate?: boolean;
 };
 
 // The puppy chases the bluebird about half the times it takes off: it runs (its painted gallop,
@@ -151,7 +155,7 @@ export function sitDown(visit: Visit, now: number, seconds: number, held = false
   const elapsed = now - visit.start;
   if (visit.sits && !visit.rising && elapsed >= 0 && elapsed < visit.lead) {
     const lead = Math.max(visit.lead, elapsed + seconds);
-    return { ...visit, held: held || !!visit.held, lead, duration: visit.duration + lead - visit.lead };
+    return { ...visit, acts: undefined, held: held || !!visit.held, lead, duration: visit.duration + lead - visit.lead };
   }
   const spec = CRITTERS[visit.id], gone = visitDistance(visit, now);
   const pose = visitPose(visit, now), here = { x: pose.x, y: pose.y };
@@ -164,7 +168,7 @@ export function sitDown(visit: Visit, now: number, seconds: number, held = false
   const path = rest.length ? [here, ...rest] : [{ x: here.x - (pose.dx < 0 ? -1 : 1) * 1e-3, y: here.y }, here];
   // (No longer running or playing: a sitting Maltese is drawn with its sit, not its gallop.)
   return { ...visit, path, start: now, lead: seconds, fadeIn: false, walked: visit.walked + gone,
-    chase: false, play: false, running: false, rising: false, sits: true, held: held || !!visit.held, speed: spec.speed, rhythm: RHYTHMS[visit.id],
+    chase: false, play: false, running: false, rising: false, acts: undefined, butt: undefined, butts: undefined, sits: true, held: held || !!visit.held, speed: spec.speed, rhythm: RHYTHMS[visit.id],
     duration: seconds + travelSeconds(pathLength(path) / spec.speed, RHYTHMS[visit.id]) };
 }
 // Running (after the bluebird or in a game with its friend): such a leg is not yet over.
@@ -239,7 +243,7 @@ export function chooseLawn(id: CritterId, lawns: Lawns, random: () => number) {
 // Fades out where it stands (its lawn has flowers now, or someone else's turn).
 export function leaveVisit(visit: Visit, now: number): Visit {
   const here = visitPose(visit, now);
-  return { ...visit, path: [{ x: here.x, y: here.y }, { x: here.x, y: here.y }], start: now, lead: 0, duration: FADE_SECONDS, fadeIn: false, leaving: true, arrive: undefined,
+  return { ...visit, path: [{ x: here.x, y: here.y }, { x: here.x, y: here.y }], start: now, lead: 0, duration: FADE_SECONDS, fadeIn: false, leaving: true, arrive: undefined, acts: undefined,
     walked: visit.walked + visitDistance(visit, now) };
 }
 
@@ -569,7 +573,7 @@ export function planPlay({ maltese, puppy, now, dash, chase, runner = 'maltese' 
 // leg ended (it gets up and goes when the rest is over), held, chasing or in a game.
 export function breakOff(visit: Visit, now: number, crowded = false): Visit {
   const elapsed = now - visit.start;
-  if (visit.chase || visit.held || visit.play || visit.leaving || visit.inScene || now >= visit.start + visit.duration) return visit;
+  if (visit.chase || visit.held || visit.play || visit.leaving || visit.inScene || visit.acts || now >= visit.start + visit.duration) return visit;
   // Crowded (the other walking into it): it makes room at once, even from a rest or a follow.
   // (Not one already walking a follow leg, e.g. stepping aside: that one is moving off.)
   if (crowded && (visit.sits || !visit.following)) return { ...visit, lead: Math.min(visit.lead, elapsed), duration: elapsed };
@@ -700,7 +704,8 @@ export function planFoxArrival({ key, now, network, edges, random, others = [] }
 // The Year of the Goat lamb (小羊进花园): one lamb at a time, the one its owner lets out. It strolls the
 // paths like the others and, where a leg ends, lies down for a while, plays a head-butt at the air
 // (lambs do), or just stands. It takes no visitor's place and keeps out of the dogs' way.
-export const BUTT_FRAMES = 40, BUTT_FPS = 15, BUTT_SECONDS = BUTT_FRAMES / BUTT_FPS;
+// The head-butt: it steps back, tucks its chin so that the curls on its forehead lead, and thrusts; the foreheads meet at BUTT_HIT.
+export const BUTT_FRAMES = 48, BUTT_FPS = 15, BUTT_SECONDS = BUTT_FRAMES / BUTT_FPS, BUTT_HIT = 24 / BUTT_FPS;
 export const LAMB_REST_FRAMES = 32;
 // (Getting up is the lying-down clip backwards, at REST_FPS 12.)
 const LAMB_RISE = LAMB_REST_FRAMES / 12;
@@ -735,11 +740,98 @@ export function lambPause(next: Visit, random: () => number, calm = false): Visi
 // is fading, leaving, or already about to.
 export function pokeLamb(visit: Visit, now: number): Visit | null {
   const elapsed = now - visit.start;
-  if (visit.leaving || visit.fadeIn && elapsed < visit.lead || visit.butt !== undefined && elapsed < visit.butt + BUTT_SECONDS) return null;
+  if (visit.leaving || visit.acts || visit.fadeIn && elapsed < visit.lead || visit.butt !== undefined && elapsed < visit.butt + BUTT_SECONDS) return null;
   if (visit.sits && elapsed < visit.lead) {
     // Lying (or still lying down: it finishes that first), then up.
     const butt = Math.min(visit.lead, Math.max(elapsed, LAMB_RISE) + LAMB_RISE), lead = butt + BUTT_SECONDS + 0.4;
     return { ...visit, butt, lead, duration: visit.duration - visit.lead + lead };
   }
   return { ...sitDown({ ...visit, sits: false }, now, BUTT_SECONDS + 0.4), sits: false, butt: 0 };
+}
+
+// Lambs play: with each other once their owner has two (planSpar), and with the dogs (planLambPlay). Each of them gets its legs in
+// advance (`acts`), told on the Garden's clock (`at`, `until`), so that they stay together though the Garden only looks every
+// 150 ms: a leg that starts a little late still butts, and ends, at its moment.
+export type Act = { path: Point[]; lead?: number; until?: number; at?: number; butts?: number; speed?: number; sits?: boolean; run?: boolean };
+// Behind a standing lamb's middle, a little past its hind hooves (24): where it stops to play, that is dry ground too.
+export const LAMB_TAIL = 30;
+export const SPAR_CHANCE = 0.35, SPAR_BUTTS = 2, SPAR_GAP = 0.5;
+export const SPAR_EACH = BUTT_SECONDS + SPAR_GAP;
+// The next leg of a play, or null when there is none (it is over, or it is not playing).
+export function nextAct(visit: Visit, now: number): Visit | null {
+  const act = visit.acts?.[0];
+  if (!act) return null;
+  const spec = CRITTERS[visit.id], lead = act.until !== undefined ? Math.max(0.05, act.until - now) : act.lead ?? 0.3, speed = act.speed ?? spec.speed;
+  // (The puppy's run is a `chase`, the Maltese's `running`.)
+  const puppyRuns = Boolean(act.run) && visit.id === 'puppy';
+  return { ...visit, acts: visit.acts!.slice(1), path: act.path, start: now, lead, duration: lead + pathLength(act.path) / speed, speed,
+    rhythm: act.run ? RUNNING : RHYTHMS[visit.id], butt: act.at === undefined ? undefined : act.at - now, butts: act.butts, sits: Boolean(act.sits), rising: false,
+    chase: puppyRuns, running: Boolean(act.run) && !puppyRuns, play: false, following: false, fadeIn: false,
+    walked: visit.walked + visitDistance(visit, visit.start + visit.duration) };
+}
+// Standing at `here`, turned to `to` (1: right, -1: left).
+const facing = (here: Point, to: number): Point[] => [here, { x: here.x + to * 0.01, y: here.y }];
+const heads = (pose: { dx: number }): 1 | -1 => (pose.dx < 0 ? -1 : 1);
+
+// Two lambs: where the lamb's walk ends, another one trots up from one side, they stand face to face and butt foreheads SPAR_BUTTS
+// times, then each goes its own way. The second one is here only for this, so the Garden holds two lambs' pictures only meanwhile.
+type Coat = { id: string; loop: number; reach: number };
+export function planSpar({ visit, walk, now, me, other, key, clear, others = [] }: {
+  // `visit`: the lamb whose walk just ended; `walk`: the leg it would go on with; `clear`: nothing in the way between two points.
+  visit: Visit; walk: Visit; now: number; me: Coat; other: Coat; key: number; clear: (a: Point, b: Point) => boolean; others?: readonly Point[];
+}): { lamb: Visit; mate: Visit; meet: Point; hits: number[] } | null {
+  const end = visitPose(visit, visit.start + visit.duration), here = { x: end.x, y: end.y };
+  // Foreheads just touching when both are stretched out in the thrust.
+  const apart = me.reach + other.reach - 3, speed = CRITTERS.lamb.speed;
+  for (const dir of [heads(end), -heads(end)]) for (const strides of other.loop > 40 ? [2, 1] : [3, 2]) for (const slope of [0, 0.35, -0.35]) {
+    const length = strides * other.loop, across = length / Math.hypot(1, slope);
+    const spot = { x: here.x + dir * apart, y: here.y }, from = { x: spot.x + dir * across, y: spot.y + slope * across };
+    if (!clear(here, spot) || !clear(spot, { x: from.x + dir * LAMB_TAIL, y: from.y }) || !clear(here, { x: here.x - dir * LAMB_TAIL, y: here.y }) || others.some(o => distance(o, spot) < APART || distance(o, from) < APART)) continue;
+    const comes = FADE_SECONDS + length / speed, at = now + comes + 0.5, until = at + SPAR_BUTTS * SPAR_EACH;
+    const stand = nextAct({ ...visit, acts: [{ path: facing(here, dir), until, at, butts: SPAR_BUTTS }, { path: walk.path, lead: 0.8 }] }, now)!;
+    return {
+      lamb: { ...stand, walked: walk.walked },
+      mate: { key, id: 'lamb', coat: other.id, mate: true, path: [from, spot], start: now, lead: FADE_SECONDS, duration: comes, speed, rhythm: RHYTHMS.lamb, fadeIn: true, walked: 0,
+        acts: [{ path: facing(spot, -dir), until, at, butts: SPAR_BUTTS }, { path: [spot, from], lead: 0.3 }] },
+      meet: { x: here.x + dir * me.reach, y: here.y },
+      hits: Array.from({ length: SPAR_BUTTS }, (_, i) => at + i * SPAR_EACH + BUTT_HIT),
+    };
+  }
+  return null;
+}
+
+// A lamb and a dog: the dog sits down where it is, the lamb walks up to it (`approach`: its way to a spot in front of the dog,
+// lambPlaySpot) and gives it one soft butt on the chest. Then it skips off (`skip`) with the dog running after it, pulling up a body
+// length behind; or, with no `skip`, they stay a moment and part. `ends`: when hearts may rise, `at` the place.
+export const LAMB_PLAY_CHANCE = 0.3, LAMB_PLAY_FAR = 640, LAMB_SKIP_SPEED = 64;
+// How far in front of its middle a sitting dog's chest is, at its size in the Garden.
+export const DOG_CHEST: Readonly<Record<'puppy' | 'maltese', number>> = { puppy: 17, maltese: 11 };
+export const mayPlay = (dog: Visit, now: number) => !(dog.leaving || dog.held || dog.chase || dog.play || dog.running || dog.homing || dog.inScene || dog.acts || dog.rising
+  || dog.fadeIn && now < dog.start + dog.lead || dog.sits && now > dog.start + dog.lead - 3 && now < dog.start + dog.lead);
+// `side`: the side the lamb comes from (the dog turns to it); not given, the way the dog looks now.
+export function lambPlaySpot(dog: Visit, now: number, reach: number, side?: 1 | -1): { spot: Point; dir: 1 | -1 } {
+  const at = visitPose(dog, now), dir = side ?? heads(at);
+  return { spot: { x: at.x + dir * (reach + DOG_CHEST[dog.id as 'puppy' | 'maltese']), y: at.y }, dir };
+}
+export function planLambPlay({ visit, dog, now, me, approach, skip, side }: {
+  visit: Visit; dog: Visit; now: number; me: Coat; approach: Point[]; skip: Point[] | null; side?: 1 | -1;
+}): { lamb: Visit; dog: Visit; ends: number; at: Point } | null {
+  if (!mayPlay(dog, now) || approach.length < 2 || pathLength(approach) < 8 || pathLength(approach) > LAMB_PLAY_FAR) return null;
+  const { spot, dir } = lambPlaySpot(dog, now, me.reach, side), pose = visitPose(dog, now), sat = { x: pose.x, y: pose.y };
+  if (distance(approach[approach.length - 1], spot) > 0.5) return null;
+  // From afar it trots, so the dog is not left waiting.
+  const pace = pathLength(approach) > 160 ? LAMB_SKIP_SPEED : CRITTERS.lamb.speed, arrives = now + 0.3 + pathLength(approach) / pace, at = arrives + 0.6, over = at + BUTT_SECONDS + 0.2;
+  // A lamb can skip away only over a few strides; it ends its run standing.
+  const strides = skip ? Math.floor(Math.min(220, pathLength(skip)) / me.loop) : 0, runs = strides * me.loop >= 90;
+  const trot = runs ? trimEnd(skip!, pathLength(skip!) - strides * me.loop) : null;
+  const walks = nextAct({ ...visit, acts: [{ path: approach, lead: 0.3, speed: pace }, { path: facing(spot, -dir), until: over, at }, ...(trot ? [{ path: trot, lead: 0.1, speed: LAMB_SKIP_SPEED }] : [])] }, now)!;
+  const sitting = sitDown({ ...dog, following: false }, now, over - now + 1.6), quiet = { ...sitting, path: facing(sat, dir), duration: sitting.lead };
+  if (!trot) return { lamb: walks, dog: { ...quiet, acts: [] }, ends: over - 0.6, at: { x: (sat.x + spot.x) / 2, y: sat.y } };
+  // The dog runs the lamb's own trail, and gets there as it stops.
+  const stops = over + 0.1 + pathLength(trot) / LAMB_SKIP_SPEED, run = dog.id === 'puppy' ? RUN_SPEED : MALTESE_RUN_SPEED;
+  const trail = trimEnd([sat, ...trot], PULL_UP), start = Math.max(over + 0.5, stops - pathLength(trail) / run);
+  // (Its sit ends with getting up; then it is off.)
+  const lead = start - 0.1 - quiet.start;
+  return { lamb: walks, dog: { ...quiet, lead, duration: lead, acts: [{ path: trail, lead: 0.1, speed: run, run: true }] },
+    ends: Math.max(stops, start + pathLength(trail) / run) + 0.3, at: { x: (trail[trail.length - 1].x + trot[trot.length - 1].x) / 2, y: trot[trot.length - 1].y } };
 }

@@ -238,6 +238,7 @@
   const MAILBOX_KEY = 'petalpal-local-preview-mailbox-v1';
   let mailbox = {};
   // The Year of the Goat lambs: two small things done, the New Year's gift still to open (in its letter or on the page).
+  const sky = { on: false };
   const lambMode = new URLSearchParams(location.search).get('lambs');
   // The class timetable like lib/class-timetable.js. ?timetable=off: an older server; =full: two weeks' worth of classes; =over: a class that ended two minutes ago.
   const timetableMode = new URLSearchParams(location.search).get('timetable'), clockAt = minutes => { const d = new Date(Date.now() + minutes * 60000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -489,6 +490,9 @@
         return json({ ...timetable, given }, 200, 400);
       }
       // The Year of the Goat lambs like lib/year-lambs.js. ?lambs=off: an older server; ?lambs=last: one lamb short of all six.
+      // The live sky like lib/weather.js: set up, and off until it is turned on. ?sky=off: a server without it.
+      if (p === '/api/weather/location' && method === 'PUT') { sky.on = request.location !== null; return json({ enabled: sky.on, available: true, state: 'CLEAR', windy: false }); }
+      if (p === '/api/weather') return json({ enabled: sky.on, available: new URLSearchParams(location.search).get('sky') !== 'off', state: sky.on ? 'RAIN' : 'CLEAR', windy: false });
       if (p.startsWith('/api/collection/lambs')) {
         if (lambs.off) return json({ error: 'Not found' }, 404);
         if (method === 'PUT') { lambs.worn = request.worn; return json(lambState()); }

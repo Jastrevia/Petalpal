@@ -30,6 +30,7 @@ def coat(rgb, name):
     hole, n = ndimage.label(ndimage.binary_fill_holes(around) & ~around)
     size = ndimage.sum_labels(np.ones_like(hole), hole, range(1,n+1)) if n else []
     eye = around | np.isin(hole, [i+1 for i,v in enumerate(size) if v < 500])
+    eye &= pink < .4   # (not the shadow inside an ear, which would light up red on the black coat)
     spark = ndimage.gaussian_filter((eye & (dark<.6) & (lum>.6)).astype(float), .7)
     lit = a*np.array([1.5,1.4,1.3]) if name=='black' else a
     out = new*(1-dark[...,None])+np.where((eye & (sat>.25))[...,None],lit,a)*dark[...,None]

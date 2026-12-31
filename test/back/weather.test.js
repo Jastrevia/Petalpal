@@ -50,6 +50,10 @@ test("one cached MET call per grid point, with the app's User-Agent, If-Modified
   // No User-Agent configured: MET is never called.
   const silent = createWeatherService({ env: {}, fetchImpl: async () => assert.fail("no anonymous MET calls") });
   assert.equal((await silent.forecast({ lat: 1, lon: 1 })).source, "fallback");
+  // The app offers the live sky only where it is set up.
+  const off = { weatherLocation: { findUnique: async () => null } }, set = createWeatherService({ env: { WEATHER_USER_AGENT: "PetalPal/1.0 example.invalid" }, fetchImpl: async () => assert.fail("nobody asked for the sky") });
+  assert.equal((await gardenWeather(off, silent, "user_1")).available, false);
+  assert.equal((await gardenWeather(off, set, "user_1")).available, true);
 });
 
 test("owner opt-in stores the grid point only; off deletes it; answers never include the place", async () => {
@@ -60,7 +64,7 @@ test("owner opt-in stores the grid point only; off deletes it; answers never inc
     deleteMany: async () => { row = null; }
   } };
   const service = { forecast: async point => ({ state: "SNOW", windy: false, night: false, temperatureC: -2, windSpeedMs: 1, symbol: "snow", observedAt: null, source: "met", point }) };
-  assert.deepEqual(await gardenWeather(db, service, "user_1"), { enabled: false, state: "CLEAR", windy: false, night: false, temperatureC: null,
+  assert.deepEqual(await gardenWeather(db, service, "user_1"), { enabled: false, available: false, state: "CLEAR", windy: false, night: false, temperatureC: null,
     windSpeedMs: null, symbol: null, observedAt: null, source: "off", attribution: null });
   await setWeatherLocation(db, "user_1", { location: { lat: 49.28273, lon: -123.12074 } }, { now: NOW });
   assert.deepEqual({ lat: row.lat, lon: row.lon }, { lat: 49.3, lon: -123.1 });

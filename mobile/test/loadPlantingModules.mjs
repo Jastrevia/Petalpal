@@ -24,6 +24,7 @@ export function loadPlantingModules(storage, react, nativeStorage, web = true, d
       if (request === 'expo-router' && react) return { useFocusEffect: (fn) => react.useEffect(fn, [fn]) };
       if (request === '@react-native-async-storage/async-storage') return nativeStorage ?? {};
       // Native-only packages that Node cannot load: the installed version is unknown and OTA updates are off.
+      if (request === 'expo-location') return { Accuracy: { Lowest: 1 }, requestForegroundPermissionsAsync: async () => ({ granted: false }) };
       if (request === 'expo-application') return { nativeApplicationVersion: null, nativeBuildVersion: null, applicationId: null };
       if (request === 'expo-updates') return { isEnabled: false, channel: null, updateId: null, isEmbeddedLaunch: true };
       // The tea table is drawn with Skia and gestures, which Node cannot load either; teaTable.test.mjs covers it.
