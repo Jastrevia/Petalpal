@@ -1,12 +1,20 @@
 import { inlineSvg } from '../inlineSvg';
 import { Image as ExpoImage } from 'expo-image';
 import type { ReactNode } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 
 // Reusable windows into the original Treehouse painting (1024 × 1536). Every crop keeps the
 // source aspect ratio ("cover"), so pieces can be rearranged without stretching the artwork.
 const interior = require('../../../assets/bookhouse/interior.webp');
 const SOURCE = { width: 1024, height: 1536 };
+// The shelf shows this one painting through many windows. On iOS each React Native <Image> of it was decoded anew on the main
+// thread: 0.8 seconds with the screen held still whenever the Treehouse opened (iPad Pro, 2026-12-31). expo-image decodes it
+// once, off that thread, for all of them. Never scaled down: the camera moves in on it.
+function Painting({ style }: { style: ImageStyle }) {
+  return Platform.OS === 'ios'
+    ? <ExpoImage source={interior} contentFit="fill" allowDownscaling={false} cachePolicy="memory" priority="high" accessible={false} style={style} />
+    : <Image source={interior} resizeMode="stretch" fadeDuration={0} style={style} />;
+}
 export type Rect = readonly [x: number, y: number, width: number, height: number];
 
 // Regions measured on interior.png.
@@ -41,7 +49,7 @@ export function ArtCrop({ rect, width, height, alignX = .5, alignY = .5, style }
   const left = x * scale + (w * scale - width) * alignX;
   const top = y * scale + (h * scale - height) * alignY;
   return <View pointerEvents="none" accessible={false} style={[{ width, height, overflow: 'hidden' }, style]}>
-    <Image source={interior} resizeMode="stretch" fadeDuration={0}
+    <Painting
       style={{ position: 'absolute', left: -left, top: -top, width: SOURCE.width * scale, height: SOURCE.height * scale }} />
   </View>;
 }
@@ -49,9 +57,9 @@ export function ArtCrop({ rect, width, height, alignX = .5, alignY = .5, style }
 // The whole painting behind every Treehouse view: arch, lanterns and wisteria stay at the top.
 export function TreehouseBackdrop({ width, height, night, dim = 0 }: { width: number; height: number; night: boolean; dim?: number }) {
   const scale = Math.max(width / SOURCE.width, height / SOURCE.height);
+  const placed = { position: 'absolute', top: 0, left: (width - SOURCE.width * scale) / 2, width: SOURCE.width * scale, height: SOURCE.height * scale } as const;
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#3B2717', overflow: 'hidden' }]}>
-    <Image source={interior} resizeMode="stretch" fadeDuration={0} blurRadius={dim > 0 ? 2 : 0}
-      style={{ position: 'absolute', top: 0, left: (width - SOURCE.width * scale) / 2, width: SOURCE.width * scale, height: SOURCE.height * scale }} />
+    {dim > 0 ? <Image source={interior} resizeMode="stretch" fadeDuration={0} blurRadius={2} style={placed} /> : <Painting style={placed} />}
     {dim > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#2A1A0E', opacity: dim }]} />}
     <View style={[StyleSheet.absoluteFill, { backgroundColor: night ? '#091528' : '#CBDCE4', opacity: night ? .38 : .04 }]} />
   </View>;
@@ -88,7 +96,7 @@ export const LOCK_ICON = { uri: inlineSvg(`<svg xmlns="http://www.w3.org/2000/sv
 // that share a scale line up exactly, which lets the shelf be recomposed with a single blended join.
 export function ArtWindow({ scale, sx, sy, width, height, style }: { scale: number; sx: number; sy: number; width: number; height: number; style?: StyleProp<ViewStyle> }) {
   return <View pointerEvents="none" accessible={false} style={[{ width, height, overflow: 'hidden' }, style]}>
-    <Image source={interior} resizeMode="stretch" fadeDuration={0}
+    <Painting
       style={{ position: 'absolute', left: -sx * scale, top: -sy * scale, width: SOURCE.width * scale, height: SOURCE.height * scale }} />
   </View>;
 }
