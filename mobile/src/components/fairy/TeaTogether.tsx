@@ -110,11 +110,13 @@ export function TeaTogether({ onClose }: { onClose: () => void }) {
   const watered = () => { if (phase === 'fill' && table.water.get().level > .02 && table.water.get().level < 1) setHalf(true); };
 
   const { pail } = layout, taken = places.map(item => item !== null), lies = places.map(item => (item ? TEA_INGREDIENTS.indexOf(item) : -1));
-  const grip = useSharedValue({ x: 0, y: 0 }), { scale } = view, lift = 34 / scale;
+  const grip = useSharedValue({ x: 0, y: 0 }), down = useSharedValue({ x: 0, y: 0 }), { scale } = view, lift = 34 / scale;
   const pan = Gesture.Pan().minDistance(4).maxPointers(1)
-    .onStart(event => {
+    // Where the finger came down: by the time a quick drag begins, it is already past the thing it took.
+    .onBegin(event => { 'worklet'; down.set({ x: event.x, y: event.y }); })
+    .onStart(() => {
       'worklet';
-      const x = (event.x - event.translationX) / scale + view.x, y = (event.y - event.translationY) / scale + view.y;
+      const x = down.get().x / scale + view.x, y = down.get().y / scale + view.y;
       if (table.auto.value || table.hold.value !== FREE) return;
       if (phase === 'pour' && Math.abs(x - POT.x) < 150 && Math.abs(y - POT.y) < 160) { grip.set({ x: POT.x - x, y: POT.y - y }); table.finger.set({ x: POT.x, y: POT.y }); table.hold.set(WITH_POT); return; }
       if (phase === 'fill' && Math.abs(x - KETTLE.x) < 92 && Math.abs(y - KETTLE.y) < 112) {
