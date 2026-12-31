@@ -19,6 +19,14 @@
       },
       "channel": "android-test"
     },
+    "ios-test": {
+      "distribution": "internal",
+      "environment": "production",
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.2"
+      },
+      "channel": "ios-test"
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

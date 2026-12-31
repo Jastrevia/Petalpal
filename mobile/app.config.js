@@ -1,8 +1,9 @@
 const {appVariant,devBundleId,updateVersion,validateStoreEnvironment}=require('./release-config.cjs');
 module.exports=({config})=>{
  const env=process.env;
+ // ios-test is the store app too, signed for the team's own registered iPhones and iPads (installed over a cable, no TestFlight).
  // android-test is the store app as an APK, for trying it on real Android phones before Google Play; it gets the same checks.
- if(env.EAS_BUILD_PROFILE==='production'||env.EAS_BUILD_PROFILE==='android-test'||env.PETALPAL_STORE_BUILD==='1')validateStoreEnvironment(env);
+ if(env.EAS_BUILD_PROFILE==='production'||env.EAS_BUILD_PROFILE==='android-test'||env.EAS_BUILD_PROFILE==='ios-test'||env.PETALPAL_STORE_BUILD==='1')validateStoreEnvironment(env);
  // The dev variant (free Personal Team, docs/usability-testing.md) has its own name, scheme and bundle ID, so it installs beside the store app.
  const dev=appVariant(env)==='dev';
  // OTA hotfixes (EAS Update) reach store builds only; the dev variant never asks the update service.

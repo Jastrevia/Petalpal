@@ -95,3 +95,13 @@ test('a journal just saved offers its photo at once, and saving puts the keyboar
   assert.match(page, /<JournalCover [^>]*readOnly=\{writable && !editing && state !== 'saved'\}/);
   assert.match(page, /Keyboard\.dismiss\(\);\n\s+saving\.current = true; setState\('saving'\)/, 'Android keeps the keyboard up once a focused field is locked');
 });
+
+test('the iPhone and iPad test build is the store app: production variables, the store checks, its own update channel', () => {
+  const { build } = JSON.parse(fs.readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
+  const ios = build['ios-test'];
+  assert.equal(ios.distribution, 'internal');
+  assert.equal(ios.environment, 'production');
+  assert.deepEqual(ios.ios, build.production.ios, 'made on the same Xcode as the store app');
+  assert.equal(ios.channel, 'ios-test');
+  assert.match(fs.readFileSync(new URL('../app.config.js', import.meta.url), 'utf8'), /EAS_BUILD_PROFILE==='ios-test'\|\|[^\n]*validateStoreEnvironment/);
+});
