@@ -78,7 +78,8 @@ cd mobile && npx eas-cli@27.9.0 update:roll-back-to-embedded --channel productio
 3. 打包、提交：
    ```bash
    npx eas-cli@27.9.0 build --platform ios --profile production
-   npx eas-cli@27.9.0 submit --platform ios --profile production --latest
+   # submit 在本机读不到 EAS 云端的应用编号，要写在命令前面
+   PETALPAL_IOS_BUNDLE_ID=com.jastrevia.petalpal npx eas-cli@27.9.0 submit --platform ios --profile production --latest
    ```
 4. 严重问题可以在 App Store Connect 申请**加急审核**（Expedited Review）。
 5. 新版上架后，如果旧版本有严重问题，在 Render 设置 `APP_MIN_VERSION_IOS=1.0.2`，旧版本打开后会要求用户更新。
