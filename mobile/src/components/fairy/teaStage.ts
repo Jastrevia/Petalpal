@@ -12,6 +12,10 @@ export const GLASS = { ...piece(455, 1122, 92, 167), tea: [.5, .108] } as const;
 /** For fun: a lamp that lights up, and a music box whose dancer turns once it is open. Neither stands before the Fairy. */
 export const LAMP = { ...piece(150, 872, 122, 208), bud: [.76, .3] } as const;
 export const BOX = { shut: { x: 742, y: 885, w: 130, h: 136 }, open: { x: 742, y: 820, w: 173, h: 201 }, stand: [806, 936], dancer: { w: 140, h: 176, views: 8 } } as const;
+/** The pail for what they do not want after all; it stands on the ground beside the table (owner, 2026-12-31), where each painting has room. */
+export const PAIL = { w: 156, h: 147, tall: { x: 128, y: 1312 }, wide: { x: -40, y: 1118 } } as const;
+/** The middle of its open mouth. */
+export const pailMouth = (pail: { x: number; y: number }) => ({ x: pail.x - 2, y: pail.y - PAIL.h * .18 });
 /** The Fairy in her chair (left, top, size), and the tea in the cup she holds. */
 export const HER = { rest: { x: 632, y: 272.2, w: 434, h: 641 }, restTea: { x: 788.6, y: 458.2, w: 36, h: 14.4 }, drink: { x: 632, y: 278.2, w: 434, h: 635 }, drinkTea: { x: 816.2, y: 423.4, w: 34.2, h: 9.6 }, cup: [807, 466] } as const;
 export const FRONT: Box = { x: 620, y: 490, w: 480, h: 430 };
@@ -57,7 +61,7 @@ export function teaLayout(w: number, h: number, inset: { left: number; top: numb
     const under = view.y + (top + 86) / scale, room = (330 - under) / BODY.foot; // above her hair it may be as wide as the table
     size = Math.min(870, Math.max(790, room)); x = 505 - size / 2 - (870 - size) * 1.25; y = Math.max(under, Math.min(330 - BODY.foot * size, under + 60)); words = { left: inset.left + 14, top, width: right - inset.left - 14 };
   }
-  return { view, words, cabinet: { x, y, w: size, h: size * TALL } };
+  return { view, words, pail: PAIL[view.art], cabinet: { x, y, w: size, h: size * TALL } };
 }
 /** The vessels on the shelves: middle, size, and the place to press. */
 export function vesselsOf({ x, y, w }: Box) {
@@ -77,6 +81,17 @@ export const MOUTH = { x: POT.x + (POT.mouth[0] - .5) * POT.w, y: POT.y + (POT.m
 /** In the pot's own pixels: the water's surface at a level (the same numbers as the shader's), and the floor. */
 export const potSurface = (level: number) => { 'worklet'; return 250 - 78 * level; };
 export const POT_FLOOR = 226;
+/** Four places in the pot: across from its middle and down from its floor. */
+export const FLOOR_X = [-34, 34, -4, 14], FLOOR_Y = [0, 0, 9, -14];
+/** Which of the places that hold something a finger at (x, y) means; -1 beside the pot. */
+export function placeAt(x: number, y: number, taken: readonly boolean[]) {
+  'worklet';
+  const px = x - POT.x + POT.w / 2 - 152, py = y - POT.y + POT.h / 2;
+  if (Math.abs(px) > 105 || py < 96 || py > 285) return -1;
+  let best = -1, far = Infinity;
+  for (let at = 0; at < taken.length; at += 1) { const off = Math.abs(px - FLOOR_X[at] * .85) + .5 * Math.abs(py - POT_FLOOR + 14 - FLOOR_Y[at]); if (taken[at] && off < far) { best = at; far = off; } }
+  return best;
+}
 /** Where a piece stands with its spout over a point (x, y). */
 export function poseOver(piece: { w: number; h: number; spout: readonly [number, number]; tilt: number }, x: number, y: number, mirrored = false) {
   const [dx, dy] = spoutTip(piece, mirrored);

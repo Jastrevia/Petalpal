@@ -607,8 +607,8 @@
       lambs.teas ??= Number(new URLSearchParams(location.search).get('teas')) || 0;
       if (p === '/api/fairy/tea' && method === 'GET') return json({ drinks: [], steps: [], session: null, todayCount: lambs.teas, dailyLimit: 3, nextAvailableAt: lambs.teas >= 3 ? new Date(new Date().setHours(24, 0, 0, 0)).toISOString() : null, waitReason: null }, 200, 150);
       if (p === '/api/fairy/tea' && method === 'POST' && (lambs.teas ?? 0) >= 3) return json({ error: 'The fairy is resting', code: 'TEA_DAILY_LIMIT' }, 429, 200);
-      if (p === '/api/fairy/tea' && method === 'POST') return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
-      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1) && (lambs.teas = (lambs.teas ?? 0) + 1)) return json({ awarded: 3, levelUp: null, repeated: false, today: { count: lambs.teas, limit: 3 } }, 200, 200);
+      if (p === '/api/fairy/tea' && method === 'POST' && (lambs.brew = request.drink)) return json({ session: { id: 'localtea0001', drink: request.drink, status: 'STARTED', finishAfter: new Date(Date.now() + 8000).toISOString() } }, 201, 200);
+      if (p === '/api/fairy/tea/localtea0001/finish' && method === 'POST' && (lambs.done.tea = 1) && (lambs.teas = (lambs.teas ?? 0) + 1)) return json({ awarded: lambs.brew === 'dark-brew' ? -1 : 3, levelUp: null, repeated: false, today: { count: lambs.teas, limit: 3 } }, 200, 200);
       const eventRead = p.match(/^\/events\/(.+)$/);
       // Like DELETE /events/:eventId: the Event goes, and its flower with it (the daily count stays).
       if (eventRead && method === 'DELETE') {

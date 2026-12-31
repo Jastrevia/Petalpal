@@ -214,6 +214,16 @@ test("closeness awards: daily caps, each thing counts once, level-up reported", 
   assert.equal((await awardCloseness(db, { userId: "missing", source: "EVENT", key: "e", now })).awarded, 0);
 });
 
+test("a dark brew takes one point, never a level and never below nothing", async () => {
+  const db = fakeDatabase(OWNER), dark = async (key, day = "2026-10-22") => (await awardCloseness(db, { userId: "owner-1", source: "TEA_DARK", key, now: at(day) }));
+  assert.equal((await dark("tea:0")).awarded, 0, "nothing to take yet");
+  db.tables.fairyClosenessAward.push({ id: "seed", userId: "owner-1", source: "EVENT", awardKey: "seed", localDate: "2026-01-01", points: 37 });
+  assert.deepEqual(plain(await dark("tea:1")), { awarded: -1, levelUp: null });
+  assert.equal((await dark("tea:1")).awarded, 0, "once per tea");
+  assert.deepEqual([(await dark("tea:2")).awarded, (await dark("tea:3")).awarded], [-1, 0], "35 is where level 2 begins");
+  assert.equal((await closenessSummary(db, { userId: "owner-1", now: at("2026-10-22") })).level, 2);
+});
+
 test("reaching the top level reports the last title", async () => {
   const db = fakeDatabase(OWNER);
   db.tables.fairyClosenessAward.push({ id: "seed", userId: "owner-1", source: "EVENT", awardKey: "seed", localDate: "2026-01-01", points: 3229 });
@@ -237,13 +247,13 @@ test("summary and keepsake book", async () => {
   assert.equal(before.collection.received, db.tables.fairyKeepsakeGrant.length);
   assert.deepEqual(plain(before.today.find(row => row.source === "EVENT")), { source: "EVENT", count: 1, dailyCap: 3, points: 5, pointsEach: 5 });
   // Every row has a name in the app (mobile/src/components/bond/bondCopy.ts): the tea house is not in it yet.
-  assert.deepEqual(before.today.map(row => row.source), Object.keys(CLOSENESS_SOURCES).filter(source => source !== "TEA"));
+  assert.deepEqual(before.today.map(row => row.source), Object.keys(CLOSENESS_SOURCES).filter(source => !source.startsWith("TEA")));
   const bondCopy = readFileSync(new URL("../../mobile/src/components/bond/bondCopy.ts", import.meta.url), "utf8");
   for (const { source } of before.today) assert.match(bondCopy, new RegExp(`${source}: '[^']`), source);
   // The mood row asks for no more Events than the owner can write that day (2, VIP 3); other rows keep their own caps.
   const capped = async dailyEventLimit => Object.fromEntries((await closenessSummary(db, { userId: "owner-1", now: at("2026-10-21"), dailyEventLimit })).today
     .map(row => [row.source, row.dailyCap]));
-  assert.deepEqual(plain(await capped(2)), Object.fromEntries(Object.entries(CLOSENESS_SOURCES).filter(([source]) => source !== "TEA").map(([source, rule]) => [source, source === "EVENT" ? 2 : rule.dailyCap])));
+  assert.deepEqual(plain(await capped(2)), Object.fromEntries(Object.entries(CLOSENESS_SOURCES).filter(([source]) => !source.startsWith("TEA")).map(([source, rule]) => [source, source === "EVENT" ? 2 : rule.dailyCap])));
   assert.equal((await capped(3)).EVENT, 3);
   assert.equal((await capped(9)).EVENT, 3, "points still stop at the third mood");
   assert.deepEqual(plain(before.monthly), {
