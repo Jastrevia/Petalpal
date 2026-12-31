@@ -72,6 +72,8 @@ async function fixture(t) {
     return {
       $queryRawUnsafe: query,
       $queryRaw: async () => [{ locked: "" }],
+      auditEvent: { count: async ({ where }) => (await query(`SELECT count(*)::int AS n FROM "AuditEvent"
+        WHERE "actorUserId"=$1 AND "eventType"=$2 AND "targetSafeId"=$3`, where.actorUserId, where.eventType, where.targetSafeId))[0].n },
       dailyFlowerQuota: { findUnique: async ({ where }) => {
         const { userId, localDate } = where.userId_localDate;
         return (await query('SELECT * FROM "DailyFlowerQuota" WHERE "userId"=$1 AND "localDate"=$2', userId, localDate))[0] || null;

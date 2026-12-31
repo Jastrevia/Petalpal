@@ -22,7 +22,7 @@ export interface EventResponse {
   dailyFlowers?: { limit: number; planted: number; limitReached: boolean };
 }
 // Flowers planted today (server limit: 2 per account-local day; deleting one does not give it back)
-// and Events written today (limit: 4, each is read by the AI). `limit` is null, and `events` absent,
+// and Events written today (as many as flowers, plus 2 rewrites of deleted ones; each is read by the AI). `limit` is null, and `events` absent,
 // when the server lifts the limits for TEST runs.
 export interface FlowersToday { localDate: string; limit: number | null; planted: number | null; remaining: number | null;
   events?: { limit: number; written: number; remaining: number } }

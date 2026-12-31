@@ -33,6 +33,7 @@ function fixture() {
       return consent ? [{ ...consent }] : [];
     },
     user: { findUnique: async ({ where }) => users[where.id] || null },
+    auditEvent: { count: async () => 0 }, // No Event deleted today.
     event: {
       count: async ({ where }) => events.filter((event) =>
         event.ownerId === where.ownerId && event.localDate === where.localDate).length,

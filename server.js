@@ -176,7 +176,7 @@ import { apiDocsEnabled, assertAllowedOrigin, isAllowedOrigin, trustProxySetting
 import { assertIntegrationEnvironment } from "./lib/integration-environment.js";
 import { httpSecurity, securityHeaders, privateResponse } from "./lib/http-security.js";
 import { historyFlowerSelect, historyFlowerMetadata, sessionMetadata } from "./lib/history-metadata.js";
-import { flowerLimitEnabled, flowerPlantingOpen, flowerQuotaToday, reserveFlowerPlanting } from "./lib/flower-quota.js";
+import { eventQuotaToday, flowerLimitEnabled, flowerPlantingOpen, flowerQuotaToday, reserveFlowerPlanting } from "./lib/flower-quota.js";
 import { catalogFor, ITEM_TYPES, itemContext } from "./lib/items.js";
 import { deleteLook, outfitFor, saveLook, WardrobeError, wardrobeFor, wearLook, wearPieces } from "./lib/fairy-wardrobe.js";
 import { LayoutError, layoutFor, saveLayout } from "./lib/garden-layout.js";
@@ -2389,8 +2389,7 @@ app.get("/api/flowers/today", async (req, res) => {
     const flowers = await flowerQuotaToday(prisma, { userId: user.id, localDate, limit: await dailyFlowerLimitFor(prisma, user.id) });
     if (!flowerLimitEnabled()) return res.json(flowers);
     // As many Events a day as flowers (2, VIP 3): lib/flower-quota.js.
-    const written = await prisma.event.count({ where: { ownerId: user.id, localDate } });
-    res.json({ ...flowers, events: { limit: flowers.limit, written, remaining: Math.max(0, flowers.limit - written) } });
+    res.json({ ...flowers, events: await eventQuotaToday(prisma, { ownerId: user.id, localDate, limit: flowers.limit }) });
   } catch (err) {
     logServerError("GET /api/flowers/today error", err);
     res.status(500).json({ error: "Failed to load today's flowers" });
