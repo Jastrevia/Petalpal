@@ -142,3 +142,10 @@ New in 1.0.3: Garden > Activities > Class timetable can remind the user when a c
 - 原因：缩放时不用存好的底图，每帧全部重画。
 - 改法：和安卓、网页一样，缩放时先用底图；快不够用时提前换新的（`snapshotRunsOut`），手停下就是最清晰的。
 - 只改了 JS。先发给测试包：`npm run hotfix -- --test "说明"`。**还没在 iPad 上量过。**
+
+## 发更新（OTA）前必须做的（2026-12-30）
+
+- 一次更新最多 1000 个文件，app 有 1300 多个。`npm run hotfix` 现在只带安装包里没有的；以前的写法发不出去。
+- 每个上架包打好后，记下它带了哪些文件，并提交：`node scripts/recordBuildAssets.mjs <EAS build id>`
+  （iOS 和安卓各一次，写进 `mobile/embedded-assets/`）。没有清单，脚本会停下。
+- 发之前先检查，不会发布：`npm run hotfix -- --check --for 1.0.2`。1.0.2 查过：iOS 102 个、安卓 98 个文件，不缺图。
