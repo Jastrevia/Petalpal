@@ -154,7 +154,7 @@ function PetalSheet({ sheet, flow, detail }: { sheet: SkImage; flow: PetalFlow; 
 
 // Until the sheet is painted the petals are drawn themselves.
 function Petals({ flow, fit, detail }: { flow: PetalFlow; fit: number; detail: number | null }) {
-  const sheet = usePetalSheet(Platform.OS !== 'ios' && detail !== null, fit, detail ?? 1);
+  const sheet = usePetalSheet(detail !== null, fit, detail ?? 1);
   if (sheet && detail) return <PetalSheet sheet={sheet} flow={flow} detail={detail} />;
   return FLOATING_PETALS.map(petal => <Petal key={petal.id} petal={petal} seconds={flow.seconds} enabled={flow.enabled} fit={fit} />);
 }

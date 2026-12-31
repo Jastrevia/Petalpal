@@ -11,11 +11,15 @@ import { restingFrameSkipped } from './gardenRenderQuality';
 // `frozen` and paints nothing: one whole Garden kept the graphics chip busy for 30 ms, and each was a jerk in the page.
 export type GardenRest = 'awake' | 'quiet' | 'frozen';
 const QUIET_PAINT_MS = 600;
-export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void, oncePerFrame: boolean) {
+// iPad Pro and iPhone Pro screens change 120 times a second. The Garden ran after that and could not keep up: 65 to 74 uneven
+// frames, the graphics chip never idle, and the iPad so hot that iPadOS slowed it down (2026-12-30: 27 a second). Every
+// second change is 60 even ones. On a 60 Hz screen two frames are never this close.
+export const EVEN_FRAME_MS = 12;
+export function createFrameGate(gardenId: number, clock: () => number, nextFrame: (run: () => void) => void, oncePerFrame: boolean, evenMs = 0) {
   'worklet';
   let lastPaint = 0, lastTouch = clock(), touching = false, held: (() => void) | null = null, waiting = false;
   let asked = -1, lastTick = 0, tick = true, rest: GardenRest = 'awake';
-  const skipped = (now: number) => rest === 'frozen' || (rest === 'quiet' ? now - lastPaint < QUIET_PAINT_MS : restingFrameSkipped(now, lastTouch, lastPaint, touching));
+  const skipped = (now: number) => rest === 'frozen' || now - lastPaint < evenMs || (rest === 'quiet' ? now - lastPaint < QUIET_PAINT_MS : restingFrameSkipped(now, lastTouch, lastPaint, touching));
   const flush = () => {
     waiting = false;
     if (!held) return;
@@ -45,7 +49,7 @@ export function createFrameGate(gardenId: number, clock: () => number, nextFrame
     ticks() {
       if (rest !== 'awake') return false;
       const now = clock();
-      if (now !== asked) { asked = now; tick = !restingFrameSkipped(now, lastTouch, lastTick, touching); if (tick) lastTick = now; }
+      if (now !== asked) { asked = now; tick = now - lastTick >= evenMs && !restingFrameSkipped(now, lastTouch, lastTick, touching); if (tick) lastTick = now; }
       return tick;
     },
     /** The canvas is closing: the frame it still waits to paint is not painted. */

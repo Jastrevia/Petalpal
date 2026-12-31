@@ -1,7 +1,7 @@
 import { runOnUI } from 'react-native-reanimated';
 import { Platform } from 'react-native';
 import { runOnUISync } from 'react-native-worklets';
-import { createFrameGate, type GardenRest } from './gardenFrameGate';
+import { createFrameGate, EVEN_FRAME_MS, type GardenRest } from './gardenFrameGate';
 
 export { createFrameGate } from './gardenFrameGate';
 
@@ -22,12 +22,12 @@ const frameClock = () => {
 };
 
 export function installFrameGate(gardenId: number) {
-  const oncePerFrame = Platform.OS === 'android';
+  const evenMs = Platform.OS === 'ios' ? EVEN_FRAME_MS : 0;
   runOnUI(() => {
     'worklet';
     const closed = (uiGlobal().__closedGardens ??= {});
     delete closed[gardenId];
-    const gate = createFrameGate(gardenId, frameClock, run => uiGlobal().requestAnimationFrame(run), oncePerFrame), hold = gate.hold;
+    const gate = createFrameGate(gardenId, frameClock, run => uiGlobal().requestAnimationFrame(run), true, evenMs), hold = gate.hold;
     gate.hold = (id, paint) => closed[id] === true || hold(id, paint);
     uiGlobal().__skiaFrameGate = gate;
   })();

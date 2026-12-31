@@ -34,7 +34,7 @@ const VALUE = `
   // Neutral soft-light cannot lay a pale opaque film over the mineral detail.
 `;
 
-// Every pixel worked out whole, as iOS draws it.
+// Every pixel worked out whole, until the resting part is ready.
 export const WHOLE_RIPPLES = `
 uniform shader openWater;
 uniform shader shoreline;
