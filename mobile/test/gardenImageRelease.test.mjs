@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { configureGardenRootRelease, keepGardenImage, ownGardenCanvas } from '../src/components/garden/rendering/gardenImageRelease.ts';
+import { configureGardenRootRelease, gardenImagesIn, holdGardenImages, isKeptGardenImage, keepGardenImage, ownGardenCanvas, releaseGardenImages } from '../src/components/garden/rendering/gardenImageRelease.ts';
 
 const picture = (log, name) => ({ __typename__: 'Image', dispose() { log.push(name); } });
 
@@ -21,4 +21,18 @@ test('A closed Garden lets go of each picture it drew once, and of no one else\'
   context.mock.timers.tick(5000);
   assert.deepEqual(freed, ['land', 'water']);
   assert.deepEqual(emptied, [7], 'its last frame and drawing list go too: they hold the snapshots');
+});
+
+test('Night turning to day takes the static runs down and makes them again: the lands they share stay, until the Garden closes', context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const freed = [], land = picture(freed, 'land'), bridge = picture(freed, 'bridge');
+  const release = holdGardenImages([land, null]);
+  // What a run does when it goes (GardenStaticRun.tsx on Android; webNativeHandles.ts asks isKeptGardenImage on the web).
+  releaseGardenImages(gardenImagesIn([{ props: { image: land }, children: [{ props: { image: bridge } }] }]));
+  context.mock.timers.tick(5000);
+  assert.deepEqual(freed, ['bridge']);
+  assert.equal(isKeptGardenImage(land), true);
+  release();
+  context.mock.timers.tick(5000);
+  assert.deepEqual(freed, ['bridge', 'land']);
 });

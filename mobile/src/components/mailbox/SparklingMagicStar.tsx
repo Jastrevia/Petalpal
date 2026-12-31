@@ -1,12 +1,18 @@
 import { memo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 
+// The champagne-gold star (#F3D48A) with its glow, painted once: five times as wide as the star, glow and all. As shadows on
+// a drawing the glow took the browser a fifth of a second whenever the envelopes came back; phones showed a plain cross.
+const STAR = require('../../../assets/mailbox/unread_star.webp');
+const WITH_GLOW = 5;
+
+// Only size, turn and strength move. With the glow's shadows moving too, they were worked out again for every frame and
+// every unread letter, and the Mailbox ran at ten frames a second.
 const TWINKLE_KEYFRAMES = `
 @keyframes petalpalTwinkle {
   0% {
     transform: scale(0.94) rotate(0deg);
     opacity: 0.88;
-    filter: drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 6px rgba(243, 212, 138, 0.85)) drop-shadow(0 0 12px rgba(243, 212, 138, 0.45));
   }
   22% {
     transform: scale(0.97) rotate(1deg);
@@ -15,7 +21,6 @@ const TWINKLE_KEYFRAMES = `
   44% {
     transform: scale(1.15) rotate(3deg);
     opacity: 1;
-    filter: drop-shadow(0 0 4.5px #FFFFFF) drop-shadow(0 0 9px rgba(243, 212, 138, 1)) drop-shadow(0 0 16px rgba(228, 180, 70, 0.70));
   }
   64% {
     transform: scale(0.98) rotate(-1deg);
@@ -24,12 +29,10 @@ const TWINKLE_KEYFRAMES = `
   78% {
     transform: scale(1.08) rotate(1.5deg);
     opacity: 0.96;
-    filter: drop-shadow(0 0 3.5px #FFFFFF) drop-shadow(0 0 7.5px rgba(243, 212, 138, 0.90));
   }
   100% {
     transform: scale(0.94) rotate(0deg);
     opacity: 0.88;
-    filter: drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 6px rgba(243, 212, 138, 0.85)) drop-shadow(0 0 12px rgba(243, 212, 138, 0.45));
   }
 }
 `;
@@ -76,6 +79,7 @@ export const SparklingMagicStar = memo(function SparklingMagicStar({
               transition:
                 'opacity 0.38s ease-out, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)',
               transform: isFadingOut ? 'scale(0.3)' : 'scale(1)',
+              willChange: 'transform, opacity',
             },
           }),
         },
@@ -84,64 +88,7 @@ export const SparklingMagicStar = memo(function SparklingMagicStar({
       pointerEvents="none"
       accessibilityLabel="Unread letter magic sparkle"
     >
-      {Platform.OS === 'web' ? (
-        <svg
-          width={size}
-          height={size}
-          viewBox="0 0 32 32"
-          style={
-            {
-              overflow: 'visible',
-              filter:
-                'drop-shadow(0 0 3px #FFFFFF) drop-shadow(0 0 7px rgba(243, 212, 138, 0.95)) drop-shadow(0 0 14px rgba(228, 180, 70, 0.65))',
-            } as any
-          }
-        >
-          <defs>
-            <radialGradient id="champagneGoldGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="25%" stopColor="#FFF8E2" />
-              <stop offset="65%" stopColor="#F3D48A" />
-              <stop offset="100%" stopColor="#E5B842" />
-            </radialGradient>
-            <radialGradient id="champagneCore" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-              <stop offset="100%" stopColor="#FFEAA0" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="starHaloGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFF2B8" stopOpacity="0.8" />
-              <stop offset="50%" stopColor="#F3D48A" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#E5B842" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
-          {/* Ambient luminous starlight aura halo */}
-          <circle cx="16" cy="16" r="14" fill="url(#starHaloGrad)" />
-
-          {/* Delicate diagonal secondary micro-rays (8-point starlight flair) */}
-          <path
-            d="M16 11 L19 13 L24 8 L21 16 L26 21 L19 19 L16 24 L13 19 L6 21 L11 16 L8 8 L13 13 Z"
-            fill="url(#champagneGoldGrad)"
-            opacity="0.82"
-          />
-
-          {/* Primary 4-Point Astroid Diamond Star */}
-          <path
-            d="M16 2 Q16 16 2 16 Q16 16 16 30 Q16 16 30 16 Q16 16 16 2 Z"
-            fill="url(#champagneGoldGrad)"
-          />
-
-          {/* Radiant white starlight diamond core */}
-          <circle cx="16" cy="16" r="3.0" fill="#FFFFFF" />
-          <circle cx="16" cy="16" r="5.5" fill="url(#champagneCore)" />
-        </svg>
-      ) : (
-        <View style={[styles.nativeCore, { width: size, height: size }]}>
-          <View style={styles.nativeRayVertical} />
-          <View style={styles.nativeRayHorizontal} />
-          <View style={styles.nativeCenterGleam} />
-        </View>
-      )}
+      <Image source={STAR} accessible={false} style={{ width: size * WITH_GLOW, height: size * WITH_GLOW }} />
     </View>
   );
 });
@@ -152,29 +99,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
-  },
-  nativeCore: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nativeRayVertical: {
-    position: 'absolute',
-    width: 2,
-    height: '100%',
-    backgroundColor: '#F3D48A',
-    borderRadius: 1,
-  },
-  nativeRayHorizontal: {
-    position: 'absolute',
-    width: '100%',
-    height: 2,
-    backgroundColor: '#F3D48A',
-    borderRadius: 1,
-  },
-  nativeCenterGleam: {
-    width: 3.5,
-    height: 3.5,
-    borderRadius: 1.75,
-    backgroundColor: '#FFFFFF',
   },
 });

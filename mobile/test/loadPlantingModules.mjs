@@ -28,6 +28,8 @@ export function loadPlantingModules(storage, react, nativeStorage, web = true, d
       if (request === 'expo-updates') return { isEnabled: false, channel: null, updateId: null, isEmbeddedLaunch: true };
       // The tea table is drawn with Skia and gestures, which Node cannot load either; teaTable.test.mjs covers it.
       if (/\/TeaTogether$/.test(request)) return { TeaTogether: 'TeaTogether' };
+      // The feelings around flowers are drawn with Skia and Reanimated; flowerFeelings.test.mjs covers them.
+      if (/\/FlowerFeelings$/.test(request)) return { FeelingLayer: 'FeelingLayer', FeelingsBehindFlowers: 'FeelingsBehindFlowers', feelingSeed: () => 1, useFeelings: () => null };
       if (/\/PetalRain$/.test(request)) return { PetalRain: 'PetalRain' }; // moved by Reanimated
       if (request.startsWith('@/assets/') || /\.(png|webp)$/.test(request)) return request;
       if (request.startsWith('.')) {

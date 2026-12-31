@@ -22,8 +22,12 @@ test('every update letter the server sends has words in both languages and its c
 });
 
 test('the update card shows once, and waits for the Garden\'s other cards', () => {
-  assert.match(card, /AsyncStorage\.setItem\(updateNoticeSeenKey\(userId\), open\)/, 'closing it is remembered per account');
-  assert.match(card, /seen !== undefined && seen !== waiting/, 'never before the saved answer is known');
+  assert.match(card, /AsyncStorage\.setItem\(updateNoticeSeenKey\(userId\), mark\)/, 'closing it is remembered per account');
+  assert.match(card, /seen !== undefined && seen !== seenMark\(waiting!\)/, 'never before the saved answer is known');
+  // New words under the same letter come up once more, also for someone who closed the first card or read the letter.
+  assert.match(card, /edition > 1 \? `\$\{id\}#\$\{UPDATE_NEWS\[id\]\.edition\}` : id/);
+  assert.match(card, /edition > 1 \|\| !isLetterReadConfirmed/);
+  assert.match(card, /giftsWait && <Text style=\{styles\.gifts\}/, 'no gift is promised once the letter has been opened');
   for (const wait of ['!paused', '!held', '!welcomeActive', 'inGarden', 'bookGone']) assert.ok(card.includes(wait), wait);
   assert.match(card, /supportedOrientations=\{MODAL_ORIENTATIONS\}/);
   const hud = read('src/components/garden/GardenHud.tsx');

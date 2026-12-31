@@ -91,7 +91,7 @@ function gardenRetirementGate(api: WebViewApi) {
       // React/Skia's asynchronous root unmount can submit its final picture
       // after the view cleanup. Do not let that resurrect a deferred picture.
       // Keep only numeric IDs here, never views, pictures or image references.
-      if (name === 'picture' && closed.has(String(nativeId))) {
+      if (name === 'picture' && closed.has(String(nativeId)) && !this.views[String(nativeId)]) {
         (value as WebPicture).dispose();
         return;
       }
@@ -136,5 +136,21 @@ export function ownGardenWebView(value: unknown, nativeId: number, retire: (pict
     if (deferred && deferred !== last) deferred.dispose();
     delete api.deferedPictures[id];
     delete api.deferedOnSize[id];
+  };
+}
+
+// Any other canvas (the pavilion's books, the Treehouse, a flower card). Skia keeps every closed one registered, with its
+// last picture and all the artwork in it: each visit to the pavilion held 7 MB until the page was reloaded. Called as the
+// canvas closes; what comes back is called once it has. Nothing is deleted here, since artwork may be shared with an open
+// canvas: once nothing points at it any more, webNativeHandles.ts lets it go.
+export function forgetWebView(value: unknown, nativeId: number) {
+  const api = value as WebViewApi | undefined, id = String(nativeId), view = api?.views?.[id];
+  if (!api || !view) return () => {};
+  const retired = gardenRetirementGate(api);
+  return () => {
+    // Shown again in the meantime: it has registered anew and is not closed after all.
+    if (api.views[id] !== view) return;
+    retired.add(id);
+    delete api.views[id]; delete api.deferedPictures[id]; delete api.deferedOnSize[id];
   };
 }

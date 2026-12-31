@@ -15,12 +15,14 @@ export const updateNoticeSeenKey = (userId: string) => `petalpal_update_notice_s
 // Quiet time in the Garden before the card: whatever else opens first (check-in, level-up, AI question) goes first.
 const QUIET_MS = 1200;
 const COPY = {
-  en: { eyebrow: (version: string) => `PetalPal ${version}`, title: 'New in your garden', open: 'Open the letter', later: 'Later' },
-  'zh-Hans': { eyebrow: (version: string) => `PetalPal ${version}`, title: '这次更新了什么', open: '去信箱拆礼物', later: '晚点再看' },
+  en: { title: 'New in your garden', open: 'Open the letter', read: 'See the letter', later: 'Later' },
+  'zh-Hans': { title: '这次更新了什么', open: '去信箱拆礼物', read: '去看看这封信', later: '晚点再看' },
 } as const;
 
-/** The update letter that is here and not opened yet, if this app has news for it. */
-const waitingUpdate = () => mailDeliveries().find(item => UPDATE_NEWS[item.id] && !isLetterReadConfirmed(item.id) && !isLetterDeleted(item.id))?.id ?? null;
+/** The update letter that is here, if this app has news for it: not opened yet, or with new words since. */
+const waitingUpdate = () => mailDeliveries().find(item => UPDATE_NEWS[item.id] && (UPDATE_NEWS[item.id].edition > 1 || !isLetterReadConfirmed(item.id)) && !isLetterDeleted(item.id))?.id ?? null;
+/** What is remembered once a card is closed. The first edition was remembered by its letter's id alone. */
+const seenMark = (id: string) => UPDATE_NEWS[id].edition > 1 ? `${id}#${UPDATE_NEWS[id].edition}` : id;
 
 // Once after an update: a small card with what is new and a way to its letter, whose gifts are waiting.
 // The server decides who gets the letter, so a new account never sees this. Closing the card marks it
@@ -46,7 +48,7 @@ export function UpdateNotice({ userId, locale, paused, onOpenLetter }: {
     AsyncStorage.getItem(updateNoticeSeenKey(userId)).then(value => { if (active) setSeen(value); }).catch(() => { if (active) setSeen(null); });
     return () => { active = false; };
   }, [userId]);
-  const ready = Boolean(waiting) && seen !== undefined && seen !== waiting && !open && !paused && !held && !welcomeActive && inGarden && bookGone;
+  const ready = Boolean(waiting) && seen !== undefined && seen !== seenMark(waiting!) && !open && !paused && !held && !welcomeActive && inGarden && bookGone;
   useEffect(() => {
     if (!ready) return;
     // Once open it stays until it is closed, and holds the Garden's other cards.
@@ -56,27 +58,29 @@ export function UpdateNotice({ userId, locale, paused, onOpenLetter }: {
   useEffect(() => () => { release.current?.(); release.current = null; }, []);
   const news = open ? UPDATE_NEWS[open] : null;
   if (!open || !news) return null;
+  const giftsWait = !isLetterReadConfirmed(open);
   const close = (toLetter: boolean) => {
-    setSeen(open); setOpen(null);
-    AsyncStorage.setItem(updateNoticeSeenKey(userId), open).catch(() => undefined);
+    const mark = seenMark(open);
+    setSeen(mark); setOpen(null);
+    AsyncStorage.setItem(updateNoticeSeenKey(userId), mark).catch(() => undefined);
     release.current?.(); release.current = null;
     if (toLetter) onOpenLetter(open);
   };
   return <Modal supportedOrientations={MODAL_ORIENTATIONS} transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => close(false)}>
     <View style={[styles.backdrop, clear]}>
       <View testID="update-notice" accessibilityViewIsModal style={styles.card}>
-        <Text style={styles.eyebrow}>{copy.eyebrow(news.version)}</Text>
+        <Text style={styles.eyebrow}>PetalPal</Text>
         <Text accessibilityRole="header" style={styles.title}>{copy.title}</Text>
         <View style={styles.rule} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.list}>
           {news.items.map(item => <View key={item.text.en} style={styles.item}>
-            <View style={styles.halo}><Image source={item.art} style={styles.art} resizeMode="contain" accessible={false} /></View>
+            <View style={styles.halo}><Image source={item.art} style={item.fills ? styles.fills : styles.art} resizeMode={item.fills ? 'cover' : 'contain'} accessible={false} /></View>
             <Text style={styles.text}>{item.text[locale]}</Text>
           </View>)}
-          <Text style={styles.gifts}>{news.gifts[locale]}</Text>
+          {giftsWait && <Text style={styles.gifts}>{news.gifts[locale]}</Text>}
         </ScrollView>
         <Pressable accessibilityRole="button" onPress={() => close(true)} style={({ pressed }) => [styles.button, pressed && styles.pressed, styles.focus]}>
-          <Text style={styles.buttonText}>{copy.open}</Text>
+          <Text style={styles.buttonText}>{giftsWait ? copy.open : copy.read}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => close(false)} style={({ pressed }) => [styles.later, pressed && styles.pressed, styles.focus]}>
           <Text style={styles.laterText}>{copy.later}</Text>
@@ -100,6 +104,7 @@ function makeStyles(theme: PanelTheme, light: boolean) {
     item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     halo: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F2ECDD', borderWidth: 1, borderColor: hair },
     art: { width: 38, height: 38 },
+    fills: { width: 46, height: 46 },
     text: { flex: 1, fontFamily: 'serif', fontSize: 15.5, lineHeight: 22, color: theme.text },
     gifts: { fontFamily: 'serif', fontSize: 15, lineHeight: 22, color: light ? '#7E5F25' : theme.gold, textAlign: 'center', marginTop: 2 },
     button: { alignSelf: 'stretch', minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: theme.gold, marginTop: 4 },

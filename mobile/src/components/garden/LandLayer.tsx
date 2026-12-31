@@ -1,7 +1,8 @@
 import { Platform } from 'react-native';
 import { Group, Image, Rect } from '@shopify/react-native-skia';
 import { useGardenArt } from './rendering/gardenArt';
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { holdGardenImages } from './rendering/gardenImageRelease';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { SkImage } from '@shopify/react-native-skia';
 import GardenStaticPicture from './GardenStaticPicture';
 import type { GardenLoadStore } from './loading/gardenReadiness';
@@ -23,6 +24,10 @@ export function GardenLandResources({ children, loadStore }: { children: ReactNo
   const images = useMemo(() => new Map(GARDEN_LANDS.slice(0, 7).map((land, index) =>
     [land.source, [central, upper, june, july, august, september, autumn][index]])),
   [central, upper, june, july, august, september, autumn]);
+  // Held for this Garden's whole life, before any run draws them. (iOS frees its pictures itself.)
+  const release = useRef(() => {});
+  useLayoutEffect(() => { release.current = holdGardenImages(images.values()); }, [images]);
+  useEffect(() => () => { if (Platform.OS !== 'ios') release.current(); }, []);
   const loaded = [central, upper, june, july, august, september, autumn].filter(Boolean).length;
   useEffect(() => { loadStore.publishLandsLoaded(loaded, 7); }, [loadStore, loaded]);
   useEffect(() => () => loadStore.publishLandsLoaded(0, 7), [loadStore]);

@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import type { GardenCanvasProps } from './GardenCanvas';
 import { afterNextFrames, createStaticRunHost, StaticRunContext, type GardenCamera, type MakeOffscreen, type SnapshotReach } from './gardenStaticRuns';
 import { closeGardenRenderer, openGardenRenderer, WARM_VIEWS, type GardenWebRenderer } from './gardenWebRenderer';
-import { GardenQualitySelector, frameSample, qualityMode, type QualitySignals, restingFrameSkipped } from './gardenRenderQuality';
+import { GardenQualitySelector, frameSample, keepsPicturesWhilePaused, qualityMode, type QualitySignals, restingFrameSkipped } from './gardenRenderQuality';
 import { ownGardenWebView } from './webCanvasCache';
 import { createFrameGate } from './gardenFrameGate';
 
@@ -19,7 +19,7 @@ type WebApi = {
 };
 const WARM_AT_MOST_MS = 2500;
 const viewApi = () => (globalThis as unknown as { SkiaViewApi: WebApi }).SkiaViewApi;
-export default function GardenCanvas({ children, style, ref, active, loadStore }: GardenCanvasProps) {
+export default function GardenCanvas({ children, style, ref, active, covered = false, loadStore }: GardenCanvasProps) {
   // eslint-disable-next-line react-hooks/immutability -- Skia's shared view id counter; taken once per canvas, as Skia's own Canvas does
   const nativeId = useMemo(() => SkiaViewNativeId.current++, []);
   // The pinned package publishes two declaration paths for the same Skia binding.
@@ -29,6 +29,9 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
   const activeRef = useRef(active);
   // eslint-disable-next-line react-hooks/refs -- Garden canvas: the frame loop reads the latest active flag without re-rendering the canvas owner
   activeRef.current = active;
+  const coveredRef = useRef(covered);
+  // eslint-disable-next-line react-hooks/refs -- Garden canvas: as above
+  coveredRef.current = covered;
   const redrawRef = useRef(() => {});
   const [runs] = useState(() => {
     const host = createStaticRunHost<SkPicture>();
@@ -172,6 +175,13 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
       if (view) renderer.warm([picture], view);
       return warmed >= WARM_VIEWS.length || performance.now() - warmStarted > WARM_AT_MOST_MS;
     };
+    let lookedAround = 0, keeping = false;
+    const keepsPictures = (now: number) => {
+      if (!coveredRef.current || now - lookedAround < 250) return coveredRef.current && keeping;
+      lookedAround = now;
+      const others = [...document.querySelectorAll('canvas')].filter(other => other !== canvas).map(other => other.clientWidth * other.clientHeight);
+      return keeping = keepsPicturesWhilePaused(true, canvas.clientWidth * canvas.clientHeight, others);
+    };
     const tick = (now: number) => {
       if (disposed) return;
       if (activeRef.current && document.visibilityState === 'visible') {
@@ -198,7 +208,7 @@ export default function GardenCanvas({ children, style, ref, active, loadStore }
           frames = []; draws = []; windowStart = now;
         }
       } else if (now < repaintUntil && document.visibilityState === 'visible') { repaintPaused(); resetTiming(); }
-      else { renderer.suspend(); resetTiming(); }
+      else { if (!keepsPictures(now)) renderer.suspend(); resetTiming(); }
       request = requestAnimationFrame(tick);
     };
     resize(); request = requestAnimationFrame(tick);

@@ -45,7 +45,7 @@ const LOOK: Record<string, Look> = {
   'mail-back': { category: 'invitation', botanicalIcon: 'lavender', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 580 },
   'mail-beta-beta-gift-2026-10': { category: 'invitation', botanicalIcon: 'crocus', paperTone: 'rose', illustrationType: 'none', estimatedHeight: 640 },
   // What a new version brought; the same news is on the Garden's card (garden/updateNews.ts).
-  'mail-update-1-0-2': { category: 'garden', botanicalIcon: 'crocus', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 660 },
+  'mail-update-1-0-2': { category: 'garden', botanicalIcon: 'crocus', paperTone: 'sage', illustrationType: 'none', estimatedHeight: 900 },
   'mail-staff-sorry': { category: 'system', botanicalIcon: 'sprig', paperTone: 'cream', illustrationType: 'none', estimatedHeight: 600 },
   'mail-staff-thanks': { category: 'system', botanicalIcon: 'lavender', paperTone: 'lavender', illustrationType: 'none', estimatedHeight: 600 },
 };
@@ -193,11 +193,12 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
         + 'In this letter is a Starlight avatar, one that usually waits for bond level 14, and treats for the dogs. A small thanks for a big help.',
       footerQuote: 'Every day becomes part of your garden.' },
     'mail-update-1-0-2': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'New in your garden',
-      snippet: 'What changed in PetalPal 1.0.2, and three small things for you…', headline: 'The garden has a few new things.',
-      body: 'PetalPal 1.0.2 is here. We have been busy in the garden, and wanted to tell you ourselves what is new.\n\n'
-        + 'The dogs have holiday outfits, and your Collection holds a holiday album. Letters can bring small gifts now, like this one. '
-        + 'Our Bond shows what the next level takes and what it brings. If you ever forget your password, you can reset it by email from the sign-in page. '
-        + 'Pages fit better when you turn your phone sideways, the Garden moves more smoothly, and voice recording is quicker.\n\n'
+      snippet: 'What is new in the garden, and three small things for you…', headline: 'The garden has a lot of new things.',
+      body: 'We have been busy in the garden, and wanted to tell you ourselves what is new.\n\n'
+        + 'PPL answers now. Write down something that happened, and she is glad with you, or keeps you company for a while. With AI on, the feelings in your words glow around that flower in the Garden: a small sun, a rainbow, a little rain.\n\n'
+        + 'There are two new things to do. Make tea with PPL, with twelve ingredients and thirty-six recipes to find. Or keep your classes in a timetable, one tap for each.\n\n'
+        + 'The dogs live in the Garden now, with a house of their own, nine foods and holiday outfits. The Silktail Fox comes by on special days. And from January 1, lambs arrive for the Year of the Goat, six in all.\n\n'
+        + 'The Mailbox has a list, and letters can bring gifts, like this one. Our Bond shows what the next level takes and what it brings. If you forget your password, you can reset it by email. The Garden moves more smoothly, and pages fit better when your phone is on its side.\n\n'
         + 'We tucked three things into this envelope: a Bloom avatar, a rare keepsake PPL had been saving, and a few treats for the dogs. Thank you for being here.',
       footerQuote: 'KEEP GROWING, ONE DAY AT A TIME' },
     'mail-staff-sorry': { ...TEAM_EN, sender: 'The PetalPal team', subject: 'We fixed it',
@@ -313,11 +314,12 @@ export const MAIL_WORDS: Record<'en' | 'zh-Hans', Record<string, Words>> = {
         + '信里有一个星光头像，平时要到亲密度 Lv 14 才有，还有几份狗狗点心。小小的谢意，谢谢你帮了大忙。',
       footerQuote: '每一天，都会成为你花园的一部分。' },
     'mail-update-1-0-2': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '花园里的新东西',
-      snippet: 'PetalPal 1.0.2 更新了什么，还有三样小礼物…', headline: '花园里添了些新东西。',
-      body: 'PetalPal 1.0.2 来了。这段时间我们一直在花园里忙，想亲口告诉你多了些什么。\n\n'
-        + '狗狗有了节日新衣，收藏里多了一本节日纪念册，花园里的来信也会带上小礼物，就像这一封。'
-        + '亲密度页面会告诉你，离下一级还差什么，升级会得到什么。忘记密码的话，在登录页用邮箱就能重设。'
-        + '手机横过来时，各个页面显示得更合适，花园更流畅，语音录入也更快了。\n\n'
+      snippet: '花园里多了些什么，还有三样小礼物…', headline: '花园里添了好多新东西。',
+      body: '这段时间我们一直在花园里忙，想亲口告诉你多了些什么。\n\n'
+        + '小花仙 PPL 会回应你了。写下一件事，开心时她替你高兴，难过时她陪你待一会儿。打开 AI 后，你字里的心情还会围着花园里那朵花发光：小太阳、彩虹、一场小雨。\n\n'
+        + '多了两件可以做的事。一件是和小花仙喝茶，十二种材料，三十六款食谱，等你慢慢解锁。一件是课程表，点一下就能加课。\n\n'
+        + '狗狗住进了花园，有自己的小屋、九种吃的和节日新衣。特别的日子里，绢尾狐会来做客。从 1 月 1 日起，羊年的小羊也会来，一共六只。\n\n'
+        + '信箱有了目录，来信会带上小礼物，就像这一封。亲密度页面会告诉你，离下一级还差什么，升级会得到什么。忘记密码的话，用邮箱就能重设。花园更流畅，手机横过来时页面也更合适。\n\n'
         + '随信放了三样小东西：一个花开头像，一件小花仙 PPL 悄悄收着的稀有信物，还有几份狗狗点心。谢谢你一直在这里。',
       footerQuote: '慢慢生长，一天一天来。' },
     'mail-staff-sorry': { ...TEAM_ZH, sender: 'PetalPal 团队', subject: '我们修好了',

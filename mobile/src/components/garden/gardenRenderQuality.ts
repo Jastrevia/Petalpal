@@ -26,6 +26,11 @@ export function restingFrameSkipped(now: number, lastTouch: number, lastPaint: n
   'worklet';
   return !touching && now - lastTouch > AWAKE_MS && now - lastPaint < RESTING_FRAME_MS;
 }
+// Under a panel the paused Garden keeps its pictures on the graphics card: handing some 90 MB of them back when the panel
+// closed stood still for up to a tenth of a second, every time. It holds no more than while it was looked at. They are
+// let go when a panel paints a large picture of its own (tea, tarot), so that two scenes are never held at once.
+export const keepsPicturesWhilePaused = (covered: boolean, screenArea: number, otherCanvasAreas: readonly number[]) =>
+  covered && otherCanvasAreas.reduce((sum, area) => sum + area, 0) < screenArea * .4;
 export type FrameSample = { p90FrameMs: number; p90DrawMs: number; count: number };
 // AUTO opens at the display's native resolution (HIGH, up to 3x) and steps down to BALANCED
 // (2x) only when this device cannot keep up; it never drops below 2x (PERFORMANCE stays a dev

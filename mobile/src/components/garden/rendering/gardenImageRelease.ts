@@ -27,6 +27,15 @@ export function releaseGardenImages(images: Set<SkImage>, released: () => void =
   if (images.size) globalThis.setTimeout(() => { for (const image of images) image.dispose(); released(); }, LAST_FRAMES_MS);
 }
 
+/** Pictures loaded once and drawn by several static runs (the lands). A run is taken down and made again whenever the scene's
+ * colour layer comes or goes (dusk, dawn, rain), and freed what it drew: the lands were gone until the page was loaded again.
+ * Whoever loaded them holds them instead, and lets them go here. */
+export function holdGardenImages(images: Iterable<SkImage | null>) {
+  const held = new Set<SkImage>();
+  for (const image of images) if (image) { keepGardenImage(image); held.add(image); }
+  return () => releaseGardenImages(held);
+}
+
 const gardens = new Set<number>(), configured = new WeakSet<object>();
 /** The canvas with this id draws a Garden: its pictures go when it closes. */
 export function ownGardenCanvas(id: number) { gardens.add(id); }

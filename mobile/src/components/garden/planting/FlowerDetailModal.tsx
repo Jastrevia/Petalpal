@@ -22,7 +22,8 @@ import { DeleteFlowerDialog, DeleteMessageDialog } from './DeleteFlowerDialog';
 import { readEvent } from '../../../services/events';
 import { useAppLocale } from '../../../services/locale';
 import { flowerMeaningText, flowerNameText } from '../../../services/flowerNames';
-import { useMessageReactions } from '../../../services/messageReactions';
+import { optimisticReaction, useMessageReactions } from '../../../services/messageReactions';
+import { useDislike } from './useDislike';
 import { PANEL_THEMES, usePanelTheme, type PanelTheme } from '../../features/PanelTheme';
 import { MODAL_ORIENTATIONS } from '../../../constants/orientation';
 import { useFeaturePaused } from '../../../services/appConfig';
@@ -78,6 +79,7 @@ export default function FlowerDetailModal() {
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
   const [deleteMessageError, setDeleteMessageError] = useState('');
+  const dislike = useDislike(react, selectedFlower?.flowerId, confirmDelete || messageToDelete !== null);
   // Owner-only, on tap: the Event this flower grew from (GET /events/:id is owner-scoped).
   const [sourceEvent, setSourceEvent] = useState<{ id: string; state: 'loading' | 'ready' | 'error'; text?: string } | null>(null);
   const eventId = selectedFlowerIsOwner ? selectedFlower?.sourceEventId : undefined;
@@ -225,7 +227,8 @@ export default function FlowerDetailModal() {
               const votable = message.id && !message.pending && authorId !== currentUserId;
               const mineToDelete = Boolean(message.id && !message.pending && currentUserId && authorId === currentUserId);
               const id = message.id as string;
-              const reaction = votable ? reactions[id] : undefined;
+              const waiting = Boolean(votable && dislike.waiting === id), saved = votable ? reactions[id] : undefined;
+              const reaction = waiting ? optimisticReaction(saved, 'DISLIKE') : saved;
               const working = Boolean(votable && reactionBusy[id]);
               return <View key={message.id || index}>
               <View style={styles.messageRow}>
@@ -236,17 +239,15 @@ export default function FlowerDetailModal() {
                 {votable ? <View style={styles.reactions}>
                   <Pressable testID="message-like" accessibilityRole="button" accessibilityLabel={reaction?.mine === 'LIKE' ? copy.unlike : copy.like}
                     accessibilityState={{ selected: reaction?.mine === 'LIKE', busy: working }}
-                    onPress={() => void toggle(id, 'LIKE')} hitSlop={6} style={[styles.reaction, reaction?.mine === 'LIKE' && styles.reactionSelected]}>
+                    onPress={() => { if (waiting) dislike.cancel(); if (!waiting || saved?.mine !== 'LIKE') void toggle(id, 'LIKE'); }} hitSlop={6} style={[styles.reaction, reaction?.mine === 'LIKE' && styles.reactionSelected]}>
                     <Text style={[styles.reactionIcon, reaction?.mine === 'LIKE' && styles.reactionChosen]}>👍🏻</Text>
                     {reaction?.likes ? <Text style={styles.reactionCount}>{reaction.likes}</Text> : null}
                   </Pressable>
-                  {/* A new dislike asks why first (the same reasons as a report), and counts once a reason is sent.
-                      Tapping your dislike again just removes it. */}
+                  {/* Tapping your dislike again removes it. A new one left alone for three seconds opens the reasons and Block. */}
                   <SafetyActions dislike messageId={message.id} userId={authorId} onBlocked={closeFlowerDetail}
-                    onReported={() => void react(id, 'DISLIKE')}
                     trigger={open => <Pressable testID="message-dislike" accessibilityRole="button" accessibilityLabel={reaction?.mine === 'DISLIKE' ? copy.undislike : copy.dislike}
                       accessibilityState={{ selected: reaction?.mine === 'DISLIKE', busy: working }}
-                      onPress={reaction?.mine === 'DISLIKE' ? () => void react(id, null) : working ? undefined : open} hitSlop={6}
+                      onPress={saved?.mine === 'DISLIKE' ? () => void react(id, null) : working ? undefined : () => dislike.press(id, open)} hitSlop={6}
                       style={[styles.reaction, reaction?.mine === 'DISLIKE' && styles.reactionSelected]}>
                       <Text style={[styles.reactionIcon, reaction?.mine === 'DISLIKE' && styles.reactionChosen]}>👎🏻</Text>
                     </Pressable>} />

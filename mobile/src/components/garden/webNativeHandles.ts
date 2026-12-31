@@ -23,12 +23,17 @@ export function configureGardenWebRootCleanup(
   isGarden: (nativeId: number) => boolean,
   // Painted once and shared by every Garden (SoftSprite.tsx): the next one still draws it.
   isShared: (image: object) => boolean = () => false,
+  // Every other canvas: taken off Skia's list once closed (webCanvasCache.ts, forgetWebView).
+  forget: (nativeId: number) => () => void = () => () => {},
 ) {
   if (rootsConfigured.has(prototype)) return;
   rootsConfigured.add(prototype);
   const unmount = prototype.unmount;
   prototype.unmount = function () {
-    if (!isGarden(this.container.nativeId)) return unmount.call(this);
+    if (!isGarden(this.container.nativeId)) {
+      const closed = forget(this.container.nativeId);
+      return unmount.call(this).then(result => { closed(); return result; });
+    }
     const handles = new Set<NativeHandle>();
     const visit = (nodes: ImageNode[]) => {
       for (const node of nodes) {

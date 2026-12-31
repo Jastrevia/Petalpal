@@ -10,6 +10,8 @@ import { usePlanting } from './PlantingContext';
 import { flowerInDepthPass, type FlowerDepthPass } from '../flowerOcclusion';
 import GardenStaticPicture from '../GardenStaticPicture';
 import { clusterDrawing, clusterFootprintRadius, hasClusterArt } from './flowerClusters';
+import { FeelingLayer, FeelingsBehindFlowers, feelingSeed, useFeelings, type PlantedFeelings } from './FlowerFeelings';
+import { feelingKind, flowerFeelings } from './feelingMotion';
 import { awaitsPlanting, type FlowerPlacementRecord } from './plantingPersistence';
 
 const ClusterLoader = memo(function ClusterLoader({ source, onLoad }: { source: number; onLoad: (source: number, image: SkImage) => void }) {
@@ -18,16 +20,21 @@ const ClusterLoader = memo(function ClusterLoader({ source, onLoad }: { source: 
   return null;
 });
 
+/** How far the wind bends what grows here now. */
+function windBend(x: number, y: number, t: number) {
+  'worklet';
+  const wind = gardenWind.value, gust = windGust(x, y, t);
+  const flutter = Math.sin(t * (2.1 + wind * 2.4) + x * 0.031 + y * 0.017);
+  return wind * (0.05 + 0.2 * gust) + wind * (0.03 + 0.06 * gust) * flutter;
+}
+
 /**
  * A cluster bending in the wind from its root: the stems shear downwind (the base stays planted)
  * and spring back, and each gust band that crosses the Garden bends the beds it passes in turn.
  */
 function Bending({ x, y, children }: { x: number; y: number; children: ReactNode }) {
   const transform = useDerivedValue(() => {
-    const t = gardenWeatherSeconds.value, wind = gardenWind.value;
-    const gust = windGust(x, y, t);
-    const flutter = Math.sin(t * (2.1 + wind * 2.4) + x * 0.031 + y * 0.017);
-    const bend = wind * (0.05 + 0.2 * gust) + wind * (0.03 + 0.06 * gust) * flutter;
+    const bend = windBend(x, y, gardenWeatherSeconds.value);
     // Points above the root have negative y, so a negative skew carries the tops downwind (+x).
     return [{ skewX: -bend }, { scaleY: 1 - Math.abs(bend) * 0.12 }];
   });
@@ -63,6 +70,31 @@ function ClusterBed({ flowers, cacheStatic = false }: { flowers: readonly Flower
   </Group>;
 }
 
+/** The owner's flowers with the feelings AI read in their Events. A visiting friend gets none (services/garden.ts). */
+function feelingFlowers(flowers: readonly FlowerPlacementRecord[]): PlantedFeelings[] {
+  return flowers.flatMap(flower => {
+    const feelings = flowerFeelings(flower.secondaryEmotions), cluster = feelings.length ? clusterDrawing(flower) : null;
+    return cluster ? [{ seed: feelingSeed(flower.id), x: flower.worldX, y: flower.worldY, width: cluster.width, height: cluster.height,
+      tall: (flower.worldY - cluster.y) / cluster.width, source: cluster.source, kinds: feelings.map(feelingKind) }] : [];
+  });
+}
+
+/**
+ * The feelings while night or weather recolours the scene: drawn after that, like the lanterns, or their light would be
+ * dimmed with everything else.
+ */
+export function GradedFlowerFeelings() {
+  const { placements, activeMode, targetFlower, gardenOwnerUserId, currentUserId } = usePlanting();
+  const own = !gardenOwnerUserId || gardenOwnerUserId === currentUserId;
+  const plantingId = activeMode === 'planting' ? targetFlower?.flowerId : undefined;
+  const flowers = useMemo(() => own ? feelingFlowers(placements.filter(p => p.flowerId !== plantingId && !awaitsPlanting(p))) : [], [own, placements, plantingId]);
+  const feelings = useFeelings('graded', flowers, 'graded'), bending = useWindBendsFlowers();
+  return feelings && <>
+    <FeelingsBehindFlowers feelings={feelings} flowers={flowers} bend={bending ? windBend : null} />
+    <FeelingLayer feelings={feelings} side="front" />
+  </>;
+}
+
 export function ProductionPlantedFlowers({depthPass='all'}:{depthPass?:FlowerDepthPass}) {
   runtimeAudit.render('ProductionPlantedFlowers');
   const {placements,activeMode,targetFlower,previewCoords,validationResult,showDevFootprints,showDevHitboxes,
@@ -79,13 +111,18 @@ export function ProductionPlantedFlowers({depthPass='all'}:{depthPass?:FlowerDep
   const color=validationResult?.isValid?'#C9A96E':'#D9A0B0';
   // The partner's mood effects, today only and on the owner's own Garden (account timezone).
   const own=!gardenOwnerUserId||gardenOwnerUserId===currentUserId;
-  const moodFlowers=useMemo(()=>own?planted.filter(p=>(p.sourceType||p.sourceEventId)&&hasClusterArt(p.speciesCode,p.flowerName)):[],
+  // A flower whose feelings are drawn needs no second effect.
+  const moodFlowers=useMemo(()=>own?planted.filter(p=>(p.sourceType||p.sourceEventId)&&hasClusterArt(p.speciesCode,p.flowerName)&&!flowerFeelings(p.secondaryEmotions).length):[],
     [own,planted]);
+  const felt=useMemo(()=>own?feelingFlowers(planted):[],[own,planted]);
+  const feelings=useFeelings(depthPass,felt,'plain');
   return <Group>
     <GardenMoodEffectsLayer flowers={moodFlowers} timeZone={accountTimeZone} part="behind"/>
+    <FeelingLayer feelings={feelings} side="behind"/>
     <ClusterBed flowers={planted} cacheStatic/>
     {pending.length>0&&<Group opacity={validationResult?.isValid ? .6 : .32}><ClusterBed flowers={pending}/></Group>}
     <GardenMoodEffectsLayer flowers={moodFlowers} timeZone={accountTimeZone} part="front"/>
+    <FeelingLayer feelings={feelings} side="front"/>
     {pending.map(p=><Group key="preview-ring">
       <Circle cx={p.worldX} cy={p.worldY} r={clusterFootprintRadius(p.month)+4} color={color} opacity={.18}/>
       <Circle cx={p.worldX} cy={p.worldY} r={clusterFootprintRadius(p.month)} color={color} opacity={.85} style="stroke" strokeWidth={2}/>

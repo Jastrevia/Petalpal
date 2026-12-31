@@ -33,6 +33,25 @@
 - 新旧画面逐点比过：255 级里最多差 2 级。
 - 真手机还没测。都是 JS 改动，热更新就能送到手机。
 
+## 2026-12-30 每一页都量过一遍（画质不变，只改网页）
+
+在 M2 Mac 的浏览器里测，手机大小的窗口：
+
+| | 之前 | 现在 |
+|---|---|---|
+| 信箱 | 约 10 帧 | 60 帧 |
+| 折信、展信 | 卡 0.2 秒 | 不卡 |
+| 走进凉亭 | 卡住 1.2 秒 | 0.04 秒 |
+| 关掉盖住花园的页面 | 卡 0.1 秒 | 0.03 秒 |
+| 进出凉亭 14 次 | 多占约 95 MB，不刷新不还 | 不再增加 |
+| 树屋开一次月书 | 多占约 14 MB，不刷新不还 | 不再增加 |
+
+- 信箱的光、花瓣和星星以前每一帧都重新算发光，现在只移动画好的图。
+- 凉亭四本书的书脊提前画好放进安装包（`mobile/scripts/pavilion-spines/README.md` 写了怎么重画）。
+- 画图库在网页上从不注销关掉的画布，最后一帧和整套图一直留着。现在所有画布关闭时都注销（`forgetWebView`），书页画完就放掉画板（`finishPicture`）。
+- 还剩的小停顿：树屋第一次翻开月书时有几下约 0.1 秒（在画书页），打开喝茶时三下约 0.1 秒。
+- 真手机还没测。
+
 ## 热更新发给谁
 
 `app.json` 现在是 1.0.3，所以不加参数只会发给 1.0.3。还在用 1.0.2 的人要单独发一次：
@@ -44,28 +63,44 @@ npm run hotfix -- "说明"
 
 能收热更新的旧版本写在 `mobile/release-config.cjs` 的 `UPDATABLE_VERSIONS`。以后的代码如果用到 1.0.2 没有的原生功能，就把它删掉。
 
+## 花的情绪特效和公告（2026-12-29 晚）
+
+- 花园里：AI 从事件里读出的心情（最多两种），会在那朵花身边变成会动的小特效，一共 18 种，可以两两叠加。只有自己看得到，朋友来访只看到花。花的卡片和事件页仍是原来的花。
+- 修好：花园开着时从夜里变成白天（或开始下雨），小岛会消失。
+- 应用里的公告卡片和“花园里的新东西”那封信，改成和商店里的 1.0（12 月 11 日上架）对比后的全部内容。看过旧公告的人会再弹一次，礼物不会重复领。
+- 花的留言：点👎马上算数，3 秒内再点一次就取消；过了 3 秒没取消，才弹出原因和拉黑；3 秒内关掉花的卡片，👎保留、不弹窗。
+- 都是 JS 和图片，后端不用部署：网页发布一次，手机热更新。
+
 ## 更新说明（App Store “What's New” / Google Play “Release notes”，都在 500 字以内）
+
+和商店里现在的 1.0 对比写的。实时天气和 VIP 还没开，没有写。
 
 **简体中文**
 
 ```
-· 小花仙会回应你写下的事：开心时恭喜你，紧张、生气、迷茫、难过时陪你待一会儿
-· 新活动「课程表」：点一下就能加课，下课时可以让小花仙提醒你休息
-· 新活动「和小花仙喝茶」：十二种材料，三十六款食谱，等你一一解锁
-· 羊年的六只小羊会来到花园里
-· 信箱多了目录，哪封没读、哪封有礼物，一眼就能看到
-· 花园更流畅，修好了一些小问题
+· 小花仙会回应你写下的事，开心、紧张、生气、难过都可以
+· 打开 AI 后，事件里的心情会围着花发光：小太阳、彩虹、小雨，一共十八种
+· 新活动「和小花仙喝茶」：十二种材料，三十六款食谱等你解锁
+· 新活动「课程表」：点一下就能加课，下课时可以提醒你休息
+· 狗狗住进花园，有自己的小屋、九种吃的和节日新衣
+· 1 月 1 日起，羊年小羊会来花园，一共六只
+· 信箱有了目录，来信会带上小礼物
+· 忘记密码可以用邮箱重设
+· 花园更流畅，横屏更合适，修好了一些小问题
 ```
 
 **English**
 
 ```
-• PPL answers what you write: she congratulates you on good news, and keeps you company when you are nervous, angry, lost or sad
-• New: a class timetable. Tap to add a class, and let PPL remind you to rest when it ends
-• New: tea with PPL. Twelve ingredients and thirty-six recipes to find
-• Six lambs come to the Garden for the Year of the Goat
-• Your Mailbox now lists every letter, so you can see what is unread and what holds a gift
-• A smoother Garden, and small fixes
+• PPL answers what you write, glad or sad
+• With AI on, the feelings in an Event glow around its flower: a small sun, a rainbow, a little rain
+• Tea with PPL: 36 recipes to find
+• A class timetable, with a rest reminder after class
+• The dogs live in your Garden, with a house, nine foods and holiday outfits
+• From January 1, lambs for the Year of the Goat
+• A Mailbox list, and letters with small gifts
+• Reset your password by email
+• A smoother Garden, better sideways, and small fixes
 ```
 
 ## 给审核员的话（加在原来的 Review Notes 后面）

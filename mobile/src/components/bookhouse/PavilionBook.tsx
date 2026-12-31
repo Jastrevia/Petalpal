@@ -1,20 +1,24 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { Canvas, Picture, Skia, FilterMode, MipmapMode, PaintStyle, BlendMode, TileMode, ImageFormat, createPicture, useImage, useFont,
+import { Canvas, Picture, Skia, FilterMode, MipmapMode, PaintStyle, BlendMode, TileMode, createPicture, useImage, useFont,
   type SkImage, type SkCanvas, type SkFont } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { finishPicture } from './finishPicture';
 import type { AppLocale } from '../../services/locale';
 import { drawBook, drawFloatShadow, type BookTextures } from './book3d/engine';
 import { projectPoint } from './book3d/motion';
 import { SPEC } from './book3d/math';
-import { PAVILION_SLOTS, PAVILION_CLOTH, pavilionFrame, type PavilionBookId, type PavilionGeometry } from './pavilionMotion';
+import { PAVILION_CLOTH, pavilionFrame, type PavilionBookId, type PavilionGeometry } from './pavilionMotion';
 import { PAVILION_TEXT, pavilionTitleLines } from './pavilionText';
 
-const BLANK = require('../../../assets/reflection/pavilion-leather-v4.webp');
-// Original approved English letterforms, isolated as alpha-only glyphs.
-const APPROVED_TITLE_GLYPHS = require('../../../assets/reflection/pavilion-approved-title-glyphs.png');
-// The existing Noto Serif SC subset is Song-style; covers keep their original font.
-const SPINE_FONT_ZH = require('../../../assets/fonts/PavilionLabels-Serif.ttf');
+// The leather spines with their gold titles, painted once (scripts/pavilion-spines): painting them on every visit held the
+// page still for over a second.
+export const PAVILION_SPINES: Record<AppLocale, Record<PavilionBookId, number>> = {
+  'zh-Hans': { weekly: require('../../../assets/reflection/spines/weekly-zh.webp'), monthly: require('../../../assets/reflection/spines/monthly-zh.webp'),
+    notes: require('../../../assets/reflection/spines/notes-zh.webp'), collection: require('../../../assets/reflection/spines/collection-zh.webp') },
+  en: { weekly: require('../../../assets/reflection/spines/weekly-en.webp'), monthly: require('../../../assets/reflection/spines/monthly-en.webp'),
+    notes: require('../../../assets/reflection/spines/notes-en.webp'), collection: require('../../../assets/reflection/spines/collection-en.webp') },
+};
 const WOOD = require('../../../assets/reflection/pavilion-empty-v3.webp');
 const GRAIN = require('../../../assets/bookhouse/journal/leather-grain.webp');
 const EDGES = require('../../../assets/bookhouse/journal/page-edges.webp');
@@ -27,21 +31,13 @@ const COVERS = {
 };
 export const PAVILION_LABEL_FONT = require('../../../assets/fonts/PavilionLabels-Serif.ttf');
 export const PAVILION_LABEL_FONT_ZH = require('../../../assets/fonts/PavilionLabels-ZH.ttf');
-type TitledSpine = { image: SkImage; uri: string };
 
-// The spine, cover and paper bakes are snapshotted to raster images straight away. On the web every offscreen (GPU)
-// surface is a new WebGL context that disposing the surface never releases (4 books x 2 spine layers at entry, then a
-// cover and a paper per opened book); past the browser's limit it drops the page's oldest live canvas and the page
+// The cover and paper bakes are snapshotted to raster images straight away. On the web every offscreen (GPU)
+// surface is a new WebGL context that disposing the surface never releases (a cover and a paper per opened
+// book); past the browser's limit it drops the page's oldest live canvas and the page
 // reloads (webPageGuard). On the web they therefore draw on CPU raster surfaces, which use no WebGL context.
 function bakeSurface(width: number, height: number) {
   return Platform.OS === 'web' ? Skia.Surface.Make(width, height) : Skia.Surface.MakeOffscreen(width, height);
-}
-function rasterSnapshot(surface: NonNullable<ReturnType<typeof bakeSurface>>) {
-  surface.flush();
-  const snapshot = surface.makeImageSnapshot(), image = snapshot.makeNonTextureImage?.() ?? snapshot;
-  if (image !== snapshot) snapshot.dispose();
-  surface.dispose();
-  return image;
 }
 function textWidth(font: SkFont, text: string) { return font.getGlyphWidths(font.getGlyphIDs(text)).reduce((sum, width) => sum + width, 0); }
 
@@ -188,91 +184,6 @@ function foil(
   gradient.dispose();
 }
 
-/** One physical foil treatment for approved English shapes and live Song glyphs. */
-function spineFoil(canvas: SkCanvas, mask: SkImage, width: number, height: number, id: PavilionBookId) {
-  const ivory = id === 'collection';
-  const paint = Skia.Paint(); paint.setAntiAlias(true);
-  const gradient = Skia.Shader.MakeLinearGradient(
-    { x: 0, y: 52 }, { x: 0, y: 103 },
-    (ivory ? ['#74411F', '#B38443', '#8C592C', '#72431E', '#A57436']
-      : ['#B98B47', '#F6D9A0', '#E4BE70', '#C89D52', '#EACB87']).map(c => Skia.Color(c)),
-    [0, .24, .48, .74, 1], TileMode.Clamp
-  );
-  const rect = Skia.XYWHRect(0, 0, width, height);
-  const source = Skia.XYWHRect(0, 0, mask.width(), mask.height());
-  // SrcIn colors only the alpha stencil. No leather-colored rectangle, glow,
-  // outline reinforcement or language-specific material can enter this layer.
-  const layer = (dx: number, dy: number, color: string | null, alpha: number) => {
-    canvas.saveLayer();
-    paint.setBlendMode(BlendMode.SrcOver); paint.setShader(null); paint.setAlphaf(1);
-    canvas.drawImageRectOptions(mask, source, Skia.XYWHRect(dx, dy, width, height), FilterMode.Linear, MipmapMode.Linear, paint);
-    paint.setBlendMode(BlendMode.SrcIn);
-    paint.setColor(Skia.Color(color ?? '#FFFFFF')); paint.setAlphaf(alpha);
-    if (!color) paint.setShader(gradient);
-    canvas.drawRect(rect, paint);
-    canvas.restore();
-  };
-  layer(.28, .38, ivory ? '#4C2814' : '#463019', .64);
-  layer(-.18, -.22, ivory ? '#D8B779' : '#FFE8B8', .42);
-  layer(0, 0, null, .97);
-  paint.dispose(); gradient.dispose();
-}
-
-/** Shelf textures rendered at 4x offscreen density for crisp high-DPI display. */
-export function usePavilionSpines(locale: AppLocale) {
-  const blank = useImage(BLANK), approvedGlyphs = useImage(APPROVED_TITLE_GLYPHS);
-  const fontAsset = locale === 'zh-Hans' ? SPINE_FONT_ZH : PAVILION_LABEL_FONT;
-  const font = useFont(fontAsset, 16);
-  const spines = useMemo(() => {
-    if (!blank || !approvedGlyphs || !font) return null;
-    const result = {} as Record<PavilionBookId, TitledSpine>;
-    for (const id of Object.keys(PAVILION_SLOTS) as PavilionBookId[]) {
-      const r = PAVILION_SLOTS[id], density = 4;
-      const surface = bakeSurface(r.width * density, r.height * density);
-      if (!surface) return null;
-      const canvas = surface.getCanvas(), paint = Skia.Paint();
-      canvas.scale(density, density);
-
-      // Both locales use the same continuous, unlettered leather material.
-      canvas.clear(Skia.Color('transparent'));
-      canvas.drawImageRectOptions(blank, Skia.XYWHRect(r.x, r.y, r.width, r.height), Skia.XYWHRect(0, 0, r.width, r.height), FilterMode.Linear, MipmapMode.Linear, paint);
-
-      // The foil layer has genuine zero alpha outside the glyphs. It is baked
-      // into the same spine texture used at rest and by the moving book mesh.
-      const lettering = bakeSurface(r.width * density, r.height * density);
-      if (!lettering) { paint.dispose(); surface.dispose(); return null; }
-      const glyphs = lettering.getCanvas();
-      glyphs.clear(Skia.Color('transparent'));
-      glyphs.scale(density, density);
-      if (locale === 'en') {
-        // Recover the approved proportions and exact two-line Flower Language
-        // layout instead of substituting another Latin font or shrinking it.
-        glyphs.drawImageRectOptions(approvedGlyphs, Skia.XYWHRect(r.x, r.y, r.width, r.height), Skia.XYWHRect(0, 0, r.width, r.height), FilterMode.Linear, MipmapMode.Linear, paint);
-      } else {
-        const text = pavilionTitleLines(id, locale)[0];
-        font.setSize(23.5);
-        font.setSize(Math.min(23.5, 23.5 * r.width * .86 / Math.max(1, textWidth(font, text))));
-        const x = (r.width - textWidth(font, text)) / 2;
-        // Noto Serif SC title outlines are centered 0.38 em above baseline.
-        // Use outline metrics rather than measureText (unsupported on web).
-        const baseline = 78 + font.getSize() * .38;
-        paint.setColor(Skia.Color('#FFFFFF'));
-        glyphs.drawText(text, x, baseline, paint, font);
-      }
-      const glyphImage = rasterSnapshot(lettering);
-      spineFoil(canvas, glyphImage, r.width, r.height, id);
-      glyphImage.dispose();
-
-      const image = rasterSnapshot(surface);
-      paint.dispose();
-      result[id] = { image, uri: `data:image/png;base64,${image.encodeToBase64(ImageFormat.PNG)}` };
-    }
-    return result;
-  }, [blank, approvedGlyphs, font, locale]);
-  useEffect(() => () => { if (spines) Object.values(spines).forEach(spine => spine.image.dispose()); }, [spines]);
-  return spines;
-}
-
 /** Localized carving samples the actual wood beneath the glyphs. No flat label panel. */
 export function PavilionEngraving({ locale, width, height, left, top, art, size }: {
   locale: AppLocale; width: number; height: number; left: number; top: number;
@@ -318,7 +229,7 @@ function coverTexture(image: SkImage, id: PavilionBookId, locale: AppLocale, fon
   canvas.drawImageRectOptions(image, Skia.XYWHRect(0, (image.height() - h) / 2, w, h), Skia.XYWHRect(0, 0, w, h), FilterMode.Linear, MipmapMode.Linear, paint);
   const lines = pavilionTitleLines(id, locale, true);
   lines.forEach((line, i) => foil(canvas, line, font, w, h * (lines.length > 1 ? .315 + i * .054 : .345), h * .047, id, locale, true));
-  paint.dispose(); return rasterSnapshot(surface);
+  paint.dispose(); return finishPicture(surface);
 }
 function paperTexture(image: SkImage) {
   const surface = bakeSurface(SPEC.W, SPEC.H); if (!surface) return null;
@@ -326,15 +237,15 @@ function paperTexture(image: SkImage) {
   canvas.drawImageRectOptions(image, Skia.XYWHRect(0, 0, image.width(), image.height()), Skia.XYWHRect(0, 0, SPEC.W, SPEC.H), FilterMode.Linear, MipmapMode.Linear, paint);
 
 
-  paint.dispose(); return rasterSnapshot(surface);
+  paint.dispose(); return finishPicture(surface);
 }
 
 /** The Treehouse motion, curved spine, page geometry and timing stay unchanged. */
-export function PavilionBook({ id, locale, spine, geometry, timeline, focus, onReady }: {
-  id: PavilionBookId; locale: AppLocale; spine: SkImage | null; geometry: PavilionGeometry;
+export function PavilionBook({ id, locale, geometry, timeline, focus, onReady }: {
+  id: PavilionBookId; locale: AppLocale; geometry: PavilionGeometry;
   timeline: SharedValue<number>; focus: SharedValue<number>; onReady: () => void;
 }) {
-  const grain = useImage(GRAIN), edges = useImage(EDGES), parchment = useImage(PAPER), hd = useImage(COVERS[id]);
+  const grain = useImage(GRAIN), edges = useImage(EDGES), parchment = useImage(PAPER), hd = useImage(COVERS[id]), spine = useImage(PAVILION_SPINES[locale][id]);
   const fontAsset = locale === 'zh-Hans' ? PAVILION_LABEL_FONT_ZH : PAVILION_LABEL_FONT;
   const font = useFont(fontAsset, 16);
   const cover = useMemo(() => hd && font ? coverTexture(hd, id, locale, font, grain) : null, [hd, font, grain, id, locale]);

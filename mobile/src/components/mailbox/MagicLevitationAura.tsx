@@ -1,5 +1,7 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { useDriftClock } from './driftClock';
 
 interface MagicParticle {
   id: number;
@@ -19,89 +21,41 @@ const FAIRY_DUST_COLORS = [
   'rgba(235, 205, 245, 0.65)', // Pale wisteria violet
 ];
 
+const makeParticles = (): MagicParticle[] => Array.from({ length: 8 }).map((_, i) => ({
+  id: i,
+  initialX: 30 + Math.random() * 200,
+  initialY: 40 + Math.random() * 50,
+  speedY: 12 + Math.random() * 16,
+  speedX: (Math.random() - 0.5) * 8,
+  size: 2.2 + Math.random() * 2.4,
+  color: FAIRY_DUST_COLORS[i % FAIRY_DUST_COLORS.length],
+  opacity: 0.35 + Math.random() * 0.45,
+}));
+
+function Mote({ particle: p, seconds }: { particle: MagicParticle; seconds: SharedValue<number> }) {
+  const drift = useAnimatedStyle(() => {
+    const time = seconds.value;
+    // Particles rise upward from the palms towards the envelopes, swaying, and fade in and out on the way
+    const y = 80 - ((p.initialY + time * p.speedY) % 75);
+    const x = (p.initialX + Math.sin(time * 2.0 + p.id) * 8) % 260;
+    return { opacity: p.opacity * Math.sin((y / 80) * Math.PI), transform: [{ translateX: x }, { translateY: y }] };
+  });
+  return <Animated.View style={[styles.particle, { width: p.size, height: p.size, borderRadius: p.size / 2, backgroundColor: p.color }, drift]} />;
+}
+
 export const MagicLevitationAura = memo(function MagicLevitationAura() {
-  const particlesRef = useRef<MagicParticle[]>(
-    Array.from({ length: 8 }).map((_, i) => ({
-      id: i,
-      initialX: 30 + Math.random() * 200,
-      initialY: 40 + Math.random() * 50,
-      speedY: 12 + Math.random() * 16,
-      speedX: (Math.random() - 0.5) * 8,
-      size: 2.2 + Math.random() * 2.4,
-      color: FAIRY_DUST_COLORS[i % FAIRY_DUST_COLORS.length],
-      opacity: 0.35 + Math.random() * 0.45,
-    }))
-  );
-
-  const [time, setTime] = useState(0);
-
-  useEffect(() => {
-    let animId: number;
-    let last = Date.now();
-
-    const loop = () => {
-      const now = Date.now();
-      const dt = Math.min((now - last) / 1000, 0.1);
-      last = now;
-      setTime((t) => t + dt);
-      animId = requestAnimationFrame(loop);
-    };
-
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
-  }, []);
-
+  const [particles] = useState(makeParticles);
+  const seconds = useDriftClock();
   // Subtle breathing pulse for the levitation aura
-  const auraPulse = 0.42 + Math.sin(time * 1.6) * 0.12;
+  const core = useAnimatedStyle(() => ({ opacity: 0.42 + Math.sin(seconds.value * 1.6) * 0.12 }));
+  const outer = useAnimatedStyle(() => ({ opacity: (0.42 + Math.sin(seconds.value * 1.6) * 0.12) * 0.65 }));
 
   return (
     <View style={styles.auraContainer} pointerEvents="none">
-      {/* ── Soft Ethereal Levitation Radiant Halo ── */}
-      <View
-        style={[
-          styles.glowCore,
-          {
-            opacity: auraPulse,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.glowOuter,
-          {
-            opacity: auraPulse * 0.65,
-          },
-        ]}
-      />
-
-      {/* ── Subtle Rising Fairy Dust Motes ── */}
-      {particlesRef.current.map((p) => {
-        // Particles rise upward from the palms towards the envelopes
-        const y = 80 - ((p.initialY + time * p.speedY) % 75);
-        const sway = Math.sin(time * 2.0 + p.id) * 8;
-        const x = (p.initialX + sway) % 260;
-        // Fade in as they rise, fade out at the top
-        const lifeProgress = y / 80;
-        const currentOpacity = p.opacity * Math.sin(lifeProgress * Math.PI);
-
-        return (
-          <View
-            key={p.id}
-            style={[
-              styles.particle,
-              {
-                left: x,
-                top: y,
-                width: p.size,
-                height: p.size,
-                borderRadius: p.size / 2,
-                backgroundColor: p.color,
-                opacity: currentOpacity,
-              },
-            ]}
-          />
-        );
-      })}
+      {/* Soft levitation halo */}
+      <Animated.View style={[styles.glowCore, core]} />
+      <Animated.View style={[styles.glowOuter, outer]} />
+      {particles.map(p => <Mote key={p.id} particle={p} seconds={seconds} />)}
     </View>
   );
 });
@@ -129,6 +83,7 @@ const styles = StyleSheet.create({
       web: {
         backgroundColor: 'rgba(250, 228, 170, 0.38)',
         filter: 'blur(14px)',
+        willChange: 'opacity',
         boxShadow: '0 0 28px rgba(250, 228, 170, 0.55)',
       },
     }),
@@ -145,12 +100,15 @@ const styles = StyleSheet.create({
       web: {
         backgroundColor: 'rgba(180, 230, 195, 0.22)',
         filter: 'blur(22px)',
+        willChange: 'opacity',
         boxShadow: '0 0 40px rgba(180, 230, 195, 0.35)',
       },
     }),
   },
   particle: {
     position: 'absolute',
+    left: 0,
+    top: 0,
     ...Platform.select({
       ios: {
         shadowColor: '#FFFFFF',
@@ -160,6 +118,7 @@ const styles = StyleSheet.create({
       },
       web: {
         boxShadow: '0 0 4px rgba(255, 255, 255, 0.8)',
+        willChange: 'transform, opacity',
       },
     }),
   },

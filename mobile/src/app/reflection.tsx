@@ -1,5 +1,5 @@
 import { pavilionScene, pavilionGeometry, pavilionFullLeaves, pavilionReadingCamera, PAVILION, PAVILION_CLOTH } from '../components/bookhouse/pavilionMotion';
-import { PavilionBook, PavilionEngraving, usePavilionSpines } from '../components/bookhouse/PavilionBook';
+import { PavilionBook, PavilionEngraving, PAVILION_SPINES } from '../components/bookhouse/PavilionBook';
 import { PAVILION_TEXT } from '../components/bookhouse/pavilionText';
 import { cancelAnimation, runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
 import { OPEN_MS, CLOSE_MS, OPEN_STAGES, CLOSE_STAGES, openTiming, closeTiming } from '../components/bookhouse/book3d/motion';
@@ -18,11 +18,14 @@ import { PetalCollection } from '../components/features/PetalCollection';
 import { MonthlyReport2 } from '../components/features/MonthlyReport2';
 import { PavilionBookReader } from '../components/bookhouse/PavilionBookReader';
 import { useAppLocale } from '../services/locale';
+import { useImage } from '@shopify/react-native-skia';
 
 // The shelf's books: Weekly, Monthly, the third one, notes about the reflections (safety note, disclaimers), and the
 // cream fourth one, the 花语集 (petal cards, kept insights, threads, letters, muted words).
 type Book = ReportType | 'notes' | 'collection';
 const BOOKS: Book[] = ['weekly', 'monthly', 'notes', 'collection'];
+// A bundled picture brings its own size, which absoluteFill does not replace.
+const spineFill = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' } as const;
 const rectStyle = (r: { x: number; y: number; width: number; height: number }) => ({ left: r.x, top: r.y, width: r.width, height: r.height });
 // Every label on this screen follows the app language; saved reflections keep their own words.
 const CHROME = {
@@ -80,7 +83,6 @@ function heading(report: SavedReport, lang: ShortLocale) {
   const label = weekLabel(report.periodKey, lang);
   return label.range ? `${label.title} · ${label.range}` : label.title;
 }
-const pavilionReference = require('../../assets/reflection/pavilion-reference-v3.webp');
 const pavilionEmpty = require('../../assets/reflection/pavilion-empty-v3.webp');
 const pavilionNight = require('../../assets/reflection/pavilion-night-v1.webp');
 const parchment = require('../../assets/bookhouse/journal/parchment.webp');
@@ -123,7 +125,7 @@ export default function Reflection() {
   // The pavilion opens with every book on the shelf. Tapping one pulls it out, carries it to the desk and opens it
   // (the green book is Weekly, the blue Monthly, the purple one the notes about them).
   const [open, setOpen] = useState<Book | null>(null);
-  const spines = usePavilionSpines(lang);
+  const spines = PAVILION_SPINES[lang];
   const pavilionText = PAVILION_TEXT[lang];
   const instructionFade = useState(() => new Animated.Value(1))[0];
   useEffect(() => {
@@ -270,15 +272,16 @@ export default function Reflection() {
   const show = (report: SavedReport) => setPageId(previous => ({ ...previous, [report.type]: report.id }));
 
   // A month entrance (a Garden sign) opens that month's book by itself: once per requested month, and only once the
-  // shared spine textures exist. Opening earlier mounted the moving book mid-load on a cold start (the startup crash).
+  // spine's picture is loaded. Opening earlier mounted the moving book mid-load on a cold start (the startup crash).
   // Later spine rebuilds, re-renders or closing the book never open it again.
   const autoOpened = useRef<number | null>(null);
+  const monthSpine = useImage(monthNumber ? spines.monthly : null);
   useEffect(() => {
-    if (!pavilionAutoOpen(monthNumber, !!spines, autoOpened.current)) return;
+    if (!pavilionAutoOpen(monthNumber, !!monthSpine, autoOpened.current)) return;
     autoOpened.current = monthNumber;
     setPageId(previous => ({ ...previous, monthly: null }));
     openBook('monthly');
-  }, [monthNumber, spines]);
+  }, [monthNumber, monthSpine]);
   // That month's report may be on an older page of the list: keep loading pages until it appears or the list ends.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads older pages until this month's report appears; not restructured (Weekly/Monthly load order)
@@ -606,9 +609,7 @@ export default function Reflection() {
           accessibilityLabel={pavilionText.titles[item]} accessibilityHint={lang === 'en' ? 'Take this book to the reading desk' : '把这本书取到阅读桌前'}
           disabled={!!turning || !!flying} onPress={() => { if (!justDragged()) openBook(item); }} pointerEvents={compact && open ? 'none' : 'auto'}
           style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height, overflow: 'hidden' }}>
-          {!out && (spines ? <Image source={{ uri: spines[item].uri }} accessible={false} resizeMode="stretch" style={StyleSheet.absoluteFill} />
-            : <Image source={pavilionReference} accessible={false} resizeMode="stretch" style={{ position: 'absolute',
-              left: scene.art.x - rect.x, top: scene.art.y - rect.y, width: scene.art.width, height: scene.art.height }} />)}
+          {!out && <Image source={spines[item]} accessible={false} resizeMode="stretch" style={spineFill} />}
         </Pressable>;
       })}
       {/* A phone reading a book: the whole painting fades in above the page (window, lake and the
@@ -620,16 +621,14 @@ export default function Reflection() {
         {BOOKS.filter(item => item !== open).map(item => {
           const rect = readingCamera.slot(item);
           return <View key={item} style={{ position: 'absolute', ...rectStyle(rect), overflow: 'hidden' }}>
-            {spines ? <Image source={{ uri: spines[item].uri }} accessible={false} resizeMode="stretch" style={StyleSheet.absoluteFill} />
-              : <Image source={pavilionReference} accessible={false} resizeMode="stretch" style={{ position: 'absolute',
-                left: -rect.x, top: -rect.y, width: readingCamera.art.width, height: readingCamera.art.height }} />}
+            <Image source={spines[item]} accessible={false} resizeMode="stretch" style={spineFill} />
           </View>;
         })}
       </Animated.View>}
       {/* On a phone the page covers the book; its edges would peek out past the narrower page, so the
           3D book fades out while the page is up and back in before it flies to the shelf. */}
       {open && <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, compact && { opacity: contentFade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
-        <PavilionBook key={open} id={open} locale={lang} spine={spines?.[open].image ?? null} geometry={geometry} timeline={timeline} focus={focus} onReady={bookReady} />
+        <PavilionBook key={open} id={open} locale={lang} geometry={geometry} timeline={timeline} focus={focus} onReady={bookReady} />
       </Animated.View>}
       {open && <Animated.View testID="reflection-book" pointerEvents={flying ? 'none' : 'box-none'}
         accessibilityElementsHidden={!!flying} importantForAccessibility={flying ? 'no-hide-descendants' : 'auto'}

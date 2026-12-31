@@ -1,6 +1,7 @@
 // Page and cover faces for the 3D book, painted once into images (JS thread) and then mapped onto the book.
 // Everything is drawn from the shipped textures (parchment, the month's spine painting, its baked cover) and live
 // journal data; nothing comes from the reference image.
+import { finishPicture } from '../finishPicture';
 import { drawBotanicalWatermark } from './watermark';
 import {
   BlendMode, FontSlant, FontWeight, Skia, TextAlign, TileMode, type SkCanvas, type SkImage, type SkTypefaceFontProvider,
@@ -20,10 +21,7 @@ export function paint(width: number, height: number, density: number, draw: (can
   const canvas = surface.getCanvas();
   canvas.scale(density, density);
   draw(canvas);
-  surface.flush();
-  const image = surface.makeImageSnapshot();
-  // Raster copy: shareable with the UI thread on native.
-  return image.makeNonTextureImage?.() ?? image;
+  return finishPicture(surface);
 }
 
 export type TextOptions = { size: number; italic?: boolean; color?: string; align?: TextAlign; maxLines?: number; spacing?: number; line?: number; weight?: FontWeight };
@@ -455,9 +453,7 @@ export function readingFace(o: { background: SkImage; fonts: SkTypefaceFontProvi
     canvas.drawPath(d.build(), fill(RULE));
   }
   canvas.restore();
-  surface.flush();
-  const image = surface.makeImageSnapshot();
-  return image.makeNonTextureImage?.() ?? image;
+  return finishPicture(surface);
 }
 
 export function plainPage(o: { parchment: SkImage; fonts: SkTypefaceFontProvider; kind: 'reading' | 'empty' | 'flyleaf'; spine?: SkImage | null }) {
