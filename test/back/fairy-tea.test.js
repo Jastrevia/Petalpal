@@ -36,10 +36,10 @@ const award = calls => async (db, args) => { calls.push(args); return { awarded:
 test("tea: start, second tap reuses the session, no instant finish, Bond points once per tea", async () => {
   const db = fakeDb(), calls = [];
   const state = await teaState(db, USER, { now: T0 });
-  assert.deepEqual(state.drinks.map(drink => drink.name), ["花草茶", "玫瑰茶", "蜂蜜咖啡", "红茶", "奶茶", "抹茶", "咖啡", "拿铁", "牛奶", "柠檬水", "果汁"]);
+  assert.deepEqual(state.drinks.map(drink => drink.name), ["花草茶", "玫瑰茶", "蜂蜜咖啡", "红茶", "奶茶", "抹茶", "咖啡", "拿铁", "牛奶", "柠檬水", "果汁", "黑暗料理"]);
   assert.equal(state.session, null); assert.equal(state.nextAvailableAt, null);
   const session = await startTea(db, USER, { drink: "rose-tea" }, { now: T0 });
-  assert.equal((await startTea(db, USER, { drink: "flower-tea" }, { now: later(1000) })).id, session.id);
+  assert.equal((await startTea(db, USER, { drink: "rose-tea" }, { now: later(1000) })).id, session.id);
   await assert.rejects(finishTea(db, USER, session.id, { now: later(TEA_RULES.minBrewMs - 1), award: award(calls) }), { code: "TEA_TOO_FAST" });
   const done = await finishTea(db, USER, session.id, { now: later(TEA_RULES.minBrewMs), award: award(calls) });
   assert.equal(done.session.status, "FINISHED"); assert.equal(done.awarded, 3); assert.deepEqual(done.today, { count: 1, limit: 3 }); assert.equal(done.repeated, false);
@@ -47,6 +47,22 @@ test("tea: start, second tap reuses the session, no instant finish, Bond points 
   assert.equal((await finishTea(db, USER, session.id, { now: later(9000), award: award(calls) })).repeated, true);
   await assert.rejects(finishTea(db, "user_1762000000002", session.id, { now: later(9000), award: award(calls) }), { code: "TEA_NOT_FOUND" });
   await assert.rejects(startTea(db, USER, { drink: "beer" }, { now: T0 }), { code: "TEA_INVALID" });
+});
+
+test("tea: a dark brew takes a point, and a pot poured away is not the next one", async () => {
+  const db = fakeDb(), calls = [];
+  const dark = await startTea(db, USER, { drink: "dark-brew" }, { now: T0 });
+  // Poured into the pail nine minutes later: the new pot has its own drink and its own ten minutes, in the same row.
+  const good = await startTea(db, USER, { drink: "milk-tea" }, { now: later(9 * 60_000) });
+  assert.equal(good.id, dark.id); assert.equal(good.drink, "milk-tea"); assert.equal(db.sessions.length, 1);
+  await assert.rejects(finishTea(db, USER, good.id, { now: later(9 * 60_000 + 1000), award: award(calls) }), { code: "TEA_TOO_FAST" });
+  await finishTea(db, USER, good.id, { now: later(11 * 60_000), award: award(calls) });
+  assert.equal(calls[0].source, "TEA");
+  // The same drink begun again after the first was left standing starts anew as well.
+  const first = await startTea(db, USER, { drink: "dark-brew" }, { now: later(12 * 60_000) }), again = await startTea(db, USER, { drink: "dark-brew" }, { now: later(13 * 60_000) });
+  assert.equal(again.id, first.id); assert.notEqual(again.startedAt, first.startedAt);
+  const done = await finishTea(db, USER, again.id, { now: later(14 * 60_000), award: async (_db, args) => { calls.push(args); return { awarded: -1, levelUp: null }; } });
+  assert.equal(calls[1].source, "TEA_DARK"); assert.equal(done.awarded, -1); assert.deepEqual(done.today, { count: 2, limit: 3 }); assert.equal(db.sessions.length, 2);
 });
 
 test("tea: three a local day, one after another if she likes, cold after 10 minutes", async () => {

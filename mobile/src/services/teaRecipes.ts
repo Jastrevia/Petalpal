@@ -1,8 +1,8 @@
 import type { AppLocale } from './locale';
-import { teaName, type TeaIngredient } from './teaRecipe';
+import { drinkIn, teaName, type TeaIngredient } from './teaRecipe';
 
-// The recipe book (图鉴; owner, 2026-12-29: making a new drink unlocks its recipe, and each has a name of its own that still says what it is). Every pot is one of these: the recipe
-// that uses the most of what is in it. The ids are also in lib/tea-recipes.js; a test keeps the two lists the same.
+// The recipe book (图鉴; owner, 2026-12-29: making a new drink unlocks its recipe, and each has a name of its own that still says what it is). A drink from the menu
+// (teaRecipe.ts) is one of these if nothing but honey or ice makes it different. The ids are also in lib/tea-recipes.js; a test keeps the two lists the same.
 export interface TeaRecipe { id: string; needs: readonly TeaIngredient[]; name: Record<AppLocale, string> }
 const recipe = (id: string, needs: string, zh: string, en: string): TeaRecipe => ({ id, needs: needs.split(' ') as TeaIngredient[], name: { en, 'zh-Hans': zh } });
 export const TEA_SHELVES: readonly { id: 'tea' | 'matcha' | 'coffee' | 'milk' | 'fruit'; recipes: readonly TeaRecipe[] }[] = [
@@ -25,10 +25,12 @@ export const TEA_SHELVES: readonly { id: 'tea' | 'matcha' | 'coffee' | 'milk' | 
 export const TEA_RECIPES: readonly TeaRecipe[] = TEA_SHELVES.flatMap(shelf => shelf.recipes);
 /** What makes the drink counts before what is only stirred in: with coffee and orange in the pot, it is a coffee. */
 const WEIGHT: Record<TeaIngredient, number> = { coffee: 40, matcha: 38, leaves: 36, milk: 20, flowers: 9, strawberry: 8, orange: 8, blueberry: 8, lemon: 7, mint: 5, honey: 4, ice: 1 };
-/** The recipe in a pot; null for ice alone, which is no drink yet. */
+const extra = (item: TeaIngredient) => item === 'honey' || item === 'ice';
+/** The recipe in a pot; null for a drink that is not in the book, and for what is no drink. */
 export function recipeOf(pot: readonly TeaIngredient[]): TeaRecipe | null {
   const weigh = (each: TeaRecipe) => each.needs.reduce((all, item) => all + WEIGHT[item], 0);
-  return TEA_RECIPES.filter(each => each.needs.every(item => pot.includes(item))).sort((a, b) => weigh(b) - weigh(a))[0] ?? null;
+  if (!drinkIn(pot)) return null;
+  return TEA_RECIPES.filter(each => each.needs.every(item => pot.includes(item)) && pot.every(item => extra(item) || each.needs.includes(item))).sort((a, b) => weigh(b) - weigh(a))[0] ?? null;
 }
 /** A recipe followed exactly has its own name; with something more in it, the cup is called after all that is in it. */
 export function cupName(pot: readonly TeaIngredient[], locale: AppLocale): string {
